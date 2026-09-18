@@ -39,6 +39,17 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dr as drmod
+import pathlib
+
+# Konfiguration laden, wenn dieses Werkzeug von Hand laeuft: der Dienst
+# bekommt seine Einstellungen von systemd, ein Aufruf aus der Shell nicht.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
+try:
+    import umgebung as _umgebung
+    _umgebung.laden()
+except Exception:
+    pass
+
 
 DB = os.environ.get("LINER_DB", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "liner.db"))
 

@@ -391,6 +391,133 @@ li.jetzt .name{font-weight:500}
 #punkt{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;
   background:var(--still);margin-right:.45rem;vertical-align:middle}
 #punkt.live{background:var(--gruen)}
+
+/* ---------------------------------------------------------------- Hören lernen
+   Vorbild ist die DG-App zur Neunten: ein einzeiliger Kommentar unten,
+   links ein Ring, der die Reststandzeit zeigt. Kein Blinken, keine
+   Bewegung - nur Deckkraft, damit nichts vom Hören ablenkt. */
+#hoerleiste{
+  position:fixed; left:0; right:0; bottom:0; z-index:40;
+  display:flex; align-items:center; gap:.9rem;
+  padding:.85rem 1.2rem;
+  background:rgba(18,18,20,.94); color:#eee;
+  border-top:1px solid rgba(255,255,255,.12);
+  font-size:1.02rem; line-height:1.45;
+  opacity:0; transform:none; pointer-events:none;
+  transition:opacity .7s ease;
+}
+#hoerleiste.an{ opacity:1; pointer-events:auto; }
+#hoerleiste .ring{
+  flex:0 0 auto; width:22px; height:22px; border-radius:50%;
+  background:conic-gradient(#d8b25a var(--anteil,0%), rgba(255,255,255,.14) 0);
+  box-shadow:inset 0 0 0 3px rgba(18,18,20,.94);
+}
+#hoerleiste .satz{ flex:1 1 auto; }
+#hoerleiste .instr{
+  flex:0 0 auto; font-size:.82rem; opacity:.72; letter-spacing:.02em;
+}
+#hoerleiste .zu{
+  flex:0 0 auto; background:none; border:0; color:#aaa; cursor:pointer;
+  font-size:1.1rem; padding:0 .2rem;
+}
+body.hoerleiste-an{ padding-bottom:4.2rem; }
+
+/* Abschnitt „Worauf hören" */
+#s-hoeren .hlkopf{
+  display:flex; flex-wrap:wrap; align-items:center; gap:.6rem;
+  margin-bottom:.7rem;
+}
+#s-hoeren .hlschalter button{
+  font:inherit; padding:.22rem .7rem; margin-right:.3rem;
+  border:1px solid rgba(128,128,128,.4); background:transparent;
+  border-radius:999px; cursor:pointer; color:inherit;
+}
+#s-hoeren .hlschalter button.an{
+  background:#d8b25a; border-color:#d8b25a; color:#1a1a1a;
+}
+#s-hoeren .quelle{ font-size:.86rem; opacity:.75; margin-top:.9rem; }
+#s-hoeren ul.achten{ margin:.2rem 0 0 1.1rem; padding:0; }
+#s-hoeren ul.achten li{ margin:.35rem 0; }
+#s-hoeren details.hg{ margin:.5rem 0; }
+#s-hoeren details.hg > summary{ cursor:pointer; font-weight:600; }
+
+/* Ensemble: Orchesterplan schematisch, sonst Liste. Nur wenn Daten da
+   sind - eine leere Buehne ist schlimmer als keine. */
+.ensemble{ margin:.6rem 0; }
+.ensemble .gruppe{ margin:.45rem 0; }
+.ensemble .gname{ font-size:.82rem; opacity:.7; letter-spacing:.04em; }
+/* Aktive Gruppen voll deckend, inaktive deutlich abgedunkelt. Kein
+   Pulsieren, keine Bewegung - nur Deckkraft, ueber eine halbe Sekunde.
+   Auf Zoom, Verschiebung oder Groessenwechsel ist bewusst verzichtet:
+   Bewegung im Blickfeld zieht die Aufmerksamkeit vom Hoeren ab. */
+.ensemble .pult{
+  display:inline-block; margin:.16rem .3rem .16rem 0; padding:.16rem .6rem;
+  border-radius:999px; border:1px solid rgba(128,128,128,.28);
+  font-size:.92rem; opacity:.3;
+  transition:opacity .5s ease, border-color .5s ease;
+}
+.ensemble .pult.aktiv{ opacity:1; border-color:rgba(216,178,90,.8); }
+.buehne{ display:grid; gap:.35rem; margin:.5rem 0; }
+.buehne .reihe{ display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem; }
+.buehne .reihe.streicher{ justify-content:space-between; }
+
+/* Zeichen in der Trackliste */
+#tracks li .hlmarke{
+  flex:0 0 auto; margin-left:.35rem; font-size:.78rem; opacity:.55;
+}
+#tracks li .hlmarke.viele{ opacity:.85; }
+
+body.sofa #hoerleiste{ font-size:1.5rem; padding:1.1rem 1.6rem; }
+body.sofa #hoerleiste .ring{ width:30px; height:30px; }
+
+/* ------------------------------------------------------------- Fussleiste
+   Bedienung bleibt beim Lesen erreichbar, ohne nach oben zu scrollen.
+   Vorbild Qobuz, aber dunkel und ohne Farbverlauf.
+
+   WICHTIG: Der Laufkommentar von „Hören lernen" sitzt IM SELBEN Block,
+   direkt über der Spielleiste. Zwei getrennte feste Elemente am unteren
+   Rand würden einander überlappen, sobald der Kommentar erscheint, und
+   die Leiste bei jedem Ein- und Ausblenden um ihre eigene Höhe
+   springen lassen. Als ein Block wächst und schrumpft er von selbst. */
+#fussleiste{
+  position:fixed; left:0; right:0; bottom:0; z-index:40;
+  background:rgba(14,14,16,.97);
+  border-top:1px solid rgba(255,255,255,.10);
+  backdrop-filter:saturate(1.1) blur(6px);
+}
+#fussleiste #hoerleiste{
+  position:static; border-top:0; background:transparent;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+#spielleiste{
+  display:flex; align-items:center; gap:1rem;
+  padding:.6rem 1.1rem;
+}
+#spielleiste .fcover{
+  flex:0 0 auto; width:46px; height:46px; border-radius:3px;
+  background:#222; object-fit:cover;
+}
+#spielleiste .ftexte{ flex:1 1 14rem; min-width:0; }
+#spielleiste .ftitel{
+  font-weight:600; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis;
+}
+#spielleiste .fkuenstler{
+  font-size:.86rem; opacity:.66; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+#spielleiste .fmitte{ flex:2 1 20rem; min-width:8rem; }
+#spielleiste .fplaketten{ flex:0 0 auto; display:flex; gap:.3rem; }
+#spielleiste #fortschritt{ margin:0; }
+#spielleiste #bedienung{ flex:0 0 auto; margin:0; }
+body.hat-fussleiste{ padding-bottom:5.6rem; }
+body.hat-fussleiste.hoerleiste-an{ padding-bottom:9rem; }
+@media (max-width:640px){
+  #spielleiste .fmitte{ display:none; }
+  #spielleiste .fplaketten{ display:none; }
+}
+body.sofa #spielleiste{ padding:.9rem 1.4rem; }
+body.sofa #spielleiste .fcover{ width:64px; height:64px; }
 </style>
 </head>
 <body>
@@ -400,6 +527,7 @@ li.jetzt .name{font-weight:500}
     <button id="btn-halten" title="Anzeige beim aktuellen Album festhalten">Festhalten</button>
     <button id="btn-sofa" title="Große Schrift für 2,5–3 m Abstand">Sofa</button>
     <button id="btn-lesen" title="Bedienleiste ausblenden (reiner Lesemodus)">Nur lesen</button>
+    <button id="btn-hoeren" title="Hören lernen: aus → nur Album-Hinweise → live mitlaufend">Hören: Album</button>
   </div>
 
 
@@ -511,6 +639,19 @@ li.jetzt .name{font-weight:500}
       <div id="favliste"></div>
     </section>
 
+    <section id="s-hoeren" hidden>
+      <h2>Worauf hören</h2>
+      <div class="hlkopf sans">
+        <button id="hl-merken" title="Diese Stelle als Hinweis-Entwurf festhalten">Hinweis hier</button>
+        <span class="bmeldung" id="hl-meldung"></span>
+      </div>
+      <ul class="achten" id="hl-achten"></ul>
+      <div class="ensemble" id="hl-ensemble"></div>
+      <div id="hl-einspielungen" class="sans"></div>
+      <div id="hl-hintergrund"></div>
+      <div class="quelle" id="hl-quelle"></div>
+    </section>
+
     <section id="s-extern" hidden>
       <h2>Nachgeschlagen</h2>
       <div id="extern"></div>
@@ -587,6 +728,14 @@ function metaPaare(d){
   const woher = vonQuelle ? ((d.quelle||{}).name || "Player") : null;
   if(d.jahr)  p.push(["Jahr" + (woher ? " (laut " + woher + ")" : ""), esc(d.jahr), false]);
   if(d.genre) p.push(["Genre" + (woher ? " (laut " + woher + ")" : ""), esc(d.genre), false]);
+  /* Umfang des Albums: Titelzahl und Gesamtspieldauer. Beides steht
+     schon in der Trackliste, aber dort muss man es zusammenzaehlen. */
+  const tr = d.tracks || [];
+  if(tr.length){
+    p.push(["Titel", String(tr.length), false]);
+    const summe = tr.reduce((a, t) => a + (t.dauer_s || 0), 0);
+    if(summe > 0) p.push(["Spieldauer", zeit(summe), false]);
+  }
   (d.fakten||[]).filter(f => !f.ausgabe)
     .forEach(f => p.push([esc(f.titel), esc(f.wert), !!f.extern]));
   return mpZeilen(p);
@@ -691,7 +840,7 @@ function besetzungListe(liste){
   ).join("") + `</div>`;
 }
 
-function textBlock(e){
+function textBlock(e, ohneTitel){
   // Besetzung und Produktion als Liste, nicht als Fließtext
   if(e.liste && e.liste.length){
     return `<div class="block"><div class="name">${esc(e.titel)}</div>`+
@@ -699,9 +848,13 @@ function textBlock(e){
   }
   const lang = e.zeichen > 1100;
   const kurz = lang ? kuerzenAnWortgrenze(e.text, 1000) : e.text;
-  let h = `<div class="block"><div class="name">${esc(e.titel)}`;
-  if(e.auszug) h += `<span class="marke">Auszug</span>`;
-  h += `</div><div class="fliess" data-voll="${esc(e.text)}">${esc(kurz)}${lang?"…":""}</div>`;
+  let h = `<div class="block">`;
+  if(!ohneTitel || e.auszug){
+    h += `<div class="name">${ohneTitel ? "" : esc(e.titel)}`;
+    if(e.auszug) h += `<span class="marke">Auszug</span>`;
+    h += `</div>`;
+  }
+  h += `<div class="fliess" data-voll="${esc(e.text)}">${esc(kurz)}${lang?"…":""}</div>`;
   if(lang) h += `<button class="mehr">Weiterlesen</button>`;
   const q = [];
   if(e.quelle) q.push(e.quelle_url
@@ -813,8 +966,10 @@ function zeichneJetzt(d){
     $("#meta").innerHTML = ""; $("#technik").innerHTML = "";
     $("#track").textContent = ""; $("#trackinfo").textContent = "";
     $("#uhr").textContent = ""; $("#balken").style.width = "0";
-    ["#s-credits","#s-text","#s-lyrics","#s-tracks","#s-extern"]
+    ["#s-credits","#s-text","#s-lyrics","#s-tracks","#s-extern","#s-hoeren"]
       .forEach(s => $(s).hidden = true);
+    hlDaten = null; hlSchluessel = ""; hlLeisteZeichnen();
+    fussleisteZeichnen(d);
     document.title = "Liner Notes"; return;
   }
 
@@ -823,6 +978,12 @@ function zeichneJetzt(d){
      und Trackliste unangetastet – das verhindert Flackern und Sprünge. */
   const schluessel = (inhalt.album_id ?? "") + "|" + (inhalt.album ?? "") + "|" + (inhalt.artist ?? "");
   const albumNeu = schluessel !== albumSchluessel;
+  // Hörhinweise zum Album holen. Der Server schickt im Zustand nur die
+  // Kurzfassung mit; Hinweise und Hintergrund holt die Oberfläche
+  // getrennt, damit der SSE-Strom schlank bleibt.
+  if(d.hoerenlernen && d.hoerenlernen.modus) hlModus = d.hoerenlernen.modus;
+  hlKnopfZeichnen();
+  hlLaden(inhalt);
   if(albumNeu){
     albumSchluessel = schluessel;
     $("#album").textContent = inhalt.album || "—";
@@ -849,12 +1010,19 @@ function zeichneJetzt(d){
     const texte   = alle.filter(e => !["personnel","producer"].includes(e.feld));
     $("#credits").innerHTML = credits.map(textBlock).join("");
     $("#s-credits").hidden = credits.length === 0;
-    $("#text").innerHTML = texte.map(textBlock).join("");
+    /* Gibt es nur EINEN Textblock, traegt der Abschnitt bereits dessen
+       Titel - dann steht „Ueber das Album" sonst zweimal untereinander,
+       einmal als Abschnitts-, einmal als Spaltenueberschrift. */
+    $("#texth2").textContent = texte.length === 1 && texte[0].titel
+        ? texte[0].titel : "Über das Album";
+    $("#text").innerHTML = texte
+        .map(e => textBlock(e, texte.length === 1)).join("");
     $("#s-text").hidden = texte.length === 0;
 
     // Trackliste (mit Werkgruppen, wenn vorhanden)
     $("#tracks").innerHTML = tracklisteHtml(inhalt);
     $("#s-tracks").hidden = !(inhalt.tracks||[]).length;
+    hlMarkenSetzen();
 
     // Nachgeschlagenes
     const x = inhalt.extern || {}; let ex = "";
@@ -877,6 +1045,8 @@ function zeichneJetzt(d){
     $("#extern").innerHTML = ex;
     $("#s-extern").hidden = ex.length === 0;
   }
+
+  fussleisteZeichnen(d);
 
   // --- titelbezogene Teile: bei jedem Wechsel ---
   const zb = zustandsbild(d);
@@ -958,6 +1128,311 @@ document.addEventListener("click", e => {
 
 // --- SSE mit Backoff und Neuladen nach Wiederverbindung ---
 let es = null, warte = 1000;
+
+/* ------------------------------------------------------------------ Hören lernen
+   Die Zeitsteuerung läuft im Browser, nicht auf dem Server: Der Zustand
+   kommt nur bei Ereignissen und im 30-Sekunden-Rückfall: viel zu grob für
+   einen Hinweis, der auf die Sekunde sitzen soll. Der Browser hat mit
+   standRef schon eine interpolierte Position - die genügt.
+
+   Quelle und Lizenz stehen an jeder Anzeige. Das Repo verlangt
+   Namensnennung (CC BY-NC-SA 4.0), und die gehört sichtbar dorthin, wo
+   der Text erscheint. */
+let hlDaten = null;         // Antwort von /api/hoerenlernen/album
+let hlSchluessel = "";      // zu welchem Album hlDaten gehört
+let hlModus = "album";
+let hlTakt = null;
+let hlZu = "";              // Titel, für den der Nutzer die Leiste schloss
+let hlGezeigt = null;       // id des gerade sichtbaren Hinweises
+let hlTracks = new Set();   // Tracknummern mit Hinweisen (für die Liste)
+
+function hlPosition(){
+  if(!standRef || standRef.pos == null) return null;
+  let p = standRef.pos;
+  if(laufendLetzter && laufendLetzter.laeuft)
+    p += (Date.now() - standRef.zeit) / 1000;
+  if(standRef.dauer) p = Math.min(p, standRef.dauer);
+  return p;
+}
+
+function hlTracknummer(){
+  const d = laufendLetzter || {};
+  const n = parseInt(String(d.tracknummer || "0").replace(/^0+/, ""), 10);
+  return isNaN(n) ? 0 : n;
+}
+
+function hlHinweisJetzt(){
+  if(hlModus !== "live" || !hlDaten || !hlDaten.gefunden) return null;
+  const pos = hlPosition();
+  if(pos == null) return null;
+  const nr = hlTracknummer();
+  const vorlauf = 2;      // kurz VOR der Stelle einblenden
+  let treffer = null;
+  for(const h of hlDaten.hinweise || []){
+    if(h.nr !== nr || h.zeit_s == null) continue;
+    const beginn = h.zeit_s - vorlauf, ende = h.zeit_s + (h.dauer || 12);
+    if(pos >= beginn && pos < ende){
+      treffer = h;
+      treffer._rest = Math.max(0, ende - pos);
+      treffer._anteil = Math.max(0, Math.min(1, treffer._rest / (h.dauer || 12)));
+    }
+  }
+  return treffer;
+}
+
+function hlLeisteZeichnen(){
+  const leiste = $("#hoerleiste");
+  const d = laufendLetzter || {};
+  const h = (hlZu && hlZu === (d.titel||"")) ? null : hlHinweisJetzt();
+
+  if(!h){
+    if(hlGezeigt !== null){
+      leiste.classList.remove("an");
+      document.body.classList.remove("hoerleiste-an");
+      hlGezeigt = null;
+    }
+    hlEnsembleHervorheben([]);
+    return;
+  }
+  if(h.id !== hlGezeigt){
+    $("#hl-satz").textContent = h.text || "";
+    $("#hl-instr").textContent = (h.instrumente || []).join(" · ");
+    leiste.classList.add("an");
+    document.body.classList.add("hoerleiste-an");
+    hlGezeigt = h.id;
+    hlEnsembleHervorheben(h.instrumente || []);
+  }
+  $("#hl-ring").style.setProperty("--anteil", (h._anteil * 100).toFixed(0) + "%");
+}
+
+function hlEnsembleHervorheben(instrumente){
+  const menge = new Set((instrumente || []).map(s => s.toLowerCase()));
+  document.querySelectorAll("#hl-ensemble .pult").forEach(el => {
+    el.classList.toggle("aktiv", menge.has((el.dataset.name||"").toLowerCase()));
+  });
+}
+
+function hlEnsembleHtml(bes){
+  const gruppen = (bes && bes.gruppen) || [];
+  if(!gruppen.length) return "";        // keine Daten -> keine leere Bühne
+  const pult = n => `<span class="pult" data-name="${esc(n)}">${esc(n)}</span>`;
+  if((bes.art || "") === "orchester"){
+    /* Schematische Aufstellung wie im Vorbild: hinten Schlagwerk und
+       Blech, davor das Holz, vorn die Streicher. Reihenfolge der Gruppen
+       aus der Datei wird dafür nach Namen sortiert - wer eigene Gruppen
+       benutzt, landet unten. */
+    const ordnung = ["schlagwerk","blech","holz","streicher"];
+    const rang = g => {
+      const n = (g.name||"").toLowerCase();
+      const i = ordnung.findIndex(o => n.includes(o));
+      return i < 0 ? 99 : i;
+    };
+    return `<div class="buehne">` + [...gruppen].sort((a,b)=>rang(a)-rang(b))
+      .map(g => `<div class="reihe ${esc((g.name||"").toLowerCase())}">`+
+                (g.instrumente||[]).map(pult).join("")+`</div>`).join("") +
+      `</div>`;
+  }
+  return gruppen.map(g =>
+    `<div class="gruppe"><div class="gname">${esc(g.name||"")}</div>`+
+    (g.instrumente||[]).map(pult).join("")+`</div>`).join("");
+}
+
+function hlAbschnittZeichnen(){
+  const s = $("#s-hoeren");
+  const hl = (laufendLetzter||{}).hoerenlernen;
+  if(!hlDaten || !hlDaten.gefunden){
+    s.hidden = true;
+    hlKnopfZeichnen();
+    return;
+  }
+  s.hidden = false;
+
+  hlKnopfZeichnen();
+  $("#hl-achten").innerHTML = (hlDaten.worauf_achten || [])
+    .map(t => `<li>${esc(t)}</li>`).join("");
+
+  $("#hl-ensemble").innerHTML = hlEnsembleHtml(hlDaten.besetzung);
+
+  const sp = hlDaten.einspielungen || [];
+  $("#hl-einspielungen").innerHTML = sp.length > 1
+    ? `<div class="gname">Andere Einspielung</div>` + sp.map(e =>
+        `<button class="hl-einspielung" data-artist="${esc(e.artist)}" `+
+        `data-album="${esc(e.album)}">${esc(e.kennung||e.album)}`+
+        `${e.jahr?` <span style="opacity:.6">${esc(String(e.jahr).slice(0,4))}</span>`:""}`+
+        `</button>`).join(" ")
+    : "";
+
+  $("#hl-hintergrund").innerHTML = (hlDaten.abschnitte || [])
+    .map(a => `<details class="hg"><summary>${esc(a.titel)}</summary>`+
+              `<div class="fliess">${a.html}</div></details>`).join("");
+
+  const wie = hlDaten.zugeordnet_ueber || (hl && hl.zugeordnet_ueber) || "";
+  $("#hl-quelle").innerHTML =
+    `Hören lernen (${esc(hlDaten.lizenz||"CC BY-NC-SA 4.0")}) · `+
+    `<a href="${esc(hlDaten.repo||"#")}" target="_blank" rel="noopener">Repo</a>`+
+    (hlDaten.quelle ? ` · ${esc(hlDaten.quelle)}` : "") +
+    (wie ? ` · zugeordnet über ${esc(wie)}` : "");
+}
+
+async function hlLaden(inhalt){
+  const schluessel = (inhalt.artist||"") + "|" + (inhalt.album||"");
+  if(schluessel === hlSchluessel) return;
+  hlSchluessel = schluessel;
+  hlDaten = null; hlTracks = new Set(); hlGezeigt = null; hlZu = "";
+  if(!inhalt.album){ hlAbschnittZeichnen(); return; }
+  try{
+    const r = await fetch("/api/hoerenlernen/album?artist="+
+      encodeURIComponent(inhalt.artist||"")+"&album="+encodeURIComponent(inhalt.album||""));
+    const d = await r.json();
+    hlDaten = d && d.gefunden ? d : null;
+    if(hlDaten) hlTracks = new Set((hlDaten.hinweise||[]).map(h => h.nr).filter(Boolean));
+  }catch(e){ hlDaten = null; }
+  hlAbschnittZeichnen();
+  hlMarkenSetzen();
+}
+
+function hlMarkenSetzen(){
+  /* Kleines Zeichen bei Titeln, für die Hinweise existieren. Wird nach
+     dem Zeichnen der Trackliste nachgetragen, damit tracklisteHtml
+     unberührt bleibt. */
+  document.querySelectorAll("#tracks li").forEach(li => {
+    const alt = li.querySelector(".hlmarke");
+    if(alt) alt.remove();
+    const nr = parseInt((li.querySelector(".nr")||{}).textContent || "0", 10);
+    if(!hlTracks.has(nr)) return;
+    const anzahl = (hlDaten && hlDaten.hinweise || []).filter(h => h.nr === nr).length;
+    const s = document.createElement("span");
+    s.className = "hlmarke" + (anzahl >= 4 ? " viele" : "");
+    s.textContent = "◉";
+    s.title = anzahl + (anzahl === 1 ? " Hörhinweis" : " Hörhinweise");
+    const dauer = li.querySelector(".dauer");
+    li.insertBefore(s, dauer || null);
+  });
+}
+
+/* Ein Knopf, drei Zustaende. Der aktuelle steht drauf - so braucht es
+   keine drei Schaltflaechen in einer Leiste, in der schon drei andere
+   sitzen. Reihenfolge wie die Nutzung: erst gar nichts, dann die
+   Album-Hinweise zum Lesen, dann der Laufkommentar. */
+const HL_ZUSTAENDE = ["aus", "album", "live"];
+const HL_TEXTE = {aus: "Hören: aus", album: "Hören: Album", live: "Hören: live"};
+
+function hlKnopfZeichnen(){
+  const k = $("#btn-hoeren");
+  if(!k) return;
+  k.textContent = HL_TEXTE[hlModus] || HL_TEXTE.album;
+  k.classList.toggle("an", hlModus !== "aus");
+  const hat = !!(hlDaten && hlDaten.gefunden);
+  k.disabled = false;
+  k.title = hat
+    ? "Hören lernen: aus → nur Album-Hinweise → live mitlaufend"
+    : "Für dieses Album liegen keine Hörhinweise vor";
+  k.style.opacity = hat ? "" : ".5";
+}
+
+async function hlModusSetzen(m){
+  hlModus = m;
+  hlKnopfZeichnen();
+  if(m !== "live") hlLeisteZeichnen();
+  hlAbschnittZeichnen();
+  try{ await fetch("/api/hoerenlernen/modus/"+encodeURIComponent(m), {method:"POST"}); }
+  catch(e){}
+}
+
+function hlWeiterschalten(){
+  const i = HL_ZUSTAENDE.indexOf(hlModus);
+  hlModusSetzen(HL_ZUSTAENDE[(i + 1) % HL_ZUSTAENDE.length]);
+}
+
+async function hlMerken(){
+  const m = $("#hl-meldung");
+  try{
+    const r = await fetch("/api/hoerenlernen/merken", {method:"POST"});
+    const d = await r.json();
+    if(d.fehler){ m.textContent = d.fehler; return; }
+    m.textContent = `gemerkt: ${d.track||""} bei ${d.zeit} → ${d.datei}`;
+  }catch(e){ m.textContent = "nicht gespeichert"; }
+  setTimeout(() => { m.textContent = ""; }, 6000);
+}
+
+document.addEventListener("click", ev => {
+  if(ev.target.closest("#btn-hoeren")){ hlWeiterschalten(); return; }
+  if(ev.target.closest("#hl-merken")){ hlMerken(); return; }
+  if(ev.target.closest("#hl-zu")){
+    hlZu = (laufendLetzter||{}).titel || "";
+    hlLeisteZeichnen();
+    return;
+  }
+  const e = ev.target.closest(".hl-einspielung");
+  if(e){
+    befehl("/api/bibliothek/abspielen",
+           {artist: e.dataset.artist, album: e.dataset.album}, e);
+  }
+});
+
+hlTakt = setInterval(hlLeisteZeichnen, 500);
+
+
+/* ------------------------------------------------------------- Fussleiste
+   Die Bedienknoepfe und der Fortschritt werden NICHT nachgebaut, sondern
+   die vorhandenen Knoten umgehaengt. Damit bleiben alle IDs, alle
+   Ereignisbehandlungen und die gesamte Logik (Lautstaerke, Sperren,
+   Lesemodus) unveraendert gueltig - ein zweiter Satz Knoepfe waere eine
+   zweite Fehlerquelle. */
+let fussBereit = false;
+
+function fussleisteEinrichten(){
+  if(fussBereit) return;
+  const mitte = $("#fmitte");
+  const leiste = $("#spielleiste");
+  const fort = $("#fortschritt");
+  const bed  = $("#bedienung");
+  if(!mitte || !leiste || !fort || !bed) return;
+  mitte.appendChild(fort);
+  leiste.insertBefore(bed, $("#fplaketten"));
+  document.body.classList.add("hat-fussleiste");
+  fussBereit = true;
+}
+
+function fussleisteZeichnen(d){
+  fussleisteEinrichten();
+  const leiste = $("#fussleiste");
+  if(!leiste) return;
+  const inhalt = d.laeuft ? d : (d.zuletzt || null);
+  // Ohne irgendetwas Laufendes oder Gehoertes bleibt die Leiste weg -
+  // eine leere Leiste am Bildschirmrand ist nur im Weg.
+  if(!inhalt || !(inhalt.album || inhalt.titel)){
+    leiste.hidden = true;
+    document.body.classList.remove("hat-fussleiste");
+    return;
+  }
+  leiste.hidden = false;
+  document.body.classList.add("hat-fussleiste");
+
+  const bild = $("#fcover");
+  const quelle = inhalt.album_id ? ("/api/cover/" + inhalt.album_id + "?groesse=200") : "";
+  if(quelle && bild.dataset.quelle !== quelle){
+    bild.dataset.quelle = quelle;
+    bild.src = quelle;
+  }
+  bild.style.visibility = quelle ? "" : "hidden";
+
+  $("#ftitel").textContent = inhalt.titel || inhalt.album || "";
+  $("#fkuenstler").textContent =
+    [inhalt.artist, inhalt.album].filter(Boolean).join(" · ");
+
+  // Qualitaets-Plakette: dieselbe Information wie oben, nur knapp.
+  const pl = [];
+  if(inhalt.qualitaet)
+    pl.push(`<span class="plakette pl-neutral">${esc(inhalt.qualitaet)}</span>`);
+  const b = inhalt.bitperfekt || {};
+  if(b.stand === "bitperfekt")
+    pl.push(`<span class="plakette pl-gut" title="${esc(b.grund||"")}">✓</span>`);
+  else if(b.stand === "abweichend")
+    pl.push(`<span class="plakette pl-warn" title="${esc(b.grund||"")}">⚠</span>`);
+  $("#fplaketten").innerHTML = pl.join("");
+}
+
 function verbinde(){
   es = new EventSource("/api/stream");
   es.addEventListener("update", e => {
@@ -1466,5 +1941,22 @@ setInterval(() => {
 fetch("/api/now").then(r => r.json()).then(zeichne).catch(()=>{});
 verbinde();
 </script>
+<div id="fussleiste" hidden>
+<div id="hoerleiste" aria-live="polite">
+  <span class="ring" id="hl-ring" aria-hidden="true"></span>
+  <span class="satz" id="hl-satz"></span>
+  <span class="instr" id="hl-instr"></span>
+  <button class="zu" id="hl-zu" title="Für diesen Titel ausblenden" aria-label="Ausblenden">×</button>
+</div>
+<div id="spielleiste">
+  <img class="fcover" id="fcover" alt="">
+  <div class="ftexte">
+    <div class="ftitel" id="ftitel"></div>
+    <div class="fkuenstler" id="fkuenstler"></div>
+  </div>
+  <div class="fmitte" id="fmitte"></div>
+  <div class="fplaketten" id="fplaketten"></div>
+</div>
+</div>
 </body>
 </html>

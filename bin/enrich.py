@@ -34,11 +34,23 @@ Lauf holt nichts erneut.
 Fortsetzbar: Abbruch jederzeit moeglich, der naechste Lauf macht weiter.
 """
 import argparse, json, os, random, sqlite3, sys, time, urllib.parse, urllib.request, urllib.error
+import sys
+import pathlib
+
+# Konfiguration laden, wenn dieses Werkzeug von Hand laeuft: der Dienst
+# bekommt seine Einstellungen von systemd, ein Aufruf aus der Shell nicht.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
+try:
+    import umgebung as _umgebung
+    _umgebung.laden()
+except Exception:
+    pass
+
 
 DB   = os.environ.get("LINER_DB", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "liner.db"))
 ROOT = os.environ.get("LINER_MUSIC_ROOT", "/pfad/zur/musik")
 COVERDIR = os.environ.get("LINER_COVERDIR", "./data/cover")
-UA   = os.environ.get("MB_USER_AGENT", "LinerNotes/0.1 ( gristic@mac.com )")
+UA   = os.environ.get("MB_USER_AGENT", "LinerNotes/0.1 ( +https://github.com/hoerenlernen/liner )")
 LASTFM = os.environ.get("LASTFM_API_KEY", "")
 DISCOGS = os.environ.get("DISCOGS_TOKEN", "")
 

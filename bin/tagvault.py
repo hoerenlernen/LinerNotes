@@ -41,6 +41,18 @@ Angelegt 2026-09-17.
 """
 import argparse, collections, glob, gzip, hashlib, json, os, re, sys, time, unicodedata
 from mutagen.flac import FLAC
+import sys
+import pathlib
+
+# Konfiguration laden, wenn dieses Werkzeug von Hand laeuft: der Dienst
+# bekommt seine Einstellungen von systemd, ein Aufruf aus der Shell nicht.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
+try:
+    import umgebung as _umgebung
+    _umgebung.laden()
+except Exception:
+    pass
+
 
 ROOT = os.environ.get("LINER_MUSIC_ROOT", "/pfad/zur/musik")
 

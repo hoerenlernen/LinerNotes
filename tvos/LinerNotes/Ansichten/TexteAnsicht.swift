@@ -42,6 +42,89 @@ struct TexteAnsicht: View {
         (inhalt.eigene ?? []).filter { ["personnel", "producer"].contains($0.feld) }
     }
 
+    /// „Worauf hören" aus dem Repo Hören lernen.
+    ///
+    /// Steht ganz oben, weil es das ist, was man VOR dem Hören liest.
+    /// Die Quellenangabe gehört sichtbar dazu: Das Repo steht unter
+    /// CC BY-NC-SA 4.0 und verlangt Namensnennung.
+    @ViewBuilder
+    private var woraufHoeren: some View {
+        if let hl = inhalt.hoerenlernen, let punkte = hl.woraufAchten,
+           !punkte.isEmpty {
+            abschnitt {
+                VStack(alignment: .leading, spacing: 18) {
+                    ueberschrift("Worauf hören", marke: nil)
+                    ForEach(punkte.indices, id: \.self) { i in
+                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            Text("·")
+                                .font(.system(size: 34))
+                                .foregroundStyle(Farben.akzent.opacity(0.8))
+                            Text(punkte[i])
+                                .font(.system(size: 34, design: .serif))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let bes = hl.besetzung?.gruppen, !bes.isEmpty {
+                        ensemble(bes, aktiv: aktiveInstrumente)
+                            .padding(.top, 8)
+                    }
+                    Text("Hören lernen (" + (hl.lizenz ?? "CC BY-NC-SA 4.0") + ")"
+                         + (hl.zugeordnetUeber.map { " · zugeordnet über " + $0 } ?? ""))
+                        .font(.system(size: 22))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .padding(.top, 6)
+                }
+            }
+        }
+    }
+
+    /// Welche Instrumente nennt der gerade laufende Hinweis?
+    private var aktiveInstrumente: Set<String> {
+        Set((inhalt.hoerenlernen?.hinweis?.instrumente ?? [])
+            .map { $0.lowercased() })
+    }
+
+    /// Die Besetzung, gruppenweise. Aktive Instrumente voll deckend,
+    /// die übrigen deutlich abgedunkelt.
+    ///
+    /// Bewusst ohne Pulsieren, Zoom oder Verschiebung: Bewegung im
+    /// Blickfeld zieht die Aufmerksamkeit vom Hören ab. Es ändert sich
+    /// allein die Deckkraft, über eine halbe Sekunde.
+    @ViewBuilder
+    private func ensemble(_ gruppen: [Besetzungsgruppe],
+                          aktiv: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(gruppen.indices, id: \.self) { i in
+                let g = gruppen[i]
+                VStack(alignment: .leading, spacing: 6) {
+                    if let name = g.name, !name.isEmpty {
+                        Text(name)
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.42))
+                    }
+                    let instr = g.instrumente ?? []
+                    HStack(spacing: 14) {
+                        ForEach(instr.indices, id: \.self) { j in
+                            let an = aktiv.contains(instr[j].lowercased())
+                            Text(instr[j])
+                                .font(.system(size: 26))
+                                .foregroundStyle(.white.opacity(an ? 1.0 : 0.28))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 5)
+                                .overlay(
+                                    Capsule().stroke(
+                                        an ? Farben.akzent.opacity(0.8)
+                                           : .white.opacity(0.14),
+                                        lineWidth: 1))
+                                .animation(.easeInOut(duration: 0.5), value: an)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Umschließt einen Abschnitt fokussierbar, damit die Fernbedienung
     /// ihn anspringen kann und die Ansicht mitscrollt.
     @ViewBuilder
@@ -53,6 +136,8 @@ struct TexteAnsicht: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 kopf
+
+                woraufHoeren
 
                 ForEach(prosa) { block in
                     abschnitt {

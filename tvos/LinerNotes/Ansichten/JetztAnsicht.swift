@@ -27,6 +27,9 @@ struct JetztAnsicht: View {
             .padding(.vertical, 30)
         }
         .background(Farben.grund)
+        // Laufkommentar unten. Dezent: nur Deckkraft, keine Bewegung -
+        // auf drei Meter Abstand lenkt jede Animation vom Hoeren ab.
+        .overlay(alignment: .bottom) { hoerLeiste }
         // KEINE Wischgesten für Titelwechsel.
         //
         // `onMoveCommand` fängt JEDE Richtungsbewegung ab – auch die, mit
@@ -41,6 +44,50 @@ struct JetztAnsicht: View {
         // nicht mit der Navigation.
         .fullScreenCover(isPresented: $texteOffen) {
             TexteAnsicht().environmentObject(zustand)
+        }
+    }
+
+    // MARK: Hören lernen
+
+    /// Der mitlaufende Kommentar. Erscheint nur im Modus „live" und nur,
+    /// wenn fuer die laufende Sekunde ein Hinweis vorliegt.
+    @ViewBuilder
+    private var hoerLeiste: some View {
+        if let hl = inhalt.hoerenlernen, let h = hl.hinweis, let text = h.text,
+           !text.isEmpty {
+            HStack(alignment: .center, spacing: 22) {
+                // Restzeit als Ring, wie in der Vorlage. Kein Zaehlwerk,
+                // keine Zahl - nur ein Anhalt, wie lange der Satz bleibt.
+                Circle()
+                    .trim(from: 0, to: h.anteil ?? 1)
+                    .stroke(Farben.akzent.opacity(0.85),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 34, height: 34)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(text)
+                        .font(.system(size: 34, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.94))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    if let instr = h.instrumente, !instr.isEmpty {
+                        Text(instr.joined(separator: " · "))
+                            .font(.system(size: 22))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 60)
+            .padding(.vertical, 26)
+            .background(.black.opacity(0.82))
+            .overlay(alignment: .top) {
+                Rectangle().fill(.white.opacity(0.10)).frame(height: 1)
+            }
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.7), value: h.id)
+            .accessibilityLabel(Text(text))
         }
     }
 

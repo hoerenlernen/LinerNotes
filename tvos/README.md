@@ -169,3 +169,41 @@ Die Runtime belegt dauerhaft Plattenplatz. Wird sie nicht mehr gebraucht:
 xcrun simctl delete "$UDID"
 sudo rm -rf /Library/Developer/CoreSimulator/Volumes/tvOS_*
 ```
+
+
+## App-Symbol: zwei Fallen
+
+Das Symbol blieb lange leer. Zwei Ursachen, beide nicht offensichtlich:
+
+**1. `.imagestack`, nicht `.imagestacklayer`.** Ein tvOS-App-Symbol ist ein
+*Stapel* aus Ebenen. Der Ordner muss `App Icon.imagestack` heißen und die
+Ebenen darin `*.imagestacklayer`. Stand fälschlich `.imagestacklayer` auch
+am äußeren Ordner, übersetzt Xcode ohne Fehlermeldung — und das Symbol
+fehlt einfach.
+
+**2. Die Ebenenliste ist von VORN nach HINTEN sortiert.** In der
+`Contents.json` des Stapels wird der *erste* Eintrag vorn gezeichnet, der
+*letzte* hinten. Der letzte muss ein vollständig deckendes Bitmap sein.
+Wer die Liste in der natürlichen Lesereihenfolge `Hinten, Mitte, Vorn`
+schreibt, bekommt:
+
+    error: The last image stack layer with content, "Vorn",
+    must be a fully opaque bitmap.
+
+Richtig ist also:
+
+```json
+"layers": [
+  { "filename": "Vorn.imagestacklayer"   },
+  { "filename": "Mitte.imagestacklayer"  },
+  { "filename": "Hinten.imagestacklayer" }
+]
+```
+
+**3. Schwarz auf Schwarz.** Selbst mit richtiger Struktur blieb das Symbol
+unsichtbar, weil Untergrund und Zeichnung beide fast schwarz waren. Der
+Untergrund ist jetzt ein warmes Dunkel (#1A1713), die Schallplatte und der
+Schriftzug sind golden.
+
+Neu zeichnen: `Werkzeuge/icon.py` (Pillow), schreibt beide Größen
+(400x240 für das Gerät, 1280x768 für den App Store) in alle drei Ebenen.

@@ -25,6 +25,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 
 from fastapi import FastAPI, Request
@@ -37,6 +38,8 @@ import finden as finden_mod
 import navidrome as nd_mod
 import linn as linn_mod
 import notes as notes_mod
+import scrobbeln as scrobble_mod
+import hoerenlernen as hl_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -111,6 +114,19 @@ navi = nd_mod.Navidrome()
 merkliste = fav_mod.Favoriten(
     os.environ.get("LINER_DB", os.path.join(DATENDIR, "liner.db")),
     wurzel=MUSIC_ROOT)
+
+# Scrobbeln an Last.fm. Navidrome scrobbelt nur, was durch seine eigenen
+# Clients laeuft - der Linn kommt dort nie vorbei. Ohne diesen Baustein
+# fehlt auf Last.fm gerade das, was am meisten gehoert wird.
+# Abschalten: LINER_SCROBBELN=0
+# Hoeren lernen. Die Texte bleiben im Repo, hier wird nur gelesen.
+# Modus: aus | album | live  (Standard: album, so beauftragt)
+HL_MODUS = os.environ.get("HOERENLERNEN_MODUS", "album")
+hoerenlernen = hl_mod.Sammlung()
+
+SCROBBELN = os.environ.get("LINER_SCROBBELN", "1") != "0"
+scrobbler = scrobble_mod.Scrobbler(
+    os.environ.get("LINER_DB", os.path.join(DATENDIR, "liner.db")))
 
 # ---------------------------------------------------------------- Verlauf
 # "Zuletzt gehoert" braucht einen Mitschnitt - es gab bisher keinen.
@@ -249,6 +265,10 @@ def aktualisieren(ausloeser="event", folge=0):
                 neu["favoriten"] = merkliste.pfade_des_albums(neu.get("album_id"))
             except Exception as e:
                 log.warning("Merkzustand nicht lesbar: %s", e)
+            try:
+                neu["hoerenlernen"] = hoerhinweise_zum_zustand(neu)
+            except Exception as e:
+                log.warning("Hörhinweise nicht ermittelbar: %s", e)
             if neu.get("ohne_titelinfos"):
                 d = linn.details()
                 format_text = ""
@@ -273,6 +293,87 @@ def aktualisieren(ausloeser="event", folge=0):
         return d
 
 
+def hoerhinweise_zum_zustand(daten):
+    """Was von „Hören lernen" zum laufenden Titel gehört.
+
+    Bewusst knapp gehalten: Der Zustand geht per SSE an jeden Client,
+    bei jedem Titelwechsel. Die langen Hintergrundtexte holt die
+    Oberfläche getrennt ab, wenn sie jemand aufklappt.
+    """
+    if HL_MODUS == "aus" or not hoerenlernen.eintraege:
+        return None
+
+    werk = None
+    tags = daten.get("werke") or {}
+    if isinstance(tags, dict):
+        werk = tags.get("work") or tags.get("werk")
+    eintrag, wie = hoerenlernen.finden(
+        mbid=(daten.get("mb_zuordnung") or {}).get("release_mbid")
+        if isinstance(daten.get("mb_zuordnung"), dict) else None,
+        artist=daten.get("artist"), album=daten.get("album"), werk=werk)
+    if not eintrag:
+        return None
+
+    aufnahme = eintrag.aufnahme_fuer(daten.get("artist"), daten.get("album"))
+    try:
+        nr = int(str(daten.get("tracknummer") or "0").lstrip("0") or 0)
+    except (TypeError, ValueError):
+        nr = 0
+
+    aus = {
+        "zugeordnet_ueber": wie,
+        "quelle": eintrag.quelle,
+        "datei": os.path.basename(eintrag.datei),
+        "lizenz": "CC BY-NC-SA 4.0",
+        "repo": "https://github.com/hoerenlernen/hoeren-lernen",
+        "worauf_achten": eintrag.worauf_achten,
+        "modus": HL_MODUS,
+        "aufnahme": (aufnahme or {}).get("kennung"),
+        "besetzung": {"art": (eintrag.besetzung or {}).get("art") or "",
+                      "gruppen": eintrag.instrumentenliste()},
+        "abschnitte": [a["titel"] for a in eintrag.abschnitte()],
+        "tracks_mit_hinweisen": sorted({
+            eintrag.tracknummer_in(h, aufnahme) for h in eintrag.hinweise
+            if eintrag.tracknummer_in(h, aufnahme)}),
+    }
+
+    if HL_MODUS == "live" and nr:
+        position = (daten.get("zeit") or {}).get("position_s") or 0
+        aus["hinweis"] = eintrag.aktueller_hinweis(nr, position, aufnahme)
+        aus["im_titel"] = len(eintrag.hinweise_fuer_track(nr, aufnahme))
+    return aus
+
+
+def andere_einspielungen(eintrag):
+    """Welche der genannten Einspielungen liegen in der Bibliothek?"""
+    import sqlite3 as _s
+    aus = []
+    try:
+        con = _s.connect("file:%s?mode=ro" % os.environ.get(
+            "LINER_DB", os.path.join(DATENDIR, "liner.db")), uri=True, timeout=5)
+    except Exception:
+        return aus
+    try:
+        alben = con.execute("SELECT id, artist, album, jahr FROM album").fetchall()
+    finally:
+        con.close()
+    for a in eintrag.aufnahmen:
+        if not isinstance(a, dict):
+            continue
+        na = hl_mod.normalisieren(a.get("artist") or "")
+        nb = hl_mod.normalisieren(a.get("album") or "")
+        for aid, artist, album, jahr in alben:
+            if not nb:
+                continue
+            if nb in hl_mod.normalisieren(album or "") and (
+                    not na or na in hl_mod.normalisieren(artist or "")):
+                aus.append({"kennung": a.get("kennung") or album,
+                            "album_id": aid, "artist": artist,
+                            "album": album, "jahr": jahr})
+                break
+    return aus
+
+
 async def setzen(daten):
     async with _lock:
         # Verspaetete Antwort eines frueheren Titels verwerfen
@@ -281,6 +382,14 @@ async def setzen(daten):
                       daten.get("folge"), zustand["daten"].get("folge"))
             return False
         daten["start_id"] = START_ID
+        # Scrobble-Buchhaltung VOR dem Vergleich unten: dort wird bei
+        # unveraendertem Zustand abgebrochen, und genau die Messpunkte
+        # braucht der Scrobbler, um die Hoerdauer mitzuzaehlen.
+        if SCROBBELN:
+            try:
+                scrobbler.beobachten(daten)
+            except Exception as e:
+                log.debug("Scrobble-Buchhaltung: %s", e)
         alt = json.dumps(zustand["daten"], sort_keys=True, ensure_ascii=False)
         neu = json.dumps(daten, sort_keys=True, ensure_ascii=False)
         if alt == neu:
@@ -331,6 +440,11 @@ async def start():
     callback = BASIS_URL or "http://%s:%d/notify" % (ip, PORT)
     log.info("Callback für den Linn: %s", callback)
     verlauf_anlegen()
+    try:
+        anzahl = hoerenlernen.einlesen()
+        log.info("Hörhinweise: %d Dateien aus %s", anzahl, hoerenlernen.wurzel)
+    except Exception as e:
+        log.warning("Hörhinweise nicht einlesbar: %s", e)
     abo = linn_mod.EventAbo(linn, callback, aus_thread_anstossen, dienst="Info")
     abo.starten()
     # Zweites Abo auf Time: liefert den Fortschritt, ohne dass wir sekuendlich
@@ -350,6 +464,14 @@ async def start():
     abo_transport.starten()
     await anstossen("start")
     asyncio.create_task(rueckfall())
+    if SCROBBELN:
+        if scrobbler.zugang.vollstaendig:
+            asyncio.create_task(scrobble_takt())
+            log.info("Scrobbeln aktiv (%d Eintraege offen)", scrobbler.offen())
+        else:
+            log.warning("Scrobbeln angefordert, aber Zugang unvollstaendig - "
+                        "LASTFM_SCROBBLE_KEY, LASTFM_SCROBBLE_SECRET und "
+                        "LASTFM_SESSION_KEY pruefen")
 
 
 @app.on_event("shutdown")
@@ -357,6 +479,21 @@ async def ende():
     for a in (abo, abo_zeit, abo_transport):
         if a:
             a.stoppen()
+
+
+async def scrobble_takt():
+    """Warteschlange regelmaessig an Last.fm schicken.
+
+    Getrennt vom Beobachten, damit eine langsame oder nicht erreichbare
+    Gegenstelle die Anzeige nicht bremst. 60 Sekunden sind reichlich: ein
+    Scrobble ist nicht zeitkritisch, und ein Stapel nimmt bis zu 50
+    Titel auf einmal."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(scrobbler.abschicken)
+        except Exception as e:
+            log.debug("Scrobble-Takt: %s", e)
 
 
 async def rueckfall():
@@ -1196,6 +1333,149 @@ async def api_bib_abspielen(request: Request):
 async def api_verlauf(grenze: int = 15):
     eintraege = await asyncio.to_thread(verlauf_lesen, min(max(grenze, 1), 60))
     return JSONResponse({"eintraege": eintraege})
+
+
+# ---------------------------------------------------------------- Hören lernen
+@app.get("/api/hoerenlernen/stand")
+async def api_hl_stand():
+    """Was ist eingelesen? Für die Übersicht und zur Fehlersuche."""
+    return JSONResponse(hoerenlernen.stand())
+
+
+@app.post("/api/hoerenlernen/neu-einlesen")
+async def api_hl_neu():
+    """Nach einem git pull aufrufen - das Pull-Skript tut das selbst."""
+    anzahl = await asyncio.to_thread(hoerenlernen.einlesen)
+    await anstossen("hoerenlernen")
+    return JSONResponse({"dateien": anzahl, "fehler": hoerenlernen.fehler})
+
+
+@app.get("/api/hoerenlernen/album")
+async def api_hl_album(artist: str = "", album: str = "", werk: str = ""):
+    """Alles zu einem Album: Hintergrundtexte, Hinweise, Einspielungen."""
+    eintrag, wie = hoerenlernen.finden(artist=artist, album=album, werk=werk)
+    if not eintrag:
+        return JSONResponse({"gefunden": False})
+    aufnahme = eintrag.aufnahme_fuer(artist, album)
+    return JSONResponse({
+        "gefunden": True,
+        "zugeordnet_ueber": wie,
+        "artist": eintrag.artist, "album": eintrag.album, "werk": eintrag.werk,
+        "quelle": eintrag.quelle,
+        "lizenz": "CC BY-NC-SA 4.0",
+        "repo": "https://github.com/hoerenlernen/hoeren-lernen",
+        "worauf_achten": eintrag.worauf_achten,
+        "abschnitte": eintrag.abschnitte(),
+        "besetzung": {"art": (eintrag.besetzung or {}).get("art") or "",
+                      "gruppen": eintrag.instrumentenliste()},
+        "hinweise": [dict(h, zeit_s=eintrag.zeit_in(h, aufnahme)[0],
+                          nr=eintrag.tracknummer_in(h, aufnahme))
+                     for h in eintrag.hinweise],
+        "aufnahme": (aufnahme or {}).get("kennung"),
+        "einspielungen": await asyncio.to_thread(andere_einspielungen, eintrag),
+    })
+
+
+@app.post("/api/hoerenlernen/merken")
+async def api_hl_merken(text: str = "", typ: str = "", instrumente: str = ""):
+    """„Hinweis hier" - Stelle festhalten, Text kann später dazu.
+
+    Geschrieben wird NICHT ins Repo, sondern neben die Liner-Datenbank.
+    Ein Dienst, der in ein Git-Arbeitsverzeichnis schreibt, bringt beim
+    nächsten `git pull --ff-only` Konflikte; und die Lizenzpflicht
+    (Namensnennung) bleibt so dort, wo sie hingehört: beim Menschen,
+    der den Block ins Repo übernimmt.
+
+    Die Zeit kommt vom Server, nicht vom Client - sonst weicht sie um
+    die Laufzeit der Anfrage ab.
+    """
+    d = zustand["daten"] or {}
+    if not d.get("album"):
+        return JSONResponse({"fehler": "nichts läuft"}, status_code=409)
+
+    position = (d.get("zeit") or {}).get("position_s") or 0
+    # Auf fünf Sekunden abrunden: ein Hinweis ist nie sekundengenau
+    # gemeint, und krumme Zeiten sehen im Repo unschön aus.
+    position = int(position) // 5 * 5
+    try:
+        nr = int(str(d.get("tracknummer") or "0").lstrip("0") or 0)
+    except (TypeError, ValueError):
+        nr = 0
+
+    ziel_dir = os.path.join(DATENDIR, "hinweis-entwuerfe")
+    os.makedirs(ziel_dir, exist_ok=True)
+    name = re.sub(r"[^\w\-. ]", "_", "%s - %s" % (
+        d.get("artist") or "?", d.get("album") or "?"))[:120]
+    pfad = os.path.join(ziel_dir, name + ".md")
+
+    neu_datei = not os.path.exists(pfad)
+    zeilen = []
+    if neu_datei:
+        zeilen += [
+            "# Entwurf, erzeugt von Liner beim Hören.",
+            "# Album:  %s" % (d.get("album") or ""),
+            "# Künstler: %s" % (d.get("artist") or ""),
+            "# Diese Bloecke in die passende *_Hoeren.md im Repo",
+            "# hoeren-lernen uebernehmen, Text ergaenzen, dann committen.",
+            "",
+            "hinweise:",
+        ]
+    kennung = "m%s" % time.strftime("%H%M%S")
+    zeilen += [
+        "  - id: %s" % kennung,
+        "    track: \"%s\"" % (d.get("titel") or "").replace('"', "'"),
+        "    nr: %d" % nr,
+        "    zeit: \"%d:%02d\"" % (position // 60, position % 60),
+        "    dauer: 12",
+    ]
+    if typ:
+        zeilen.append("    typ: %s" % typ)
+    if instrumente:
+        zeilen.append("    instrumente: [%s]" % ", ".join(
+            '"%s"' % i.strip().replace('"', "") for i in instrumente.split(",") if i.strip()))
+    zeilen.append("    text: \"%s\"" % (text or "TEXT FEHLT").replace('"', "'"))
+
+    def schreiben():
+        with open(pfad, "a", encoding="utf-8") as f:
+            f.write("\n".join(zeilen) + "\n")
+
+    await asyncio.to_thread(schreiben)
+    log.info("Hinweis gemerkt: %s %s bei %d:%02d",
+             d.get("album"), d.get("titel"), position // 60, position % 60)
+    return JSONResponse({
+        "datei": os.path.basename(pfad),
+        "id": kennung,
+        "track": d.get("titel"),
+        "nr": nr,
+        "zeit": "%d:%02d" % (position // 60, position % 60),
+        "hat_text": bool(text),
+    })
+
+
+@app.get("/api/hoerenlernen/entwuerfe")
+async def api_hl_entwuerfe(datei: str = ""):
+    """Die gesammelten Entwuerfe zum Abholen - als Text zum Kopieren."""
+    ziel_dir = os.path.join(DATENDIR, "hinweis-entwuerfe")
+    if not os.path.isdir(ziel_dir):
+        return JSONResponse({"dateien": []})
+    namen = sorted(n for n in os.listdir(ziel_dir) if n.endswith(".md"))
+    if not datei:
+        return JSONResponse({"dateien": namen})
+    if datei not in namen:
+        return JSONResponse({"fehler": "unbekannt"}, status_code=404)
+    with open(os.path.join(ziel_dir, datei), encoding="utf-8") as f:
+        return PlainTextResponse(f.read())
+
+
+@app.post("/api/hoerenlernen/modus/{modus}")
+async def api_hl_modus(modus: str):
+    """aus | album | live. Gilt für alle Geräte, wie der Merkzustand."""
+    global HL_MODUS
+    if modus not in ("aus", "album", "live"):
+        return JSONResponse({"fehler": "unbekannter Modus"}, status_code=400)
+    HL_MODUS = modus
+    await anstossen("hoerenlernen-modus")
+    return JSONResponse({"modus": HL_MODUS})
 
 
 @app.get("/api/version")

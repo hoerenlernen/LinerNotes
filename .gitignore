@@ -82,9 +82,12 @@ tvos/**/.swiftpm/
 tvos/Lokal.xcconfig
 Lokal.xcconfig
 
-# Sicherungskopien aus der Entwicklung
+# Sicherungskopien aus der Entwicklung. Sobald der Stand committet ist,
+# ist die Historie die Sicherung - die Kopien bleiben nur lokal liegen.
 *.vor-neutral
 *.bak-neutral
+*.vor-*
+*.vor-reparatur-*
 
 # Arbeitsdokumentation und Arbeitsmaterial.
 #
@@ -94,4 +97,9 @@ Lokal.xcconfig
 # erzeugbar.
 HANDOVER.md
 HANDOVER.md.*
-doku/
+doku/*
+# Ausnahme: Die Formatbeschreibung der Hoerhinweise gehoert zum Programm -
+# ohne sie ist nicht nachvollziehbar, was app/hoerenlernen.py einliest.
+# Sie enthaelt einige Albumnamen als Beispiele, sonst nichts aus der
+# Sammlung.
+!doku/hoerhinweise-format.md

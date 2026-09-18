@@ -10,6 +10,16 @@ enum Einstellungen {
     /// unter „Einstellungen" eingetragen und liegt danach in den
     /// UserDefaults des Geräts – nicht im Quelltext.
     ///
+    /// Hier steht bewusst KEINE echte Adresse. Auf einem Fernseher ist
+    /// „localhost" zwar nie richtig, aber eine Heimnetz-Adresse im Repo
+    /// wäre schlechter: Sie gehört zur Anlage, nicht zum Programm. Zwei
+    /// Wege führen zur richtigen Adresse:
+    ///
+    ///   * einmalig im Gerät unter „Einstellungen" eintragen, oder
+    ///   * beim Start übergeben:
+    ///     `xcrun devicectl device process launch --device <UDID> \
+    ///        --terminate-existing org.linernotes.app -- --server http://host:5060`
+    ///
     /// Läuft der Server unter HTTPS mit gültigem Zertifikat, braucht es
     /// keine ATS-Ausnahme. Für eine reine HTTP-Adresse im Heimnetz muss
     /// in der Info-Konfiguration eine Ausnahme gesetzt werden.

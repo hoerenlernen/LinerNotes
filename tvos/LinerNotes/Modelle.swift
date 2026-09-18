@@ -16,6 +16,66 @@ import Foundation
 
 // MARK: - Now Playing
 
+/// Was der Server aus dem Repo „Hören lernen" beisteuert.
+///
+/// Der Laufkommentar kommt bewusst fertig berechnet vom Server: Auf dem
+/// Fernseher gibt es keine zweite Quelle für die Abspielposition, und
+/// eine eigene Zeitrechnung im Client würde bei jedem Sprung driften.
+struct Hoerhinweis: Decodable, Equatable {
+    var id: String?
+    var text: String?
+    var typ: String?
+    var dauer: Int?
+    var restS: Int?
+    var anteil: Double?
+    var instrumente: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, text, typ, dauer, anteil, instrumente
+        case restS = "rest_s"
+    }
+}
+
+struct Besetzungsgruppe: Decodable, Equatable {
+    var name: String?
+    var farbe: String?
+    var instrumente: [String]?
+}
+
+struct Besetzung: Decodable, Equatable {
+    var art: String?
+    var gruppen: [Besetzungsgruppe]?
+}
+
+struct Hoerenlernen: Decodable, Equatable {
+    var zugeordnetUeber: String?
+    var quelle: String?
+    var lizenz: String?
+    var repo: String?
+    var woraufAchten: [String]?
+    var modus: String?
+    var aufnahme: String?
+    var besetzung: Besetzung?
+    var abschnitte: [String]?
+    var tracksMitHinweisen: [Int]?
+    var hinweis: Hoerhinweis?
+    var imTitel: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case quelle, lizenz, repo, modus, aufnahme, besetzung, abschnitte, hinweis
+        case zugeordnetUeber = "zugeordnet_ueber"
+        case woraufAchten = "worauf_achten"
+        case tracksMitHinweisen = "tracks_mit_hinweisen"
+        case imTitel = "im_titel"
+    }
+
+    /// Nur anzeigen, wenn es wirklich etwas zu zeigen gibt.
+    var hatInhalt: Bool {
+        !(woraufAchten?.isEmpty ?? true) || hinweis != nil
+            || !(besetzung?.gruppen?.isEmpty ?? true)
+    }
+}
+
 struct Jetzt: Decodable {
     var laeuft: Bool?
     var folge: Int?
@@ -55,6 +115,8 @@ struct Jetzt: Decodable {
     var nurQuelle: NurQuelle?
     /// Bei Stillstand liefert der Server das zuletzt Gehörte mit.
     var zuletzt: ZuletztGehoert?
+    /// „Hören lernen" – Hinweise aus dem gleichnamigen Repo.
+    var hoerenlernen: Hoerenlernen?
 
     enum CodingKeys: String, CodingKey {
         case laeuft, folge, transport, grund, zuordnung, quelle, zeit
@@ -69,7 +131,7 @@ struct Jetzt: Decodable {
         case ohneTitelinfos = "ohne_titelinfos"
         case kopfHerkunft = "kopf_herkunft"
         case nurQuelle = "nur_quelle"
-        case zuletzt
+        case zuletzt, hoerenlernen
     }
 
     /// Läuft gerade wirklich etwas – oder zeigen wir nur Erinnerung?

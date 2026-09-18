@@ -1,13 +1,13 @@
 {
   "layers": [
     {
-      "filename": "Hinten.imagestacklayer"
+      "filename": "Vorn.imagestacklayer"
     },
     {
       "filename": "Mitte.imagestacklayer"
     },
     {
-      "filename": "Vorn.imagestacklayer"
+      "filename": "Hinten.imagestacklayer"
     }
   ],
   "info": {

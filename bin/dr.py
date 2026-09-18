@@ -45,6 +45,17 @@ import subprocess
 import sys
 
 import numpy as np
+import pathlib
+
+# Konfiguration laden, wenn dieses Werkzeug von Hand laeuft: der Dienst
+# bekommt seine Einstellungen von systemd, ein Aufruf aus der Shell nicht.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
+try:
+    import umgebung as _umgebung
+    _umgebung.laden()
+except Exception:
+    pass
+
 
 BLOCK_S = 3.0
 
