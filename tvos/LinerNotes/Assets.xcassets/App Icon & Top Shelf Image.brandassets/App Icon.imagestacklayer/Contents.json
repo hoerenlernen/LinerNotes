@@ -1,0 +1,17 @@
+{
+  "layers": [
+    {
+      "filename": "Hinten.imagestacklayer"
+    },
+    {
+      "filename": "Mitte.imagestacklayer"
+    },
+    {
+      "filename": "Vorn.imagestacklayer"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
