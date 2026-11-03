@@ -443,6 +443,81 @@ class Linn:
         }
 
 
+class LinnWaechter:
+    """Merkt sich, ob der Linn erreichbar ist, und weckt wartende Abos, sobald er
+    sich wieder meldet – statt alle 15 s ins Leere zu fragen und das Protokoll zu
+    fuellen, wenn das Geraet aus ist (Befund 2026-11-03: ~600 Warnungen/Stunde).
+
+    Zwei Wege zurueck, beide ohne Protokoll-Rauschen:
+    - SSDP: Der Linn kuendigt sich beim Einschalten per NOTIFY ssdp:alive an
+      (Multicast 239.255.255.250:1900; Port teilen wir mit MinimServer/Roon).
+    - Rueckfall: stille TCP-Probe alle 60 s, falls eine Ankuendigung verpasst wird."""
+
+    def __init__(self, linn, probe_abstand=60):
+        self.linn = linn
+        self.probe_abstand = probe_abstand
+        self.da = threading.Event()
+        self.da.set()                  # beim Start erst einmal versuchen
+        self._sperre = threading.Lock()
+        threading.Thread(target=self._ssdp, daemon=True).start()
+        threading.Thread(target=self._probe, daemon=True).start()
+
+    def weg(self, grund):
+        with self._sperre:
+            if self.da.is_set():
+                log.info("Linn nicht erreichbar (%s) – warte still, bis er sich meldet", grund)
+            self.da.clear()
+
+    def _zurueck(self, quelle):
+        with self._sperre:
+            if not self.da.is_set():
+                log.info("Linn meldet sich wieder (%s) – Abos werden erneuert", quelle)
+                self.da.set()
+
+    def _ssdp(self):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("239.255.255.250", 1900))
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                         socket.inet_aton("239.255.255.250") + socket.inet_aton("0.0.0.0"))
+        except OSError as e:
+            log.warning("SSDP-Empfang nicht moeglich (%s) – nur 60-s-Probe", e)
+            return
+        udn = (self.linn.udn or "").lower()
+        while True:
+            try:
+                daten, (absender, _) = s.recvfrom(4096)
+            except OSError:
+                continue
+            text = daten.decode("utf-8", "replace").lower()
+            if "ssdp:alive" in text and (absender == self.linn.host or (udn and udn in text)):
+                self._zurueck("SSDP von %s" % absender)
+
+    def _probe(self):
+        while True:
+            time.sleep(self.probe_abstand)
+            if self.da.is_set():
+                continue
+            try:
+                socket.create_connection((self.linn.host, self.linn.port), timeout=3).close()
+                self._zurueck("Probe")
+            except OSError:
+                pass
+
+
+_waechter = {}
+_waechter_sperre = threading.Lock()
+
+
+def waechter_fuer(linn):
+    """Ein Waechter je Geraet, gemeinsam fuer alle Abos (Info, Time, Transport)."""
+    with _waechter_sperre:
+        if linn.host not in _waechter:
+            _waechter[linn.host] = LinnWaechter(linn)
+        return _waechter[linn.host]
+
+
 class EventAbo:
     """Hält ein UPnP-Abo auf Info offen und erneuert es rechtzeitig.
 
@@ -511,10 +586,13 @@ class EventAbo:
                     break
                 self.erneuern()
             except Exception as e:
-                log.warning("Abo-Schleife: %s – neuer Versuch in 15 s", e)
                 self.sid = None
-                if self._stop.wait(15):
+                waechter = waechter_fuer(self.linn)
+                waechter.weg(e)                      # protokolliert nur den Wechsel
+                if self._stop.wait(10):              # nicht im Kreis laufen, falls er gerade bootet
                     break
+                while not self._stop.is_set() and not waechter.da.wait(5):
+                    pass
 
     def starten(self):
         self._thread = threading.Thread(target=self._schleife, daemon=True)
