@@ -210,3 +210,20 @@ Nichts außer `artist`, `album` und einem der Blöcke `worauf_achten`,
 `hinweise` oder Fließtext ist Pflicht. Eine Datei ohne Zeitstempel
 funktioniert: Dann gibt es eben nur die Album-Hinweise und den
 Hintergrund.
+
+## Medleys mit getrennten Tracks
+
+Bei `nr` und `bis` sind die Zeiten relativ zum ersten Track des Medleys.
+Der YAML-Kopf muss die Startzeiten aller folgenden Tracks angeben, etwa:
+
+```yaml
+medley_grenzen:
+  5: {6: 102}
+  7: {8: 451}
+```
+
+Liner rechnet beim Einlesen auf einzelne Tracknummern und lokale Sekunden um.
+Ein Hinweis genau an einer Grenze gehoert zum folgenden Track. Fehlende oder
+nicht aufsteigende Grenzen werden als Dateifehler gemeldet. Die Grenzen
+gelten fuer die beschriebene Trackaufteilung; andere Ausgaben brauchen eigene
+Dateien bzw. entsprechend angepasste Hinweise.

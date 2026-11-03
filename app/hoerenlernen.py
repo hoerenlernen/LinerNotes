@@ -86,6 +86,28 @@ class Eintrag:
                 "instrumente": [str(x) for x in (h.get("instrumente") or [])],
                 "text": str(h["text"]),
             })
+        # Medley-Zeiten gelten ab dem ersten Track. Explizite Grenzen
+        # vermeiden Annahmen ueber die Aufteilung einer Ausgabe. Die
+        # kanonischen Hinweise gehen identisch an Web und tvOS.
+        grenzen = daten.get("medley_grenzen") or {}
+        for h in self.hinweise:
+            nr, bis, zeit = h["nr"], h["bis"], h["zeit_s"]
+            if not isinstance(nr, int) or not isinstance(bis, int) or bis <= nr:
+                continue
+            teil = grenzen.get(nr, grenzen.get(str(nr))) or {}
+            starts = [(nr, 0)]
+            for ziel in range(nr + 1, bis + 1):
+                start = sekunden(teil.get(ziel, teil.get(str(ziel))))
+                if start is None or start <= starts[-1][1]:
+                    raise ValueError("Medley %s-%s: Trackgrenze fuer %s fehlt oder ist ungueltig"
+                                     % (nr, bis, ziel))
+                starts.append((ziel, start))
+            if zeit is not None:
+                for ziel, start in reversed(starts):
+                    if zeit >= start:
+                        h["nr"], h["zeit_s"] = ziel, zeit - start
+                        break
+            h["bis"] = None
         self.hinweise.sort(key=lambda h: (h.get("nr") or 0, h.get("zeit_s") or 0))
         self.koerper = koerper or ""
 
