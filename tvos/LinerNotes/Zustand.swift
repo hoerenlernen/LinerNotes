@@ -199,8 +199,18 @@ final class Zustand: ObservableObject {
 
     func umschalten()  { befehl("api/steuerung/umschalten") }
     func stoppen()     { befehl("api/steuerung/stop") }
-    func weiter()      { guard kannWeiter  else { return }; befehl("api/steuerung/weiter") }
-    func zurueck()     { guard kannZurueck else { return }; befehl("api/steuerung/zurueck") }
+    // Die Knöpfe bleiben anwählbar, auch wenn der Linn keinen Titelwechsel
+    // erlaubt (z. B. bei Roon: die Warteschlange liegt dort, nicht im Linn).
+    // Ein gesperrter Knopf wäre auf tvOS gar nicht erreichbar, und man
+    // wüsste nicht, warum nichts passiert.
+    func weiter() {
+        guard kannWeiter else { zeige("Diese Quelle erlaubt keinen Titelwechsel – in Roon weiterschalten."); return }
+        befehl("api/steuerung/weiter")
+    }
+    func zurueck() {
+        guard kannZurueck else { zeige("Diese Quelle erlaubt keinen Titelwechsel – in Roon zurückschalten."); return }
+        befehl("api/steuerung/zurueck")
+    }
 
     func springen(zu sekunde: Double) {
         guard kannSpringen else { zeige("Diese Quelle erlaubt kein Springen."); return }
