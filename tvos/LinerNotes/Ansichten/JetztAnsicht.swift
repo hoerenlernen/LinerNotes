@@ -283,13 +283,15 @@ struct JetztAnsicht: View {
     private var bedienung: some View {
         VStack(spacing: 18) {
             HStack(spacing: 20) {
-                symbol("backward.end.fill", "Vorheriger Titel") { zustand.zurueck() }
-                    .disabled(!zustand.kannZurueck)
+                // Nicht .disabled: gesperrte Knöpfe kann tvOS nicht fokussieren.
+                // Stattdessen gedämpft, ein Druck erklärt den Grund.
+                symbol("backward.end.fill", "Vorheriger Titel",
+                       farbe: zustand.kannZurueck ? Farben.leise : Farben.still) { zustand.zurueck() }
                 symbol(inhalt.spieltAb ? "pause.fill" : "play.fill",
                        inhalt.spieltAb ? "Pause" : "Wiedergabe", gross: true) { zustand.umschalten() }
                 symbol("stop.fill", "Stopp") { zustand.stoppen() }
-                symbol("forward.end.fill", "Nächster Titel") { zustand.weiter() }
-                    .disabled(!zustand.kannWeiter)
+                symbol("forward.end.fill", "Nächster Titel",
+                       farbe: zustand.kannWeiter ? Farben.leise : Farben.still) { zustand.weiter() }
             }
             HStack(spacing: 16) {
                 symbol("minus", "Leiser") { zustand.leiser() }
