@@ -119,6 +119,10 @@ struct Jetzt: Decodable {
     var zuletzt: ZuletztGehoert?
     /// „Hören lernen" – Hinweise aus dem gleichnamigen Repo.
     var hoerenlernen: Hoerenlernen?
+    /// Was gerade bedienbar ist (bei Roon von Roon, sonst vom Linn). Kommt
+    /// mit jedem Zustand, damit ein Quellenwechsel die Knöpfe sofort
+    /// umstellt. Ältere Server schicken es nicht – dann gilt der Steuerstand.
+    var steuerung: SteuerStand?
 
     enum CodingKeys: String, CodingKey {
         case laeuft, folge, transport, grund, zuordnung, quelle, zeit
@@ -133,7 +137,7 @@ struct Jetzt: Decodable {
         case ohneTitelinfos = "ohne_titelinfos"
         case kopfHerkunft = "kopf_herkunft"
         case nurQuelle = "nur_quelle"
-        case zuletzt, hoerenlernen
+        case zuletzt, hoerenlernen, steuerung
     }
 
     /// Läuft gerade wirklich etwas – oder zeigen wir nur Erinnerung?
