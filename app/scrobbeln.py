@@ -34,6 +34,8 @@ import time
 import urllib.parse
 import urllib.request
 
+from roon import ist_roon_quelle
+
 log = logging.getLogger("liner.scrobbeln")
 
 ENDPUNKT = "https://ws.audioscrobbler.com/2.0/"
@@ -223,6 +225,11 @@ class Scrobbler:
     def beobachten(self, daten):
         """Einen Messpunkt verarbeiten. Kein Netz, kein Blockieren."""
         if not daten:
+            return
+        # Roon scrobbelt selbst zu Last.fm. Ohne diese Ausnahme stuende
+        # jeder ueber Roon gehoerte Titel doppelt dort (Absprache 2026-11-22).
+        if ist_roon_quelle(daten.get("quelle")):
+            self.aktuell = None
             return
         artist = (daten.get("artist") or "").strip()
         titel = (daten.get("titel") or "").strip()

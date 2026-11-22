@@ -112,6 +112,11 @@ final class Zustand: ObservableObject {
         }
 
         jetzt = stand
+        if let s = stand.steuerung {
+            kannSpringen = s.kannSpringen ?? true
+            kannWeiter = s.kannWeiter ?? true
+            kannZurueck = s.kannZurueck ?? true
+        }
         // Sicherung gegen einen hängenden Zwischenzustand: Meldet der
         // Server „gestoppt" ganz ohne Titel und ohne „zuletzt", ist das
         // meist der Moment zwischen Leeren und Füllen der Warteschlange.
@@ -197,16 +202,17 @@ final class Zustand: ObservableObject {
 
     func umschalten()  { befehl("api/steuerung/umschalten") }
     func stoppen()     { befehl("api/steuerung/stop") }
-    // Die Knöpfe bleiben anwählbar, auch wenn der Linn keinen Titelwechsel
-    // erlaubt (z. B. bei Roon: die Warteschlange liegt dort, nicht im Linn).
+    // Die Knöpfe bleiben anwählbar, auch wenn die Quelle keinen
+    // Titelwechsel erlaubt (Analogeingang, Radio, Roon ohne Verbindung).
     // Ein gesperrter Knopf wäre auf tvOS gar nicht erreichbar, und man
-    // wüsste nicht, warum nichts passiert.
+    // wüsste nicht, warum nichts passiert. Bei Roon schickt der Server die
+    // Befehle selbst an Roon.
     func weiter() {
-        guard kannWeiter else { zeige("Diese Quelle erlaubt keinen Titelwechsel – in Roon weiterschalten."); return }
+        guard kannWeiter else { zeige("Diese Quelle erlaubt keinen Titelwechsel."); return }
         befehl("api/steuerung/weiter")
     }
     func zurueck() {
-        guard kannZurueck else { zeige("Diese Quelle erlaubt keinen Titelwechsel – in Roon zurückschalten."); return }
+        guard kannZurueck else { zeige("Diese Quelle erlaubt keinen Titelwechsel."); return }
         befehl("api/steuerung/zurueck")
     }
 

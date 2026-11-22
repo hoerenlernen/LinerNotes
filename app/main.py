@@ -41,6 +41,7 @@ import linn as linn_mod
 import notes as notes_mod
 import scrobbeln as scrobble_mod
 import hoerenlernen as hl_mod
+import roon as roon_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -128,6 +129,11 @@ hoerenlernen = hl_mod.Sammlung()
 SCROBBELN = os.environ.get("LINER_SCROBBELN", "1") != "0"
 scrobbler = scrobble_mod.Scrobbler(
     os.environ.get("LINER_DB", os.path.join(DATENDIR, "liner.db")))
+
+# Roon. Spielt Roon per Songcast auf den Linn, liegt die Warteschlange in
+# Roon - Weiter/Zurück/Springen/Pause gehen dann an Roons Zone statt an den
+# Linn (Details in roon.py). Abschalten: LINER_ROON=0
+roon = roon_mod.aus_umgebung(DATENDIR, bei_aenderung=lambda: aus_thread_anstossen())
 
 # ---------------------------------------------------------------- Verlauf
 # "Zuletzt gehoert" braucht einen Mitschnitt - es gab bisher keinen.
@@ -234,6 +240,11 @@ def aktualisieren(ausloeser="event", folge=0):
     try:
         tz = linn.transport_zustand()
         q = linn.quelle()
+        # Bei Roon zaehlt Roons Zustand: ein Pause in Roon laesst den
+        # Songcast-Empfaenger im Linn nicht zwingend "Paused" melden.
+        roon_an = roon.zustaendig(q)
+        if roon_an:
+            tz = roon.transport() or tz
         if tz in ("Stopped", ""):
             # Bei Stopped behaelt der Linn die Metadaten des letzten Titels.
             # Statt sie weiter als laufend auszugeben, wird der Leerlauf
@@ -282,6 +293,7 @@ def aktualisieren(ausloeser="event", folge=0):
                     "typ": q.get("typ") or "",
                     "format": format_text,
                 }
+        neu["steuerung"] = _steuerfaehigkeit(q, roon_an)
         neu["ausloeser"] = ausloeser
         neu["folge"] = folge
         return neu
@@ -292,6 +304,24 @@ def aktualisieren(ausloeser="event", folge=0):
         d["fehler"] = str(e)[:200]
         d["folge"] = folge
         return d
+
+
+def _steuerfaehigkeit(q, roon_an):
+    """Was gerade bedienbar ist - im Zustand, damit die Clients einen
+    Quellenwechsel live ueber SSE mitbekommen (vorher holten sie das nur
+    beim Start ueber /api/steuerung/stand)."""
+    if not STEUERUNG_AN:
+        return None
+    if roon_an:
+        d = roon.faehigkeiten()
+        d["ueber"] = "roon"
+        return d
+    info, modus = linn.stream_info(), linn.modus_info()
+    return {"kann_weiter": modus.get("weiter", False),
+            "kann_zurueck": modus.get("zurueck", False),
+            "kann_springen": info.get("kann_springen", False),
+            "kann_pausieren": info.get("kann_pausieren", False),
+            "ueber": "linn"}
 
 
 def hoerhinweise_zum_zustand(daten):
@@ -463,6 +493,7 @@ async def start():
     abo_transport = linn_mod.EventAbo(linn, callback, aus_thread_anstossen,
                                       dienst="Transport", version=1)
     abo_transport.starten()
+    roon.starten()
     await anstossen("start")
     asyncio.create_task(rueckfall())
     if SCROBBELN:
@@ -480,6 +511,7 @@ async def ende():
     for a in (abo, abo_zeit, abo_transport):
         if a:
             a.stoppen()
+    roon.stoppen()
 
 
 async def scrobble_takt():
@@ -840,6 +872,27 @@ async def api_steuerung(befehl: str, request: Request):
     ABBILDUNG = {"play": "Play", "pause": "Pause", "stop": "Stop",
                  "weiter": "SkipNext", "zurueck": "SkipPrevious"}
 
+    # Laeuft Roon, gehoert der Transport Roon - der Linn ist dann nur
+    # Empfaenger und kennt die Warteschlange nicht.
+    q = await asyncio.to_thread(linn.quelle)
+    if roon.zustaendig(q):
+        if befehl == "springen":
+            try:
+                daten = await request.json()
+                sekunde = max(0, int(float(daten.get("sekunde", 0))))
+            except Exception:
+                return JSONResponse({"ok": False, "grund": "Ungültige Sekunde."},
+                                    status_code=400)
+            ok, grund = await asyncio.to_thread(roon.springen, sekunde)
+        elif befehl in ABBILDUNG or befehl == "umschalten":
+            ok, grund = await asyncio.to_thread(roon.steuern, befehl)
+        else:
+            return JSONResponse({"ok": False, "grund": "Unbekannter Befehl."},
+                                status_code=404)
+        if ok:
+            await _nachfassen()
+        return JSONResponse({"ok": ok, "grund": grund, "ueber": "roon"})
+
     if befehl == "umschalten":
         # Ein Knopf fuer Play/Pause. Der Zustand wird beim GERAET erfragt,
         # nicht dem eigenen Zwischenspeicher entnommen: der kann veraltet
@@ -965,15 +1018,11 @@ async def api_steuerung_stand():
     geholt; laufende Aenderungen kommen ueber den SSE-Strom."""
     if not STEUERUNG_AN:
         return JSONResponse({"an": False})
-    stand, info, modus = await asyncio.gather(
+    stand, q = await asyncio.gather(
         asyncio.to_thread(linn.lautstaerke_lesen),
-        asyncio.to_thread(linn.stream_info),
-        asyncio.to_thread(linn.modus_info))
-    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand),
-                         "kann_springen": info.get("kann_springen", False),
-                         "kann_pausieren": info.get("kann_pausieren", False),
-                         "kann_weiter": modus.get("weiter", False),
-                         "kann_zurueck": modus.get("zurueck", False)})
+        asyncio.to_thread(linn.quelle))
+    faehig = await asyncio.to_thread(_steuerfaehigkeit, q, roon.zustaendig(q))
+    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), **faehig})
 
 
 # ---------------------------------------------------------------- Merkliste
