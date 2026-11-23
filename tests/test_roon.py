@@ -29,11 +29,15 @@ def zone(**k):
 class FakeApi:
     def __init__(self, ready=True, zonen=None, token="tok-1"):
         self.ready = ready
-        self.zones = {z["zone_id"]: z for z in (zonen if zonen is not None else [zone()])}
+        self._zones = {z["zone_id"]: z for z in (zonen if zonen is not None else [zone()])}
         self.token = token
         self.core_name = "i7"
         self.befehle = []
         self.callbacks = []
+
+    @property
+    def zones(self):
+        return self._zones
 
     def register_state_callback(self, cb, event_filter=None, id_filter=None):
         self.callbacks.append(cb)
@@ -118,6 +122,18 @@ class Zonenwahl(unittest.TestCase):
         s = steuerung(api)
         self.assertIsNone(s._zone())
         self.assertFalse(s.zustaendig(ROON))
+
+
+class Auffrischen(unittest.TestCase):
+    def test_leere_zonen_nach_verbinden_neu_geholt(self):
+        api = FakeApi(zonen=[zone(display_name="System Output",
+                                  outputs=[{"display_name": "System Output"}])])
+        api._get_zones = lambda: {"z2": zone(zone_id="z2", display_name="Wohnzimmer",
+                                             outputs=[{"display_name": "Wohnzimmer"}])}
+        s = steuerung(api, zone_name="Wohnzimmer")
+        s._pruefen()
+        self.assertTrue(s.zustaendig(ROON))
+        self.assertEqual(s._zone()["zone_id"], "z2")
 
 
 class Rueckmeldung(unittest.TestCase):
