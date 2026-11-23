@@ -144,6 +144,7 @@ class RoonSteuerung:
         jetzt = self.verbunden()
         if jetzt and not self._war_verbunden:
             self._token_speichern()
+            self._zonen_auffrischen()
             zone = self._zone()
             if zone:
                 log.info("Roon verbunden (%s), Zone \"%s\"",
@@ -183,6 +184,24 @@ class RoonSteuerung:
             log.warning("Roon-Token nicht speicherbar: %s", e)
 
     # -- Zone ---------------------------------------------------------------
+
+    def _zonen_auffrischen(self):
+        """Zonen nach dem Verbinden einmal frisch holen.
+
+        Mit blocking_init=False fragt roonapi die Zonen schon im Konstruktor
+        ab, noch vor der Anmeldung. Kommt das Zonen-Abo dazwischen, überschreibt
+        die leere Antwort die gefüllte Liste, und es bleiben nur Zonen, die sich
+        später ändern (beobachtet 2026-11-23: nur "System Output")."""
+        holen = getattr(self.api, "_get_zones", None)
+        if holen is None or self._zone() is not None:
+            return
+        try:
+            zonen = holen()
+        except Exception as e:
+            log.debug("Roon-Zonen nicht abrufbar: %s", e)
+            return
+        if zonen:
+            self.api._zones = zonen
 
     def verbunden(self):
         return bool(self.api is not None and getattr(self.api, "ready", False))
