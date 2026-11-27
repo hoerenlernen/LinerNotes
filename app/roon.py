@@ -29,8 +29,11 @@ import time
 
 log = logging.getLogger("liner.roon")
 
+# Roon bindet die Freigabe ("Einstellungen -> Erweiterungen") an die
+# extension_id. Wer die Anbindung schon unter einer anderen ID freigegeben hat,
+# setzt sie per ROON_EXTENSION_ID, sonst muss Roon neu freigeben.
 APPINFO = {
-    "extension_id": "fit.ascs.liner",
+    "extension_id": os.environ.get("ROON_EXTENSION_ID", "io.github.hoerenlernen.linernotes"),
     "display_name": "Liner Notes",
     "display_version": "1.0",
     "publisher": "Liner Notes",

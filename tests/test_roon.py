@@ -31,7 +31,7 @@ class FakeApi:
         self.ready = ready
         self._zones = {z["zone_id"]: z for z in (zonen if zonen is not None else [zone()])}
         self.token = token
-        self.core_name = "i7"
+        self.core_name = "core"
         self.befehle = []
         self.callbacks = []
 
