@@ -1286,9 +1286,10 @@ async def api_favoriten_abspielen(request: Request):
     """Legt die Merkliste in die Warteschlange des Linn.
 
     `ersetzen` (Standard) leert die Warteschlange vorher, sonst wird
-    angehaengt. Gebaut wird die res-URL wie MinimServer sie liefert - die
-    Kodierung uebernimmt notes.minim_kodieren, damit Sonderzeichen denselben
-    Weg gehen wie beim Lesen."""
+    angehaengt. Eingereiht wird nur mit der echten res-URL, die MinimServer
+    geliefert hat (beim Merken gespeichert oder per Suche nachgeschlagen) -
+    selbst gebaut wird keine, damit Sonderzeichen exakt so ankommen, wie der
+    Medienserver sie kodiert."""
     if not STEUERUNG_AN:
         return _steuerung_aus()
     try:
