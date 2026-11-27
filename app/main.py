@@ -564,12 +564,45 @@ async def rueckfall():
 
 
 # ---------------------------------------------------------------- Endpunkte
+# NOTIFY sofort beantworten, erst danach verarbeiten (L1b, 2026-11-27).
+# Wartet die Antwort auf aktualisieren(), dauert sie beim Titelwechsel
+# laenger, als der Linn wartet: er bricht ab (nginx 499/504), verwirft das Abo
+# und die naechste Erneuerung scheitert mit 412.
+# Der Linn schickt etwa eine Meldung pro Sekunde. Laeuft schon ein Lauf,
+# wird nur "erneut" vorgemerkt und danach genau einmal nachgelaufen.
+_notify_tasks = set()             # starke Referenzen, sonst raeumt der GC ab
+_notify_lauf = {"aktiv": False, "erneut": False}
+
+
+async def _notify_verarbeiten():
+    if _notify_lauf["aktiv"]:
+        _notify_lauf["erneut"] = True
+        return
+    _notify_lauf["aktiv"] = True
+    try:
+        while True:
+            _notify_lauf["erneut"] = False
+            await anstossen("notify")
+            if not _notify_lauf["erneut"]:
+                break
+    finally:
+        _notify_lauf["aktiv"] = False
+
+
+def _notify_fertig(task):
+    _notify_tasks.discard(task)
+    if not task.cancelled() and task.exception() is not None:
+        log.error("NOTIFY-Verarbeitung fehlgeschlagen", exc_info=task.exception())
+
+
 @app.api_route("/notify", methods=["NOTIFY", "POST"])
 async def notify(request: Request):
     if request.method != "NOTIFY" or not request.client or request.client.host != LINN_HOST:
         return PlainTextResponse("nur Player-NOTIFY", status_code=403)
     # Der Inhalt wird nicht benötigt; auch große NOTIFY-Bodies werden nicht gepuffert.
-    await anstossen("notify")
+    task = asyncio.create_task(_notify_verarbeiten())
+    _notify_tasks.add(task)
+    task.add_done_callback(_notify_fertig)
     return PlainTextResponse("", status_code=200)
 
 
