@@ -35,6 +35,27 @@ In `~/.config/liner/liner.env` absolute Pfade verwenden; keine Shell-Variablen o
 
 Keine eigene Benutzeranmeldung: nur vertrauenswürdige Geräte dürfen den Server erreichen. Nicht ungeschützt ins Internet freigeben. Ein Browser-Origin-Check ersetzt keine Zugriffskontrolle. Bei einem Reverse Proxy Host und Origin konsistent weiterreichen und Zugriff durch VPN oder Authentifizierung schützen; `/notify` muss separat nur für den tatsächlichen Linn zugänglich sein. Die direkte Callback-Prüfung erwartet dessen Quell-IP, daher den Callback möglichst direkt im LAN führen.
 
+**Callback über nginx, wenn der Dienst nur an localhost gebunden ist.** Ein eigener Port nimmt ausschließlich `/notify` und nur vom Player an (Beispieladressen: Server `192.0.2.10`, Player `192.0.2.20`):
+
+```nginx
+server {
+    listen 192.0.2.10:5061;
+    client_max_body_size 1m;
+    location ^~ /notify {
+        allow 192.0.2.20;   # nur der Player
+        deny all;
+        proxy_pass http://127.0.0.1:5060;
+        proxy_set_header Host            $host;
+        proxy_set_header X-Real-IP       $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 10s;
+    }
+    location / { return 404; }
+}
+```
+
+Dazu in der Konfiguration `LINER_CALLBACK_BASIS=http://192.0.2.10:5061/notify` (vollständige URL) und `LINER_HINTER_PROXY=1`, damit der Dienst die Quell-IP aus `X-Forwarded-For` liest; vertraut wird dabei nur `127.0.0.1`. Zusätzlich kann eine Firewall-Regel den Port auf den Player begrenzen. Der Dienst beantwortet jedes NOTIFY sofort und wertet Laufzeitmeldungen aus dem Rumpf aus; ein langsamer Callback lässt den Player sonst das Abo verwerfen.
+
 ### 3. Index und Start
 
 ```sh
