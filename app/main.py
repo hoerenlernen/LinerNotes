@@ -42,6 +42,7 @@ import notes as notes_mod
 import scrobbeln as scrobble_mod
 import hoerenlernen as hl_mod
 import roon as roon_mod
+import ereignis as ereignis_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -229,6 +230,9 @@ def _leerlauf():
     return d
 
 
+_abruf = {"erfolg": 0.0}          # Zeitpunkt des letzten erfolgreichen Abrufs (L1c)
+
+
 def aktualisieren(ausloeser="event", folge=0):
     """Fragt den Linn ab und baut die Notes neu.
 
@@ -296,8 +300,15 @@ def aktualisieren(ausloeser="event", folge=0):
         neu["steuerung"] = _steuerfaehigkeit(q, roon_an)
         neu["ausloeser"] = ausloeser
         neu["folge"] = folge
+        _abruf["erfolg"] = time.time()
         return neu
     except Exception as e:
+        # L1c: ein einzelner Timeout soll die Anzeige nicht leeren. Erst wenn
+        # seit dem letzten erfolgreichen Abruf mehr als 15 s vergangen sind,
+        # gilt der Linn als nicht erreichbar - unabhaengig von der Abfragerate.
+        if not ereignis_mod.nicht_erreichbar_melden(_abruf["erfolg"], time.time()):
+            log.warning("Aktualisierung fehlgeschlagen: %s – letzter Stand bleibt", e)
+            return None
         log.warning("Aktualisierung fehlgeschlagen: %s", e)
         d = _leerlauf()
         d["grund"] = "linn-nicht-erreichbar"
@@ -449,6 +460,8 @@ async def anstossen(ausloeser="event"):
     zustand["folge"] += 1
     meine = zustand["folge"]
     daten = await asyncio.to_thread(aktualisieren, ausloeser, meine)
+    if daten is None:                 # kurzer Aussetzer: letzter Stand bleibt
+        return
     await setzen(daten)
 
 
@@ -573,12 +586,49 @@ def _notify_fertig(task):
         log.error("NOTIFY-Verarbeitung fehlgeschlagen", exc_info=task.exception())
 
 
-@app.api_route("/notify", methods=["NOTIFY", "POST"])
-async def notify(request: Request):
-    await request.body()          # Inhalt interessiert nicht, der Anlass genügt
-    task = asyncio.create_task(_notify_verarbeiten())
+# L1c: Time-Meldungen tragen die Laufzeit im Rumpf - dafuer wird der Linn
+# nicht gefragt. Info/Transport loesen die volle Aktualisierung aus, ein
+# unlesbarer Rumpf die gedrosselte (hoechstens alle 5 s).
+_drossel = ereignis_mod.Drossel()
+
+
+def _im_hintergrund(coro):
+    task = asyncio.create_task(coro)
     _notify_tasks.add(task)
     task.add_done_callback(_notify_fertig)
+
+
+async def _notify_nach_art(art, zeit):
+    if art == "zeit":
+        neu = ereignis_mod.zeit_anwenden(zustand["daten"], zeit)
+        if neu is None:               # Titelwechsel oder kein laufender Titel
+            await _notify_verarbeiten()
+            return
+        if neu.get("hoerenlernen") and HL_MODUS == "live":
+            try:
+                neu["hoerenlernen"] = await asyncio.to_thread(hoerhinweise_zum_zustand, neu)
+            except Exception as e:
+                log.warning("Hörhinweise nicht ermittelbar: %s", e)
+        await setzen(neu)
+    elif art == "voll":
+        await _notify_verarbeiten()
+    else:
+        was, warte = _drossel.pruefen(time.monotonic())
+        if was == "jetzt":
+            await _notify_verarbeiten()
+        elif was == "planen":
+            await asyncio.sleep(warte)
+            _drossel.ausgefuehrt(time.monotonic())
+            await _notify_verarbeiten()
+
+
+@app.api_route("/notify", methods=["NOTIFY", "POST"])
+async def notify(request: Request):
+    rumpf = await request.body()
+    sid = request.headers.get("sid")
+    ist_time = bool(sid) and abo_zeit is not None and sid == abo_zeit.sid
+    art, zeit = ereignis_mod.einordnen(rumpf, ist_time)
+    _im_hintergrund(_notify_nach_art(art, zeit))
     return PlainTextResponse("", status_code=200)
 
 
