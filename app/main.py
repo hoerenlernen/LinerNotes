@@ -620,13 +620,16 @@ async def api_cover(album_id: int, groesse: int = 0):
         return FileResponse(pfad, media_type="image/jpeg",
                             headers={"Cache-Control": "public, max-age=86400"})
 
-    gross = os.path.join(COVERDIR, "%d.jpg" % album_id)
-    if os.path.isfile(gross):
-        return ausliefern(gross)
     import sqlite3
+    import cover_wahl
     con = sqlite3.connect(notes_mod.DB, timeout=5)
-    row = con.execute("SELECT cover_datei FROM album WHERE id=?", (album_id,)).fetchone()
-    con.close()
+    try:
+        gross = cover_wahl.nachgeladen(con, COVERDIR, album_id)
+        row = con.execute("SELECT cover_datei FROM album WHERE id=?", (album_id,)).fetchone()
+    finally:
+        con.close()
+    if gross:
+        return ausliefern(gross)
     if row and row[0]:
         pfad = os.path.join(MUSIC_ROOT, row[0])
         if sicherheit.innerhalb(MUSIC_ROOT, pfad) and os.path.isfile(pfad):
