@@ -5,3 +5,4 @@ numpy>=2,<3
 Pillow>=11,<13
 PyYAML>=6,<7
 Markdown>=3.7,<4
+websocket-client>=1.8,<2   # nur fuer die optionale Roon-Anbindung (app/_vendor/roonapi)

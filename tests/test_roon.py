@@ -184,6 +184,16 @@ class Lauf(unittest.TestCase):
         finally:
             del os.environ["LINER_ROON"]
 
+    def test_standard_aus(self):
+        """F1: ohne LINER_ROON bleibt die Anbindung aus (optionales Modul)."""
+        alt = os.environ.pop("LINER_ROON", None)
+        try:
+            s = roon_mod.aus_umgebung(tempfile.mkdtemp())
+            self.assertIsInstance(s, roon_mod._Aus)
+        finally:
+            if alt is not None:
+                os.environ["LINER_ROON"] = alt
+
 
 class Scrobbeln(unittest.TestCase):
     def daten(self, quelle):

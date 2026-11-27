@@ -290,7 +290,7 @@ class RoonSteuerung:
 
 
 class _Aus:
-    """Platzhalter bei LINER_ROON=0: nie zuständig, nie verbunden."""
+    """Platzhalter ohne LINER_ROON=1: nie zuständig, nie verbunden."""
     def starten(self): pass
     def stoppen(self): pass
     def verbunden(self): return False
@@ -298,7 +298,8 @@ class _Aus:
 
 
 def aus_umgebung(datendir, bei_aenderung=None):
-    if os.environ.get("LINER_ROON", "1") == "0":
+    # Optionales Modul, standardmaessig aus (F1): nur LINER_ROON=1 schaltet ein.
+    if os.environ.get("LINER_ROON", "0") != "1":
         return _Aus()
     return RoonSteuerung(
         token_pfad=os.environ.get("ROON_TOKEN", os.path.join(datendir, "roon_token")),
