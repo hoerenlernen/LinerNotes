@@ -63,7 +63,7 @@ class Buendeln(unittest.TestCase):
 
     def test_main_nutzt_dasselbe_muster(self):
         s = open(MAIN, encoding="utf-8").read()
-        self.assertIn("task = asyncio.create_task(_notify_verarbeiten())", s)
+        self.assertIn("task = asyncio.create_task(coro)", s)
         self.assertIn("_notify_tasks.add(task)", s)
         self.assertIn("task.add_done_callback(_notify_fertig)", s)
         rumpf = re.search(r"async def _notify_verarbeiten\(\):\n(.*?)\n\n\n", s, re.S).group(1)
