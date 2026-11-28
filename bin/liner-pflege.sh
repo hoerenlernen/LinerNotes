@@ -10,6 +10,9 @@
 #   3. enrich-alle  - externe Angaben fuer neue Alben, NUR mit
 #                     LINER_PFLEGE_ANREICHERN=1 (ruft MusicBrainz, Cover Art
 #                     Archive, Wikipedia, Last.fm ab; Standard: aus)
+#   4. kuenstler-lastfm - aehnliche Kuenstler und Top-Songs (Last.fm), ebenfalls
+#                     nur mit LINER_PFLEGE_ANREICHERN=1; je Lauf hoechstens
+#                     LINER_PFLEGE_KUENSTLER_MAX Kuenstler (Standard 800)
 #
 # Jeder Schritt laeuft mit niedrigster Prioritaet: die Wiedergabe hat Vorrang.
 # Musikdateien werden ausschliesslich gelesen.
@@ -34,6 +37,7 @@ schalter() {
 DR="$(schalter LINER_PFLEGE_DR 1)"
 ANREICHERN="$(schalter LINER_PFLEGE_ANREICHERN 0)"
 LOG="$(schalter LINER_PFLEGE_LOG "$HIER/data/pflege.log")"
+KMAX="$(schalter LINER_PFLEGE_KUENSTLER_MAX 800)"
 [ "$LOG" = "-" ] && LOG=""
 
 V=(nice -n 19)
@@ -84,6 +88,11 @@ if [ "$ANREICHERN" = "1" ]; then
         melde "Anreicherung fertig"
     else
         melde "WARNUNG: Anreicherung mit Fehler beendet"
+    fi
+    if lauf "$PYTHON" bin/kuenstler-lastfm.py --hoechstens "$KMAX"; then
+        melde "Kuenstler (Last.fm) fertig"
+    else
+        melde "WARNUNG: kuenstler-lastfm.py mit Fehler beendet"
     fi
 fi
 

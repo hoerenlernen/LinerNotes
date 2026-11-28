@@ -16,7 +16,11 @@ def _v1(con):
     """Lesemodell Kuenstler: Tabellen kuenstler und album_kuenstler (schema.sql)."""
 
 
-MIGRATIONEN = [_v1]
+def _v2(con):
+    """Externe Kuenstlerdaten: Tabelle kuenstler_extern (schema.sql)."""
+
+
+MIGRATIONEN = [_v1, _v2]
 VERSION = len(MIGRATIONEN)
 
 

@@ -1559,7 +1559,7 @@ async def api_album(album_id: int):
     return JSONResponse(seite)
 
 
-def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None):
+def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False):
     """Im Thread: Posten fuer /api/abspielen. -> (posten, hinweis, grund)."""
     con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
     try:
@@ -1574,6 +1574,8 @@ def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None):
                 posten = aufl_mod.ab_position(r, ab.get("disc"), ab.get("nr"))
                 if posten is None:
                     return [], None, "Dieser Titel ist nicht abspielbar."
+                if einzeln:
+                    posten, hinweis = posten[:1], None
             return posten, hinweis, None
         ids = katalog_mod.alben_fuer_alles(con, kuenstler_id)
         if not ids:
@@ -1595,6 +1597,7 @@ async def api_abspielen(request: Request):
 
     {"album_id": 12, "modus": "ersetzen"|"anhaengen", "ab": {"disc": 1, "nr": 3}}
     {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
+    "einzeln": true zusammen mit "ab" spielt nur diesen einen Titel (Top-Songs).
     """
     if not STEUERUNG_AN:
         return _steuerung_aus()
@@ -1617,6 +1620,9 @@ async def api_abspielen(request: Request):
                            or (ab.get("disc") is not None and ganzzahl(ab.get("disc")) is None)):
         return JSONResponse({"ok": False, "grund": "ab braucht nr (und optional disc)."},
                             status_code=400)
+    einzeln = daten.get("einzeln") is True
+    if einzeln and ab is None:
+        return JSONResponse({"ok": False, "grund": "einzeln braucht ab."}, status_code=400)
     if (album_id is None) == (kuenstler_id is None):
         return JSONResponse({"ok": False, "grund": "Genau eins von album_id oder "
                              "kuenstler_id angeben."}, status_code=400)
@@ -1624,7 +1630,7 @@ async def api_abspielen(request: Request):
         return JSONResponse({"ok": False, "grund": "Unbekannte Art."}, status_code=400)
     try:
         posten, hinweis, grund = await asyncio.to_thread(
-            _abspiel_posten, album_id, kuenstler_id, ab)
+            _abspiel_posten, album_id, kuenstler_id, ab, einzeln)
     except Exception as e:
         log.warning("Auflösung fehlgeschlagen: %s", e)
         posten, hinweis, grund = [], None, "Auflösung fehlgeschlagen."

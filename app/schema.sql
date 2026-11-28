@@ -77,3 +77,14 @@ CREATE TABLE IF NOT EXISTS album_kuenstler (
   PRIMARY KEY (album_id, kuenstler_id, rolle)
 );
 CREATE INDEX IF NOT EXISTS i_album_kuenstler_k ON album_kuenstler(kuenstler_id, rolle);
+
+-- Externe Angaben je Kuenstler (kuenstler_extern.py). quelle z. B.
+-- lastfm_aehnlich, lastfm_top; spaeter listenbrainz_*, musicbrainz_* (Phase 2/3).
+CREATE TABLE IF NOT EXISTS kuenstler_extern (
+  kuenstler_id INTEGER NOT NULL REFERENCES kuenstler(id),
+  quelle       TEXT NOT NULL,
+  status       TEXT NOT NULL,          -- ok | leer | fehler
+  geholt_am    REAL NOT NULL,
+  daten        TEXT,                   -- JSON, schlank
+  PRIMARY KEY (kuenstler_id, quelle)
+);
