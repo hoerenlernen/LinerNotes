@@ -1206,6 +1206,9 @@ async def api_favoriten():
     for e in eintraege:
         voll = merkliste.absolut(e["pfad"])
         e["datei_fehlt"] = bool(e["pfad"]) and not os.path.isfile(voll)
+    # Fuer "Jetzt abspielen", "Als Naechstes" und "Zum Album" je Titel: die
+    # App schickt album_id + disc/nr an /api/abspielen, nie einen Pfad.
+    await asyncio.to_thread(_katalog_lesen, katalog_mod.merkliste_ergaenzen, eintraege)
     return JSONResponse({"anzahl": len(eintraege), "eintraege": eintraege})
 
 
@@ -1350,6 +1353,9 @@ async def api_favoriten_abspielen(request: Request):
                       "auflösen."},
             status_code=400)
 
+    if (daten or {}).get("zufaellig") is True:
+        import random
+        random.shuffle(eintraege)
     ergebnis = await asyncio.to_thread(einreiher.starten, eintraege, ersetzen)
     if nachgeliefert:
         ergebnis["nachgeliefert"] = nachgeliefert
@@ -1597,6 +1603,7 @@ async def api_abspielen(request: Request):
 
     {"album_id": 12, "modus": "ersetzen"|"anhaengen", "ab": {"disc": 1, "nr": 3}}
     {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
+    modus: ersetzen (Standard) | anhaengen (hinten) | als_naechstes (nach dem laufenden Titel)
     "einzeln": true zusammen mit "ab" spielt nur diesen einen Titel (Top-Songs).
     """
     if not STEUERUNG_AN:
@@ -1607,7 +1614,7 @@ async def api_abspielen(request: Request):
         daten = {}
     daten = daten if isinstance(daten, dict) else {}
     modus = daten.get("modus") or "ersetzen"
-    if modus not in ("ersetzen", "anhaengen"):
+    if modus not in ("ersetzen", "anhaengen", "als_naechstes"):
         return JSONResponse({"ok": False, "grund": "Unbekannter Modus."}, status_code=400)
 
     def ganzzahl(wert):
@@ -1638,7 +1645,8 @@ async def api_abspielen(request: Request):
         return JSONResponse({"ok": False, "grund": grund or "In der Bibliothek nicht "
                              "auflösbar."}, status_code=404)
     ergebnis = await asyncio.to_thread(einreiher.starten, posten,
-                                       modus == "ersetzen", hinweis)
+                                       modus == "ersetzen", hinweis,
+                                       modus == "als_naechstes")
     await _nachfassen()
     return JSONResponse(ergebnis, status_code=200 if ergebnis.get("ok") else 409)
 

@@ -19,6 +19,7 @@ import einreihen  # noqa: E402
 class FalscherLinn:
     def __init__(self, langsam=0.0, fehler_bei=(), tracks_max=1000):
         self.tracks_max = tracks_max
+        self.laufend = 0
         self.liste = []          # [(id, uri)]
         self.naechste = 1
         self.protokoll = []
@@ -36,6 +37,8 @@ class FalscherLinn:
             with self.sperre:
                 ids = [i for i, _ in self.liste]
             return {"Token": "1", "Array": base64.b64encode(struct.pack(">%dI" % len(ids), *ids)).decode()}
+        if aktion == "Id":
+            return {"Value": str(self.laufend)}
         if aktion == "DeleteAll":
             with self.sperre:
                 self.liste = []
@@ -198,6 +201,25 @@ class Einreihen(unittest.TestCase):
         linn2 = FalscherLinn(tracks_max=None)
         r = einreihen.Einreiher(linn2, faden=lambda f: f()).starten(album("C", 30))
         self.assertEqual(r["anzahl"], 30)
+
+
+    def test_als_naechstes_hinter_den_laufenden_titel(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 4))
+        linn.laufend = linn.liste[1][0]                # A 02 laeuft
+        e.starten(album("B", 2), ersetzen=False, als_naechstes=True)
+        self.assertEqual([u.rsplit("/", 2)[-2] + u[-2:] for u in linn.uris()],
+                         ["A01", "A02", "B01", "B02", "A03", "A04"])
+        self.assertEqual(linn.protokoll.count("DeleteAll"), 1)
+
+    def test_als_naechstes_ohne_laufenden_titel_vorn(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 2))
+        linn.laufend = 0
+        e.starten(album("B", 1), ersetzen=False, als_naechstes=True)
+        self.assertEqual(linn.uris()[0], "http://x/B/01")
 
 
 if __name__ == "__main__":

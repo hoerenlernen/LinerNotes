@@ -208,3 +208,17 @@ def alben_fuer_alles(con, kuenstler_id):
         (studio if g["typ"] == "studio" else rest).extend(g["alben"])
     rest.sort(key=lambda k: (k["jahr"] is None, k["jahr"] or 0))
     return [k["album_id"] for k in studio + rest]
+
+
+def merkliste_ergaenzen(con, eintraege):
+    """Ergaenzt Merklisten-Eintraege (mit pfad) um album_id, disc, nr und
+    kuenstler_id aus liner.db. Eintraege ohne Datei bleiben, wie sie sind."""
+    for e in eintraege:
+        z = con.execute("SELECT album_id, COALESCE(disc, 1), nr FROM track WHERE pfad = ?",
+                        (e.get("pfad"),)).fetchone() if e.get("pfad") else None
+        if z:
+            e["album_id"] = z[0]
+            e["disc"], e["nr"] = z[1], z[2]
+        ks = kuenstler_zum_album(con, e.get("album_id"))
+        e["kuenstler_id"] = ks[0]["id"] if ks else None
+    return eintraege

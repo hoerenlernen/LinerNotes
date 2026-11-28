@@ -23,6 +23,8 @@ Antwort vom Server". Darum:
   Ersetzen kappt auf die Grenze, Anhaengen auf (Grenze - belegt); dann
   "412 von 640 Titeln (Linn-Grenze)".
 - Anhaengen haengt hinter die letzte Id (`IdArray`), nicht an den Anfang.
+- Als Naechstes fuegt hinter den laufenden Titel ein (`Playlist/Id`); laeuft
+  nichts, kommt der Titel an den Anfang.
 
 Wird nur mit nachgebildetem Linn getestet (keine Live-Geraete).
 """
@@ -89,7 +91,7 @@ class Einreiher:
     def generation(self):
         return self._generation
 
-    def starten(self, posten, ersetzen=True, hinweis=None):
+    def starten(self, posten, ersetzen=True, hinweis=None, als_naechstes=False):
         """Synchroner Teil (im Thread des Aufrufers): bis der erste Titel
         laeuft. Gibt das Ergebnis fuer die HTTP-Antwort zurueck."""
         posten = [p for p in posten if p and p.get("res_url")]
@@ -114,6 +116,10 @@ class Einreiher:
                 try:
                     ids = self._ids()
                     nach = ids[-1] if ids else 0
+                    if als_naechstes:
+                        jetzt = int((self.linn.aufruf("Playlist", 1, "Id",
+                                                      timeout=self.timeout) or {}).get("Value") or 0)
+                        nach = jetzt if jetzt in ids else 0
                     frei = None if grenze is None else grenze - len(ids)
                 except Exception as e:
                     log.warning("IdArray nicht lesbar, haenge vorn an: %s", e)

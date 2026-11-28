@@ -125,6 +125,14 @@ class Katalog(unittest.TestCase):
         self.assertEqual(katalog.kuenstler_zum_album(self.con, v), [])
         self.assertEqual(katalog.album(self.con, v)["typ_quelle"], "sampler")
 
+    def test_merkliste_ergaenzen(self):
+        a = self.album("A", "Aretha Franklin", "Lady Soul", tracks=[("Chain", {}, 1), ("Money", {}, 2)])
+        self.bauen()
+        e = katalog.merkliste_ergaenzen(self.con, [{"pfad": "A/02.flac"}, {"pfad": None, "album_id": None}])
+        self.assertEqual((e[0]["album_id"], e[0]["disc"], e[0]["nr"]), (a, 2, 2))
+        self.assertEqual(e[0]["kuenstler_id"], self.kid("Aretha Franklin"))
+        self.assertIsNone(e[1]["kuenstler_id"])
+
     def test_ab_position(self):
         r = {"posten": ["a", "b", "c"], "positionen": [(1, 1), (1, 2), (2, 1)]}
         self.assertEqual(aufloesung.ab_position(r, 2, 1), ["c"])
