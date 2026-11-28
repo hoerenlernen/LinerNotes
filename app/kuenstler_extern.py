@@ -21,10 +21,11 @@ Ohne LASTFM_API_KEY gibt es keine Daten - die Zeilen entfallen.
 
 Namensgleichheit: Last.fm wird ueber den NAMEN gefragt (ohne autocorrect).
 Ein gleichnamiger anderer Kuenstler ist moeglich ("M", "Heatwave", "Grego").
-Darum: sehr kurze Namen werden gar nicht abgefragt, und die Daten werden nur
-gezeigt, wenn Last.fm-Top-Songs tatsaechlich beim Kuenstler in der Bibliothek
-liegen (Bestaetigung; bei Ein-Wort-Namen mindestens zwei, ausser der
-Kuenstler hat weniger als fuenf Titel). Lieber nichts als etwas Falsches.
+Darum werden die Daten nur gezeigt, wenn Last.fm-Top-Songs tatsaechlich beim
+Kuenstler in der Bibliothek liegen (Bestaetigung): sonst einer; bei
+Ein-Wort-Namen zwei, ausser der Kuenstler hat weniger als fuenf Titel; bei
+sehr kurzen Namen ("M", "U2", "T.I.") immer drei. Lieber nichts als etwas
+Falsches.
 Sauber wird es erst mit den MusicBrainz-IDs (Phase 2).
 
 Die Texte stammen von Last.fm und werden so ausgewiesen (`quelle`).
@@ -157,9 +158,10 @@ def auswerten(methode, d):
     return ("ok", aus) if aus else ("leer", None)
 
 
-def zu_kurz(name):
-    """Namen mit hoechstens zwei Buchstaben/Ziffern ("M", "-M-", "U2") werden
-    nicht abgefragt: dort ist eine Verwechslung bei Last.fm am wahrscheinlichsten."""
+def kurz(name):
+    """Hoechstens zwei Buchstaben/Ziffern ("M", "-M-", "U2", "The xx"): dort
+    ist eine Verwechslung bei Last.fm am wahrscheinlichsten -> strengste
+    Bestaetigung. Ganz ohne Buchstaben/Ziffern wird nicht gefragt."""
     return len(lose(name)) <= 2
 
 
@@ -176,7 +178,7 @@ def faellig(con, jetzt=None, hoechstens=None):
             "SELECT k.id, k.name, count(*) n FROM kuenstler k "
             "JOIN album_kuenstler ak ON ak.kuenstler_id = k.id AND ak.rolle = 'album' "
             "GROUP BY k.id ORDER BY n DESC, k.sortname"):
-        if zu_kurz(name):
+        if not lose(name):
             continue
         offen = []
         for q in QUELLEN:
@@ -285,11 +287,14 @@ def _top_treffer(con, kid):
 def bestaetigt(name, treffer, titel_in_bibliothek):
     """Gehoeren die Last.fm-Daten zu DIESEM Kuenstler? Belegt durch
     Top-Songs, die in der Bibliothek beim Kuenstler liegen."""
-    if zu_kurz(name):
+    if not lose(name):
         return False
-    noetig = 1
-    if len((name or "").split()) == 1 and titel_in_bibliothek >= 5:
+    if kurz(name):
+        noetig = 3
+    elif len((name or "").split()) == 1 and titel_in_bibliothek >= 5:
         noetig = 2
+    else:
+        noetig = 1
     return len(treffer) >= noetig
 
 

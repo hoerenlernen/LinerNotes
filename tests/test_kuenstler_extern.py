@@ -119,11 +119,21 @@ class MitBibliothek(unittest.TestCase):
         self.assertEqual([x[2] for x in f if x[1] == "Aretha Franklin"], [["lastfm_aehnlich", "lastfm_top"]])
         self.assertEqual(len(ke.faellig(self.con, jetzt=1000.0, hoechstens=1)), 1)
 
-    def test_kurze_namen_werden_nicht_abgefragt(self):
-        for o, n in [("M1", "-M-"), ("M2", "M"), ("U", "U2"), ("Y", "Yes")]:
+    def test_kurze_namen_abgefragt_aber_streng_bestaetigt(self):
+        for o, n in [("M1", "-M-"), ("U", "U2"), ("Y", "Yes"), ("S", "!!!")]:
             self.album(o, n, "X", [("t", {})])
         self.bauen()
-        self.assertEqual(sorted(x[1] for x in ke.faellig(self.con, jetzt=1.0)), ["Yes"])
+        self.assertEqual(sorted(x[1] for x in ke.faellig(self.con, jetzt=1.0)), ["-M-", "U2", "Yes"])
+
+    def test_kurzer_name_braucht_drei_treffer(self):
+        k = self._top("U2", ["One", "Bad", "Elevation", "Vertigo"], ["One", "Bad"])
+        self.assertFalse(katalog.kuenstler(self.con, k)["lastfm_bestaetigt"])
+        ke.speichern(self.con, k, "lastfm_top", "ok", [{"titel": t, "rang": i + 1}
+                                                      for i, t in enumerate(["One", "Bad", "Vertigo"])])
+        self.assertTrue(katalog.kuenstler(self.con, k)["lastfm_bestaetigt"])
+        # Fremder gleichnamiger Kuenstler: faellt durch wie Grego
+        m = self._top("M", ["Le Baiser", "Machistador"], ["Pop Muzik", "Fremd", "Noch fremder"])
+        self.assertFalse(katalog.kuenstler(self.con, m)["lastfm_bestaetigt"])
 
     def _top(self, name, titel_bib, titel_lastfm):
         self.album(name, name, "Album", [(t, {}) for t in titel_bib])
