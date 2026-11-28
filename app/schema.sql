@@ -56,3 +56,24 @@ CREATE TABLE IF NOT EXISTS dr_album (
   mtime     REAL,               -- Stand der Dateien bei der Messung
   gemessen_am REAL
 );
+
+-- Lesemodell (lesemodell.py, aufgebaut am Ende von index.py). Additiv:
+-- aelterer Code ignoriert diese Tabellen. Kuenstler-IDs werden nie geloescht.
+CREATE TABLE IF NOT EXISTS kuenstler (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT NOT NULL,
+  schluessel TEXT UNIQUE NOT NULL,     -- NFKC + casefold + Leerraum
+  sortname   TEXT,
+  mbid       TEXT,
+  erstellt   REAL
+);
+CREATE INDEX IF NOT EXISTS i_kuenstler_sort ON kuenstler(sortname);
+
+CREATE TABLE IF NOT EXISTS album_kuenstler (
+  album_id     INTEGER NOT NULL REFERENCES album(id) ON DELETE CASCADE,
+  kuenstler_id INTEGER NOT NULL REFERENCES kuenstler(id),
+  rolle        TEXT NOT NULL,          -- album | gast | komponist
+  quelle       TEXT,                   -- tag | ordner
+  PRIMARY KEY (album_id, kuenstler_id, rolle)
+);
+CREATE INDEX IF NOT EXISTS i_album_kuenstler_k ON album_kuenstler(kuenstler_id, rolle);

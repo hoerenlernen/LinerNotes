@@ -41,7 +41,6 @@ except Exception:
 ROOT = os.environ.get("LINER_MUSIC_ROOT", "/pfad/zur/musik")
 DB   = os.environ.get("LINER_DB", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "liner.db"))
 
-SCHEMA = pathlib.Path(__file__).resolve().parent.parent.joinpath("app/schema.sql").read_text()
 
 
 # Ordnernamen, die keine eigenstaendigen Alben sind, sondern Teil eines
@@ -121,7 +120,8 @@ def main():
         ap.error("LINER_MUSIC_ROOT ist kein lesbares Verzeichnis; Index bleibt unverändert")
     os.makedirs(os.path.dirname(os.path.abspath(a.db)), exist_ok=True)
     con = sqlite3.connect(a.db)
-    con.executescript(SCHEMA)
+    import datenbank, lesemodell
+    datenbank.migrieren(con)
     con.execute("PRAGMA foreign_keys=ON")
 
     import json
@@ -216,6 +216,17 @@ def main():
     # Verschwundene Alben entfernen
     weg = con.execute("DELETE FROM album WHERE gesehen < ?", (jetzt - 1,)).rowcount
     con.commit()
+
+    # Lesemodell (Kuenstler) in EINER Transaktion: entweder ganz oder gar nicht
+    try:
+        with con:
+            lm = lesemodell.aufbauen(con, jetzt)
+        print("  Lesemodell: %(kuenstler)d Kuenstler (neu %(neu)d), Zuordnungen %(zuordnungen)d "
+              "(album %(album)d, gast %(gast)d, komponist %(komponist)d), Sampler %(sampler)d, "
+              "%(sekunden).1f s" % lm)
+    except Exception as e:
+        print("  WARNUNG Lesemodell nicht aufgebaut (Index ist trotzdem aktuell): %s" % e,
+              file=sys.stderr)
 
     n_al = con.execute("SELECT COUNT(*) FROM album").fetchone()[0]
     n_tr = con.execute("SELECT COUNT(*) FROM track").fetchone()[0]
