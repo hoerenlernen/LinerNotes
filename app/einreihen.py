@@ -68,7 +68,7 @@ class Einreiher:
         posten = [p for p in posten if p and p.get("res_url")]
         gesamt = len(posten)
         if not gesamt:
-            return {"ok": False, "gesetzt": 0, "anzahl": 0,
+            return {"ok": False, "eingereiht": 0, "anzahl": 0,
                     "grund": "Nichts zum Einreihen."}
         fehler = []
         with self._sperre:
@@ -78,7 +78,7 @@ class Einreiher:
                 try:
                     self.linn.aufruf("Playlist", 1, "DeleteAll", timeout=self.timeout)
                 except Exception as e:
-                    return {"ok": False, "gesetzt": 0, "anzahl": gesamt,
+                    return {"ok": False, "eingereiht": 0, "anzahl": gesamt,
                             "grund": "Warteschlange nicht leerbar: %s" % e}
             nach, gesetzt, i = 0, 0, 0
             while i < gesamt and not gesetzt:
@@ -92,7 +92,7 @@ class Einreiher:
                     if len(fehler) >= AUFEINANDER_FEHLER_MAX:
                         break
             if not gesetzt:
-                return {"ok": False, "gesetzt": 0, "anzahl": gesamt,
+                return {"ok": False, "eingereiht": 0, "anzahl": gesamt,
                         "grund": "Kein Titel einreihbar: %s" % "; ".join(fehler[:3])}
             if ersetzen:
                 try:
@@ -108,7 +108,9 @@ class Einreiher:
                                                 fehler, gesamt, hinweis))
         elif fehler or hinweis:
             self._abschluss(gen, gesetzt, gesamt, fehler, hinweis)
-        return {"ok": True, "gesetzt": gesetzt, "anzahl": gesamt,
+        # Kein Feld "gesetzt": die tvOS-App liest es als Bool (Merken) und
+        # verwarf bei einer Zahl die ganze Antwort -> "Keine Antwort vom Server".
+        return {"ok": True, "eingereiht": gesetzt, "anzahl": gesamt,
                 "nachschub": len(rest), "fehler": len(fehler),
                 "hinweis": hinweis, "grund": None}
 

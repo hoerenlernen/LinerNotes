@@ -1773,7 +1773,7 @@ $("#fav-abspielen").onclick = async e => {
     const d = await r.json().catch(() => ({}));
     if(!r.ok || d.ok === false) meldung(d.grund || "Nicht eingereiht.", 8000);
     else {
-      let t = d.gesetzt + " Titel eingereiht";
+      let t = (d.anzahl ?? d.eingereiht ?? 0) + " Titel werden eingereiht";
       if(d.fehler) t += ", " + d.fehler + " fehlgeschlagen";
       if(d.uebergangen) t += ", " + d.uebergangen + " ohne Adresse übergangen";
       meldung(t, 8000);

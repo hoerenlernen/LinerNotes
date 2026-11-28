@@ -4,6 +4,7 @@ Der Linn wird nachgebildet (Playlist mit Ids, Insert nach AfterId).
 Keine Live-Geraete.
 """
 import os
+import re
 import sys
 import threading
 import time
@@ -61,12 +62,31 @@ class Einreihen(unittest.TestCase):
         e = einreihen.Einreiher(linn, melden=lambda t, a: meldungen.append((t, a)),
                                 faden=gefangen.append)
         r = e.starten(album("A", 16), ersetzen=True)
-        self.assertEqual((r["ok"], r["gesetzt"], r["anzahl"], r["nachschub"]), (True, 1, 16, 15))
+        self.assertEqual((r["ok"], r["eingereiht"], r["anzahl"], r["nachschub"]), (True, 1, 16, 15))
         self.assertEqual(linn.protokoll, ["DeleteAll", "Insert", "SeekIndex", "Play"])
         self.assertEqual(linn.uris(), ["http://x/A/01"])
         gefangen[0]()                                  # Nachschub laufen lassen
         self.assertEqual(linn.uris(), [a["res_url"] for a in album("A", 16)])
         self.assertEqual(meldungen, [("16 Titel eingereiht", "ok")])
+
+    def test_antwort_passt_zur_tvos_befehlsantwort(self):
+        """Befehlsantwort in tvos/LinerNotes/Modelle.swift: ok Bool, grund/hinweis
+        String, gesetzt Bool, anzahl Int. Ein falscher Typ laesst die App die
+        ganze Antwort verwerfen ("Keine Antwort vom Server")."""
+        swift = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  "tvos", "LinerNotes", "Modelle.swift"), encoding="utf-8").read()
+        block = swift[swift.index("struct Befehlsantwort"):]
+        block = block[:block.index("enum CodingKeys")]
+        typen = dict(re.findall(r"var (\w+): (\w+)\?", block))
+        pruefen = {"Bool": lambda v: isinstance(v, bool), "Int": lambda v: isinstance(v, int) and not isinstance(v, bool),
+                   "String": lambda v: isinstance(v, str)}
+        linn = FalscherLinn(fehler_bei={"http://x/K/01", "http://x/K/02"})
+        for r in [einreihen.Einreiher(FalscherLinn(), faden=lambda f: None).starten(album("H", 3), hinweis="3 von 4"),
+                  einreihen.Einreiher(linn, faden=lambda f: None).starten(album("K", 2)),
+                  einreihen.Einreiher(linn).starten([])]:
+            for feld, wert in r.items():
+                if feld in typen and wert is not None and typen[feld] in pruefen:
+                    self.assertTrue(pruefen[typen[feld]](wert), "%s=%r passt nicht zu %s" % (feld, wert, typen[feld]))
 
     def test_neues_album_bricht_alten_nachschub_ab(self):
         linn, gefangen = FalscherLinn(), []
