@@ -162,7 +162,7 @@ struct AlbenAnsicht: View {
         var name: String {
             var teile: [String] = []
             if let genre { teile.append(genre) }
-            if let jahrzehnt { teile.append("\(jahrzehnt)er") }
+            if let jahrzehnt { teile.append(String(jahrzehnt) + "er") }
             if let typ { teile.append(AlbenAnsicht.typName(typ)) }
             if nieGehoert { teile.append("nie gehört") }
             if gemerkt { teile.append("gemerkt") }
@@ -264,7 +264,7 @@ struct AlbenAnsicht: View {
                 }
                 Menu("Jahrzehnt") {
                     ForEach(f.jahrzehnte, id: \.self) { j in
-                        Button("\(j.jahrzehnt ?? 0)er (\(j.alben))") { fokus.jahrzehnt = j.jahrzehnt }
+                        Button("\(String(j.jahrzehnt ?? 0))er (\(j.alben))") { fokus.jahrzehnt = j.jahrzehnt }
                     }
                 }
                 Menu("Typ") {
@@ -367,7 +367,7 @@ struct EntdeckenAnsicht: View {
                                 HStack(spacing: 24) {
                                     ForEach(d.jahrzehnte) { j in
                                         NavigationLink(value: Ziel.jahrzehnt(j.jahrzehnt ?? 0)) {
-                                            Text("\(j.jahrzehnt ?? 0)er")
+                                            Text(verbatim: "\(String(j.jahrzehnt ?? 0))er")
                                         }
                                         .buttonStyle(PillenStil())
                                     }
@@ -409,7 +409,7 @@ struct GenreAnsicht: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(genre != nil ? "Entdecken › Genres" : "Entdecken › Jahrzehnte")
                         .font(Schrift.text(24)).foregroundStyle(Farben.leise)
-                    Text(genre ?? "\(jahrzehnt ?? 0)er")
+                    Text(verbatim: genre ?? "\(String(jahrzehnt ?? 0))er")
                         .font(Schrift.titel(80)).foregroundStyle(Farben.titel)
                     Text(gesamt == 1 ? "1 Album" : "\(gesamt) Alben")
                         .font(Schrift.text(24)).foregroundStyle(Farben.leise)
@@ -422,7 +422,7 @@ struct GenreAnsicht: View {
                                 Button("alle") { fokusJahrzehnt = nil }
                                     .buttonStyle(PillenStil(haupt: fokusJahrzehnt == nil, klein: true))
                                 ForEach(jahrzehnte) { j in
-                                    Button("\(j.jahrzehnt ?? 0)er") { fokusJahrzehnt = j.jahrzehnt }
+                                    Button(String(j.jahrzehnt ?? 0) + "er") { fokusJahrzehnt = j.jahrzehnt }
                                         .buttonStyle(PillenStil(haupt: fokusJahrzehnt == j.jahrzehnt, klein: true))
                                 }
                             }
@@ -560,7 +560,7 @@ struct WerkAnsicht: View {
                 if let s = seite {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(s.titel ?? "—").font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
-                        Text("\(s.ausgaben.count) Ausgaben\(s.jahr.map { " · \($0)" } ?? "")")
+                        Text(verbatim: "\(s.ausgaben.count) Ausgaben" + (s.jahr.map { " · " + String($0) } ?? ""))
                             .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                     }
                     if zustand.steuerungAn {

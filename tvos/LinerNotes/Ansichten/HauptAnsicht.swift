@@ -94,8 +94,10 @@ struct Stapel<Inhalt: View>: View {
 
     static func startziel() -> [Ziel] {
         guard let roh = UserDefaults.standard.string(forKey: "ziel") else { return [] }
-        let teile = roh.split(separator: ":")
-        guard teile.count == 2, let id = Int(teile[1]) else { return [] }
+        let teile = roh.split(separator: ":", maxSplits: 1)
+        guard teile.count == 2 else { return [] }
+        if teile[0] == "genre" { return [.genre(String(teile[1]))] }
+        guard let id = Int(teile[1]) else { return [] }
         switch teile[0] {
         case "kuenstler": return [.kuenstler(id)]
         case "album":     return [.album(id)]
