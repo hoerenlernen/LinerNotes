@@ -62,7 +62,9 @@ struct TracklisteAnsicht: View {
     private func zeile(_ t: Track) -> some View {
         TitelZeile(track: t,
                    laeuft: t.pfad != nil && t.pfad == inhalt.aktuellerPfad,
-                   gemerkt: (inhalt.favoriten ?? []).contains(t.pfad ?? "")) {
+                   gemerkt: (inhalt.favoriten ?? []).contains(t.pfad ?? ""),
+                   spielt: inhalt.spieltAb,
+                   merken: t.pfad.map { pfad in { zustand.merkenUmschalten(pfad: pfad) } }) {
             zustand.zuTitel(t)
         }
         .contextMenu {

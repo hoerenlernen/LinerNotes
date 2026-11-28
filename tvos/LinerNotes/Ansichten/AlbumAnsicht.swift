@@ -134,6 +134,7 @@ struct AlbumAnsicht: View {
                     .foregroundStyle(Farben.leise)
                     .padding(.top, i == 0 ? 0 : 18).padding(.leading, 24)
             }
+            HStack(spacing: 12) {
             Button {
                 zustand.spielen(albumId: s.albumId, disc: t.disc, nr: t.nr)
             } label: {
@@ -143,21 +144,18 @@ struct AlbumAnsicht: View {
                         .foregroundStyle(Farben.leise)
                         .frame(width: 44, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(t.titel ?? "—")
-                            .font(Schrift.text(28, .semibold))
-                            .foregroundStyle(laeuft(s, t) ? Farben.akzent : Farben.titel)
-                            .lineLimit(1)
+                        HStack(spacing: 14) {
+                            Text(t.titel ?? "—")
+                                .font(Schrift.text(28, .semibold))
+                                .foregroundStyle(laeuft(s, t) ? Farben.akzent : Farben.titel)
+                                .lineLimit(1)
+                            if laeuft(s, t) { LaeuftZeichen(spielt: zustand.jetzt.spieltAb) }
+                        }
                         if let a = t.artist {
                             Text(a).font(Schrift.text(21)).foregroundStyle(Farben.leise).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 12)
-                    if gemerkt(t) {
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Farben.herz)
-                            .accessibilityLabel("gemerkt")
-                    }
                     Text(zeitText(t.dauerS))
                         .font(Schrift.text(22).monospacedDigit())
                         .foregroundStyle(Farben.leise)
@@ -174,6 +172,10 @@ struct AlbumAnsicht: View {
                 if let pfad = t.pfad {
                     Button(gemerkt(t) ? "Nicht mehr merken" : "Merken") { merken(pfad) }
                 }
+            }
+            if let pfad = t.pfad {
+                HerzKnopf(an: gemerkt(t)) { merken(pfad) }
+            }
             }
         }
     }

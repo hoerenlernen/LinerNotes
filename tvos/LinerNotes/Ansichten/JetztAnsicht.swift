@@ -228,10 +228,20 @@ struct JetztAnsicht: View {
             Spacer(minLength: 8)
 
             symbol("minus", "Leiser", kante: 64) { zustand.leiser() }
-            Text(lautstaerkeText)
-                .font(Schrift.text(30, .semibold).monospacedDigit())
+            // Druck auf die Zahl schaltet stumm (und zurück). Stumm zeigt
+            // den durchgestrichenen Lautsprecher, auch wenn Roon stumm schaltete.
+            Button { zustand.stumm() } label: {
+                Group {
+                    if stumm {
+                        Image(systemName: "speaker.slash.fill").font(.system(size: 26))
+                    } else {
+                        Text(lautstaerkeText).font(Schrift.text(30, .semibold).monospacedDigit())
+                    }
+                }
                 .foregroundStyle(stumm ? Farben.orange : Farben.text)
-                .frame(minWidth: 54)
+            }
+            .buttonStyle(ZahlStil())
+            .accessibilityLabel(stumm ? "Ton an" : "Stumm")
             symbol("plus", "Lauter", kante: 64) { zustand.lauter() }
             symbol(zustand.laufenderGemerkt ? "heart.fill" : "heart",
                    zustand.laufenderGemerkt ? "Nicht mehr merken" : "Merken", kante: 64) {
@@ -320,5 +330,20 @@ struct JetztAnsicht: View {
             teile.append("Komposition: \(k)")
         }
         return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+}
+
+/// Lautstärkezahl als Knopf: ohne Fläche, beim Fokus Akzentkreis.
+struct ZahlStil: ButtonStyle {
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(fokussiert ? Color.white : Farben.text)
+            .frame(width: 72, height: 64)
+            .background(Capsule().fill(fokussiert ? Farben.akzent : .clear))
+            .scaleEffect(fokussiert ? 1.1 : 1)
+            .animation(.easeOut(duration: 0.15), value: fokussiert)
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

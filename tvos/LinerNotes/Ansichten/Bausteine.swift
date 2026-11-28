@@ -326,44 +326,87 @@ struct VerweisStil: ButtonStyle {
     }
 }
 
+/// Animiertes Zeichen hinter dem laufenden Titel: bewegt sich, solange
+/// er spielt, steht still bei Pause.
+struct LaeuftZeichen: View {
+    var spielt: Bool
+
+    var body: some View {
+        Image(systemName: "waveform")
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(Farben.akzent)
+            .symbolEffect(.variableColor.iterative.reversing, isActive: spielt)
+            .accessibilityLabel(spielt ? "läuft" : "pausiert")
+    }
+}
+
+/// Herz als eigener Knopf am Zeilenende (mit Wisch nach rechts erreichbar).
+struct HerzKnopf: View {
+    var an: Bool
+    var tun: () -> Void
+
+    var body: some View {
+        Button(action: tun) {
+            Image(systemName: an ? "heart.fill" : "heart")
+                .font(.system(size: 24))
+        }
+        .buttonStyle(HerzStil(an: an))
+        .accessibilityLabel(an ? "Nicht mehr merken" : "Merken")
+    }
+}
+
+struct HerzStil: ButtonStyle {
+    var an: Bool
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(fokussiert ? Color.white : (an ? Farben.herz : Farben.leise))
+            .frame(width: 60, height: 60)
+            .background(Circle().fill(fokussiert ? Farben.akzent : .clear))
+            .scaleEffect(fokussiert ? 1.12 : 1)
+            .shadow(color: Farben.schatten.opacity(fokussiert ? 0.25 : 0), radius: 14, y: 8)
+            .animation(.easeOut(duration: 0.15), value: fokussiert)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
 /// Eine Titelzeile (Trackliste des laufenden Albums).
 struct TitelZeile: View {
     var track: Track
     var laeuft: Bool
     var gemerkt: Bool
+    var spielt: Bool = true
+    var merken: (() -> Void)? = nil
     var tun: () -> Void
 
     var body: some View {
-        Button(action: tun) {
-            HStack(spacing: 22) {
-                ZStack {
-                    if laeuft {
-                        Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Farben.akzent)
-                    } else {
-                        Text(track.nr.map(String.init) ?? "")
-                            .font(Schrift.text(24).monospacedDigit())
-                            .foregroundStyle(Farben.leise)
-                    }
+        HStack(spacing: 12) {
+            Button(action: tun) {
+                HStack(spacing: 22) {
+                    Text(track.nr.map(String.init) ?? "")
+                        .font(Schrift.text(24).monospacedDigit())
+                        .foregroundStyle(Farben.leise)
+                        .frame(width: 46, alignment: .trailing)
+                    Text(track.beschriftung)
+                        .font(Schrift.text(28, laeuft ? .semibold : .regular))
+                        .foregroundStyle(laeuft ? Farben.akzent : Farben.text)
+                        .lineLimit(1)
+                    if laeuft { LaeuftZeichen(spielt: spielt) }
+                    Spacer(minLength: 12)
+                    Text(zeitText(track.dauerS))
+                        .font(Schrift.text(22).monospacedDigit())
+                        .foregroundStyle(Farben.leise)
+                        .frame(width: 92, alignment: .trailing)
                 }
-                .frame(width: 46)
-                Text(track.beschriftung)
-                    .font(Schrift.text(28, laeuft ? .semibold : .regular))
-                    .foregroundStyle(laeuft ? Farben.akzent : Farben.text)
-                    .lineLimit(1)
-                Spacer(minLength: 12)
-                if gemerkt {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(Farben.herz)
-                }
-                Text(zeitText(track.dauerS))
-                    .font(Schrift.text(22).monospacedDigit())
-                    .foregroundStyle(Farben.leise)
-                    .frame(width: 92, alignment: .trailing)
+            }
+            .buttonStyle(ZeilenStil())
+            if let merken {
+                HerzKnopf(an: gemerkt, tun: merken)
+            } else if gemerkt {
+                Image(systemName: "heart.fill").font(.system(size: 22)).foregroundStyle(Farben.herz)
+                    .frame(width: 60)
             }
         }
-        .buttonStyle(ZeilenStil())
     }
 }
