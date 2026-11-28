@@ -359,21 +359,38 @@ def textart_bestimmen(text, albumtitel, artist, vorgabe):
     return vorgabe, None
 
 
+def url_zu_relpfad(res_url, wurzel=None):
+    """MinimServer-res-URL -> Pfad relativ zur Bibliothekswurzel.
+
+    Rein, ohne Dateisystem: dient dem Abgleich mit `track.pfad` in liner.db.
+    Das erste Segment nach `/minimserver/<x>/` ist der Name der Wurzel bei
+    MinimServer; mit `wurzel` (MINIM_WURZEL) muss es genau so heissen.
+    Gibt None fuer fremde URLs und fuer Pfade mit leeren, "." oder ".."
+    Segmenten (auch kodiert als *2e*2e). Unicode bleibt wie geliefert;
+    wer vergleicht, normalisiert beide Seiten selbst."""
+    if not res_url:
+        return None
+    m = re.match(r"https?://[^/]+/minimserver/[^/]+/([^?#]*)$", res_url)
+    if not m:
+        return None
+    teile = minim_dekodieren(m.group(1)).split("/", 1)
+    if len(teile) != 2 or not teile[1]:
+        return None
+    if wurzel and teile[0] != wurzel:
+        return None
+    relativ = teile[1]
+    if "\x00" in relativ or any(s in ("", ".", "..") for s in relativ.split("/")):
+        return None
+    return relativ
+
+
 def url_zu_pfad(res_url):
     """Bildet eine MinimServer-res-URL auf den Dateipfad ab.
     Gibt None zurück, wenn die URL nicht von MinimServer stammt oder die
     Datei nicht auffindbar ist."""
-    if not res_url:
+    relativ = url_zu_relpfad(res_url, os.environ.get("MINIM_WURZEL") or None)
+    if not relativ:
         return None
-    m = re.match(r"https?://[^/]+/minimserver/[^/]+/(.*)$", res_url)
-    if not m:
-        return None
-    rest = minim_dekodieren(m.group(1))
-    # MinimServer nennt die Bibliothekswurzel "Musik"
-    teile = rest.split("/", 1)
-    if len(teile) != 2:
-        return None
-    relativ = teile[1]
     kandidat = os.path.join(ROOT, relativ)
     if not innerhalb(ROOT, kandidat):
         return None

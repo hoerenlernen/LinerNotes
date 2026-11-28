@@ -47,6 +47,15 @@ def _esc(s):
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
+def _wert(s):
+    """Text fuer ein UPnP-Suchkriterium: `\\` und `"` maskieren
+    (ContentDirectory: Zeichenketten in doppelten Anfuehrungszeichen, darin
+    `\\"` und `\\\\`). Frueher wurden `"` entfernt - dann fand
+    `upnp:artist contains "Christone Kingfish Ingram"` den Interpreten
+    `Christone "Kingfish" Ingram` nicht mehr."""
+    return str(s).replace("\\", "\\\\").replace('"', '\\"')
+
+
 def _feld(xml, name):
     m = re.search(r"<%s\b[^>]*>(.*?)</%s>" % (name, name), xml, re.S)
     return html.unescape(m.group(1)).strip() if m else None
@@ -134,10 +143,11 @@ class Bibliothek:
         text = (text or "").strip()
         if len(text) < 2:
             return {"treffer": [], "gesamt": 0}
-        t = text.replace('"', "")
+        t = text
+        w = _wert(t)
         kriterium = ('upnp:class derivedfrom "object.item.audioItem" and '
                      '(dc:title contains "%s" or upnp:album contains "%s" '
-                     'or upnp:artist contains "%s")' % (t, t, t))
+                     'or upnp:artist contains "%s")' % (w, w, w))
         # Reichlich holen und selbst sortieren. MinimServer liefert
         # alphabetisch, nicht nach Relevanz: eine Suche nach "Graham Central
         # Station" brachte so vier beliebige Alben und gerade NICHT das
@@ -206,28 +216,67 @@ class Bibliothek:
             g["wertung"] = wertung(g)
         return {"treffer": treffer[:grenze], "gesamt": gesamt}
 
+    SEITE = 200          # Items je Search-Anfrage
+    HOECHSTENS = 2000    # Schutz gegen endlose Antworten
+
+    def _alle_items(self, kriterium):
+        """Search seitenweise bis TotalMatches (das groesste Album hat 256
+        Titel, eine Seite nur 200). Wirft bei Netzfehlern."""
+        items, start = [], 0
+        while start < self.HOECHSTENS:
+            antwort = self._soap("Search", {
+                "ContainerID": "0", "SearchCriteria": kriterium, "Filter": "*",
+                "StartingIndex": str(start), "RequestedCount": str(self.SEITE),
+                "SortCriteria": ""})
+            didl, gesamt = self._didl_und_zahl(antwort)
+            neu = self._items_lesen(didl)
+            # Gezaehlt werden auch Eintraege ohne http-res, sonst stockt
+            # die Seitenzaehlung.
+            roh = len(re.findall(r"<item\b", didl))
+            items.extend(neu)
+            start += roh
+            if not roh or start >= gesamt:
+                break
+        return items
+
+    def album_items(self, album):
+        """Alle Items mit genau diesem Albumtag, ohne Interpretenbedingung
+        (Titel-Interpret und Albuminterpret weichen oft ab: bei "Willie's
+        Stash Vol. 2" von Lukas Nelson singt Willie Nelson). Eingegrenzt
+        wird danach per Pfadabgleich (aufloesung.py)."""
+        if not album:
+            return []
+        return self._alle_items('upnp:class derivedfrom "object.item.audioItem" '
+                                'and upnp:album = "%s"' % _wert(album))
+
+    def titel_items(self, titel):
+        """OR-Suche nach mehreren exakten Titeln in einer Anfrage."""
+        titel = [t for t in dict.fromkeys(titel or []) if t]
+        if not titel:
+            return []
+        oder = " or ".join('dc:title = "%s"' % _wert(t) for t in titel)
+        return self._alle_items('upnp:class derivedfrom "object.item.audioItem" '
+                                'and (%s)' % oder)
+
     def album_titel(self, album, artist=None):
         """Alle Titel eines Albums, in Trackreihenfolge.
 
         Der Albumname wird exakt verglichen (`=`), nicht `contains` - sonst
         liefert "Graham Central Station" auch die Titel von "Graham Central
-        Station Live". Der Interpret grenzt Namensdubletten weiter ein."""
+        Station Live". Der Interpret grenzt Namensdubletten weiter ein.
+        Fuer das Abspielen ganzer Alben gilt aufloesung.album_aufloesen
+        (Pfadabgleich, genau eine Ausgabe); dies bleibt fuer die Titelsuche."""
         if not album:
             return []
         kriterium = ('upnp:class derivedfrom "object.item.audioItem" '
-                     'and upnp:album = "%s"' % album.replace('"', ""))
+                     'and upnp:album = "%s"' % _wert(album))
         if artist:
-            kriterium += ' and upnp:artist contains "%s"' % artist.replace('"', "")
+            kriterium += ' and upnp:artist contains "%s"' % _wert(artist)
         try:
-            antwort = self._soap("Search", {
-                "ContainerID": "0", "SearchCriteria": kriterium, "Filter": "*",
-                "StartingIndex": "0", "RequestedCount": "200",
-                "SortCriteria": ""})
+            items = self._alle_items(kriterium)
         except Exception as e:
             log.warning("Albumauflösung fehlgeschlagen: %s", e)
             return []
-        didl, _ = self._didl_und_zahl(antwort)
-        items = self._items_lesen(didl)
         # MinimServer beachtet SortCriteria hier nicht - selbst sortieren.
         items.sort(key=lambda x: (x["nr"] is None, x["nr"] or 0, x["titel"] or ""))
         return items
@@ -242,9 +291,9 @@ class Bibliothek:
                 if (it["titel"] or "").lower() == titel.lower():
                     return it
         kriterium = ('upnp:class derivedfrom "object.item.audioItem" '
-                     'and dc:title = "%s"' % titel.replace('"', ""))
+                     'and dc:title = "%s"' % _wert(titel))
         if artist:
-            kriterium += ' and upnp:artist contains "%s"' % artist.replace('"', "")
+            kriterium += ' and upnp:artist contains "%s"' % _wert(artist)
         try:
             antwort = self._soap("Search", {
                 "ContainerID": "0", "SearchCriteria": kriterium, "Filter": "*",

@@ -52,6 +52,8 @@ import scrobbeln as scrobble_mod
 import hoerenlernen as hl_mod
 import roon as roon_mod
 import ereignis as ereignis_mod
+import aufloesung as aufl_mod
+import einreihen as einreihen_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1342,7 +1344,7 @@ async def api_favoriten_abspielen(request: Request):
                       "auflösen."},
             status_code=400)
 
-    ergebnis = await asyncio.to_thread(_warteschlange_fuellen, eintraege, ersetzen)
+    ergebnis = await asyncio.to_thread(einreiher.starten, eintraege, ersetzen)
     if nachgeliefert:
         ergebnis["nachgeliefert"] = nachgeliefert
     if ohne_url:
@@ -1351,44 +1353,47 @@ async def api_favoriten_abspielen(request: Request):
     return JSONResponse(ergebnis)
 
 
-def _warteschlange_fuellen(eintraege, ersetzen):
-    """Laeuft im Thread: viele SOAP-Aufrufe, einer nach dem anderen.
+# Meldungen an die Clients (Ergebnis des Nachschubs u. a.). Sie reisen im
+# normalen "update"-Ereignis als Feld `meldung` mit, nicht als eigenes
+# Ereignis: die tvOS-App dekodiert jedes Ereignis als Jetzt-Zustand (alle
+# Felder optional) - ein fremdes Ereignis wuerde dort die Anzeige leeren.
+# Die Meldung wird NICHT im Zustand gespeichert; das naechste Update kommt
+# ohne sie, /api/now bleibt unberuehrt.
+_meldung_nr = {"n": 0}
 
-    Reihenfolge ist wichtig - Insert haengt hinter eine bestehende Id, also
-    muss jeder Titel hinter den vorigen. Fehler brechen nicht ab, sondern
-    werden gezaehlt: eine Playlist mit 38 von 40 Titeln ist brauchbar, eine
-    abgebrochene nicht."""
-    if ersetzen:
-        try:
-            linn.aufruf("Playlist", 1, "DeleteAll", timeout=linn.STEUER_TIMEOUT)
-        except Exception as e:
-            return {"ok": False, "grund": "Warteschlange nicht leerbar: %s" % e}
 
-    nach = 0        # 0 = an den Anfang
-    gesetzt = fehler = 0
-    fehlerliste = []
-    for e in eintraege:
-        uri = e["res_url"]
-        didl = e.get("didl") or ""
+async def meldung_senden(text, art="hinweis"):
+    async with _lock:
+        _meldung_nr["n"] += 1
+        daten = dict(zustand["daten"])
+        daten["meldung"] = {"nr": _meldung_nr["n"], "text": text, "art": art,
+                            "zeit": time.time()}
+    nachricht = "event: update\ndata: %s\n\n" % json.dumps(daten, ensure_ascii=False)
+    for q in list(abonnenten):
         try:
-            antwort = linn.aufruf("Playlist", 1, "Insert",
-                                  {"AfterId": nach, "Uri": uri, "Metadata": didl},
-                                  timeout=linn.STEUER_TIMEOUT)
-            nach = int(antwort.get("NewId") or nach)
-            gesetzt += 1
-        except Exception as ex:
-            fehler += 1
-            if len(fehlerliste) < 3:
-                fehlerliste.append("%s: %s" % (e["titel"], ex))
-    if gesetzt and ersetzen:
-        try:
-            linn.aufruf("Playlist", 1, "SeekIndex", {"Value": 0},
-                        timeout=linn.STEUER_TIMEOUT)
-            linn.steuern("Play")
-        except Exception as ex:
-            log.warning("Start der Merkliste fehlgeschlagen: %s", ex)
-    return {"ok": gesetzt > 0, "gesetzt": gesetzt, "fehler": fehler,
-            "grund": "; ".join(fehlerliste) or None}
+            q.put_nowait(nachricht)
+        except asyncio.QueueFull:
+            pass
+    log.info("Meldung (%s): %s", art, text)
+
+
+def _melden_aus_faden(text, art):
+    if _loop is not None:
+        asyncio.run_coroutine_threadsafe(meldung_senden(text, art), _loop)
+
+
+einreiher = einreihen_mod.Einreiher(linn, melden=_melden_aus_faden,
+                                    timeout=linn.STEUER_TIMEOUT)
+MINIM_WURZEL = os.environ.get("MINIM_WURZEL") or None
+
+
+def _album_posten(album, artist):
+    """Im Thread: Album -> genau eine Ausgabe, Pfadabgleich gegen liner.db."""
+    con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
+    try:
+        return aufl_mod.album_waehlen(bibliothek, con, album, artist, MINIM_WURZEL)
+    finally:
+        con.close()
 
 
 # ---------------------------------------------------------------- Punkt 8
@@ -1467,12 +1472,20 @@ async def api_bib_abspielen(request: Request):
         return JSONResponse({"ok": False, "grund": "Album oder Titel fehlt."},
                             status_code=400)
 
+    hinweis = None
     if titel:
         eintrag = await asyncio.to_thread(bibliothek.titel_finden, titel,
                                           album, artist)
         posten = [eintrag] if eintrag else []
     else:
-        posten = await asyncio.to_thread(bibliothek.album_titel, album, artist)
+        try:
+            r = await asyncio.to_thread(_album_posten, album, artist)
+        except Exception as e:
+            log.warning("Albumauflösung fehlgeschlagen: %s", e)
+            r = {"posten": [], "gesamt": 0}
+        posten = r["posten"]
+        if posten and r["gesamt"] > len(posten):
+            hinweis = "%d von %d abspielbar" % (len(posten), r["gesamt"])
 
     posten = [x for x in posten if x and x.get("res_url")]
     if not posten:
@@ -1480,7 +1493,7 @@ async def api_bib_abspielen(request: Request):
                              "auflösbar."}, status_code=404)
 
     ergebnis = await asyncio.to_thread(
-        _warteschlange_fuellen, posten, modus == "ersetzen")
+        einreiher.starten, posten, modus == "ersetzen", hinweis)
     await _nachfassen()
     return JSONResponse(ergebnis)
 
