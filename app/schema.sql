@@ -107,3 +107,23 @@ CREATE TABLE IF NOT EXISTS album_werk (
 );
 CREATE INDEX IF NOT EXISTS i_album_werk_w ON album_werk(werk_id);
 CREATE INDEX IF NOT EXISTS i_album_werk_a ON album_werk(ausgabe);
+
+-- Hoerhistorie von Last.fm (hoeren.py): einzige Quelle fuer "am haeufigsten
+-- gehoert". Luecke 26.03.-18.09.2026 (Scrobbeln stand still).
+CREATE TABLE IF NOT EXISTS hoeren (
+  zeit   INTEGER NOT NULL,           -- Unix-Zeit des Scrobbles
+  artist TEXT NOT NULL,
+  album  TEXT,
+  titel  TEXT NOT NULL,
+  PRIMARY KEY (zeit, artist, titel)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS hoeren_stand (
+  schluessel TEXT PRIMARY KEY,
+  wert       TEXT
+);
+-- Abgeleitet: Wiedergaben je Werk (neu berechnet nach jedem Abruf)
+CREATE TABLE IF NOT EXISTS werk_hoeren (
+  werk_id INTEGER PRIMARY KEY,
+  anzahl  INTEGER NOT NULL,
+  zuletzt INTEGER
+);

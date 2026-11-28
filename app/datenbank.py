@@ -27,7 +27,11 @@ def _v3(con):
         con.execute("ALTER TABLE album ADD COLUMN hinzugefuegt REAL")
 
 
-MIGRATIONEN = [_v1, _v2, _v3]
+def _v4(con):
+    """Hoerhistorie: Tabellen hoeren, hoeren_stand, werk_hoeren (schema.sql)."""
+
+
+MIGRATIONEN = [_v1, _v2, _v3, _v4]
 VERSION = len(MIGRATIONEN)
 
 

@@ -90,6 +90,43 @@ class Abrufer:
         with urllib.request.urlopen(req, timeout=20) as f:
             return json.loads(f.read().decode("utf-8"))
 
+    def rufe(self, **parameter):
+        """Allgemeiner GET mit Drossel und Wiederholung -> (daten, fehler).
+        Last.fm-Fehler 6 ("nicht gefunden") gibt ({}, None)."""
+        url = API + "?" + urllib.parse.urlencode(
+            dict(parameter, api_key=self.key, format="json"))
+        letzter = None
+        for n in range(self.versuche):
+            warte = self.pause - (time.time() - self._letzte)
+            if warte > 0:
+                self._schlafen(warte)
+            self._letzte = time.time()
+            self.anfragen += 1
+            try:
+                d = self._oeffnen(url)
+            except urllib.error.HTTPError as e:
+                letzter = "HTTP %s" % e.code
+                if e.code in (429, 500, 502, 503, 504) and n < self.versuche - 1:
+                    self._schlafen(2 ** n + random.random())
+                    continue
+                return None, letzter
+            except Exception as e:
+                letzter = str(e)[:200]
+                if n < self.versuche - 1:
+                    self._schlafen(2 ** n + random.random())
+                    continue
+                return None, letzter
+            if isinstance(d, dict) and d.get("error"):
+                if d["error"] == 6:
+                    return {}, None
+                letzter = "Last.fm %s: %s" % (d.get("error"), d.get("message"))
+                if d["error"] in (8, 11, 16, 29) and n < self.versuche - 1:
+                    self._schlafen(2 ** n + random.random())
+                    continue
+                return None, letzter
+            return d, None
+        return None, letzter
+
     def hole(self, methode, artist):
         """-> (status, daten). status ok | leer | fehler."""
         url = API + "?" + urllib.parse.urlencode(

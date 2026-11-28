@@ -73,6 +73,14 @@ Optional DR berechnen (kann lange dauern, liest/dekodiert die Musik):
 
 Der DR-Wert stammt aus der Projektimplementierung und ist keine zertifizierte Messung. `bin/liner-pflege.sh` aktualisiert Index und DR. Externe Metadaten werden separat mit `bin/enrich-alle.sh` abgefragt; vorher dessen Quellen und optionale Zugangsdaten prüfen. Musikdateien werden dabei nicht verändert. `tagvault.py restore --apply` ist dagegen ausdrücklich ein schreibendes Wartungswerkzeug.
 
+### Stöbern: Werke, Übersicht, Hördaten
+
+Der Index leitet aus den Tags Künstler, Werke und Ausgaben ab. Ausgaben desselben Albums (Original, Deluxe, Remaster, Discs in eigenen Ordnern) werden zu einem Werk zusammengefasst; „Abspielen“ auf einer Werkkarte spielt die Hauptausgabe. Einzelfälle lassen sich in `data/werk-ausnahmen.json` festlegen (`{"zusammen": [["Ordner A", "Ordner B"]], "getrennt": [["Ordner C"]]}`), `LINER_WERKE=0` zeigt alle Ausgaben einzeln.
+
+„Am häufigsten gehört“ stammt ausschließlich aus der Last.fm-Historie (`LASTFM_API_KEY`, `LASTFM_BENUTZER`): Last.fm ist die Summe aller Wege, die dorthin scrobbeln. Die Zählung ist nur so vollständig wie diese Historie – Zeiträume, in denen nicht gescrobbelt wurde, fehlen. Zugeordnet wird über Künstler- und Titelnamen (normalisiert, je Werk); nicht eindeutig zuordenbare Wiedergaben zählen nicht. Der Erstabruf läuft im Pflegelauf mit Anreicherung und ist fortsetzbar, danach kommen nur neue Wiedergaben dazu. „Zuletzt gehört“ nimmt zusätzlich den eigenen Verlauf des Servers.
+
+„Hinzugefügt“ wird beim ersten Indexlauf eines Albumordners gesetzt und ist erst ab Einführung dieser Funktion verlässlich; ältere Alben haben noch kein Datum.
+
 ### 4. Optional dauerhaft starten
 
 Die Beispiel-Unit unter `beispiele/linernotes.service` setzt den Clone unter `~/LinerNotes` voraus. Bei anderem Installationsort beide Pfade anpassen.

@@ -56,6 +56,7 @@ import aufloesung as aufl_mod
 import einreihen as einreihen_mod
 import katalog as katalog_mod
 import werke as werke_mod
+import uebersicht as uebersicht_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1576,6 +1577,61 @@ async def api_album_texte(album_id: int):
     if seite is None:
         return JSONResponse({"ok": False, "grund": "Album nicht gefunden."}, status_code=404)
     return JSONResponse(seite)
+
+
+@app.get("/api/alben")
+async def api_alben(sort: str = "interpret", richtung: str = "auf", genre: str = "",
+                    jahrzehnt: int = 0, typ: str = "", nie_gehoert: bool = False,
+                    gemerkt: bool = False, ausgaben: str = "werk", seite: int = 0,
+                    groesse: int = 60, startwert: int = 0):
+    """Alben-Übersicht: eine Karte je Werk (Standard) oder je Ausgabe
+    (ausgaben=einzeln); sortiert, gefiltert, seitenweise, mit Buchstabenindex."""
+    erg = await asyncio.to_thread(
+        _katalog_lesen, lambda con: uebersicht_mod.alben(
+            con, sort, "ab" if richtung == "ab" else "auf", genre or None, jahrzehnt or None,
+            typ or None, nie_gehoert, gemerkt, ausgaben == "einzeln", seite, groesse,
+            startwert or None))
+    if erg is None:
+        return JSONResponse({"ok": False, "grund": "Übersicht nicht lesbar."}, status_code=503)
+    return JSONResponse(erg)
+
+
+@app.get("/api/genres")
+async def api_genres():
+    return JSONResponse({"genres": await asyncio.to_thread(_katalog_lesen, uebersicht_mod.genres) or []})
+
+
+@app.get("/api/genre/{genre}")
+async def api_genre(genre: str, jahrzehnt: int = 0, sort: str = "jahr", richtung: str = "auf",
+                    seite: int = 0, groesse: int = 60):
+    def lesen(con):
+        erg = uebersicht_mod.alben(con, sort, "ab" if richtung == "ab" else "auf", genre,
+                                   jahrzehnt or None, seite=seite, groesse=groesse)
+        erg["genre"] = genre
+        erg["jahrzehnte"] = uebersicht_mod.jahrzehnte(con, genre)
+        return erg
+    erg = await asyncio.to_thread(_katalog_lesen, lesen)
+    if not erg or not erg["gesamt"] and not jahrzehnt:
+        return JSONResponse({"ok": False, "grund": "Genre nicht gefunden."}, status_code=404)
+    return JSONResponse(erg)
+
+
+@app.get("/api/jahrzehnte")
+async def api_jahrzehnte():
+    return JSONResponse({"jahrzehnte": await asyncio.to_thread(_katalog_lesen, uebersicht_mod.jahrzehnte) or []})
+
+
+@app.get("/api/entdecken")
+async def api_entdecken():
+    erg = await asyncio.to_thread(_katalog_lesen, uebersicht_mod.entdecken)
+    return JSONResponse(erg or {})
+
+
+@app.get("/api/kuenstler")
+async def api_kuenstler_liste(buchstabe: str = "", seite: int = 0, groesse: int = 60):
+    erg = await asyncio.to_thread(
+        _katalog_lesen, lambda con: uebersicht_mod.kuenstler_liste(con, buchstabe or None, seite, groesse))
+    return JSONResponse(erg or {"gesamt": 0, "eintraege": []})
 
 
 @app.get("/api/werk/{werk_id}")

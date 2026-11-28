@@ -13,6 +13,8 @@
 #   4. kuenstler-lastfm - aehnliche Kuenstler und Top-Songs (Last.fm), ebenfalls
 #                     nur mit LINER_PFLEGE_ANREICHERN=1; je Lauf hoechstens
 #                     LINER_PFLEGE_KUENSTLER_MAX Kuenstler (Standard 800)
+#   5. lastfm-verlauf - Hoerhistorie (Erstlauf ganz, dann nur Neues) und
+#                     Wiedergaben je Werk; ebenfalls nur mit ANREICHERN=1
 #
 # Jeder Schritt laeuft mit niedrigster Prioritaet: die Wiedergabe hat Vorrang.
 # Musikdateien werden ausschliesslich gelesen.
@@ -93,6 +95,11 @@ if [ "$ANREICHERN" = "1" ]; then
         melde "Kuenstler (Last.fm) fertig"
     else
         melde "WARNUNG: kuenstler-lastfm.py mit Fehler beendet"
+    fi
+    if lauf "$PYTHON" bin/lastfm-verlauf.py; then
+        melde "Hoerverlauf (Last.fm) fertig"
+    else
+        melde "WARNUNG: lastfm-verlauf.py mit Fehler beendet"
     fi
 fi
 
