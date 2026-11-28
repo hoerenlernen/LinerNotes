@@ -107,6 +107,52 @@ def kuenstler_zum_album(con, album_id):
         "WHERE ak.album_id = ? AND ak.rolle = 'album' ORDER BY k.sortname", (album_id,))]
 
 
+def _werk_daten(con, ids):
+    """album_id -> (werk_id, ausgabe) und werk_id -> (haupt_album_id, Zahl der Ausgaben).
+    Leer, solange der Index noch keine Werke gebaut hat."""
+    if not ids:
+        return {}, {}
+    platz = ",".join("?" * len(ids))
+    zu = {a: (w, g) for a, w, g in con.execute(
+        "SELECT album_id, werk_id, ausgabe FROM album_werk WHERE album_id IN (%s)" % platz, list(ids))}
+    werke = {w for w, _ in zu.values()}
+    meta = {}
+    if werke:
+        p2 = ",".join("?" * len(werke))
+        for w, h, n in con.execute(
+                "SELECT w.id, w.haupt_album_id, count(DISTINCT aw.ausgabe) FROM werk w "
+                "JOIN album_werk aw ON aw.werk_id = w.id WHERE w.id IN (%s) GROUP BY w.id" % p2, list(werke)):
+            meta[w] = (h, n)
+    return zu, meta
+
+
+def werke_zusammenfassen(con, karten):
+    """Eine Karte je Werk (Hauptausgabe), mit werk_id und ausgaben (Anzahl).
+    Disc-Teile und weitere Ausgaben verschwinden in der Werkkarte."""
+    zu, meta = _werk_daten(con, [k["album_id"] for k in karten])
+    if not zu:
+        return karten
+    nach_werk, aus = {}, []
+    for k in karten:
+        w = zu.get(k["album_id"], (None, None))[0]
+        if w is None:
+            aus.append(k)
+            continue
+        nach_werk.setdefault(w, []).append(k)
+    for w, liste in nach_werk.items():
+        haupt, n = meta.get(w, (None, 1))
+        karte = next((k for k in liste if k["album_id"] == haupt), None)
+        if karte is None:
+            # Hauptausgabe gehoert nicht zu dieser Liste (z. B. Gastrolle):
+            # die Ausgabe mit der kleinsten ID vertreten lassen
+            karte = min(liste, key=lambda k: k["album_id"])
+        import werke
+        karte = dict(karte, werk_id=w, ausgaben=n, album=werke.ohne_disc(karte["album"]) or karte["album"])
+        aus.append(karte)
+    aus.sort(key=lambda k: (k["jahr"] is None, k["jahr"] or 0, (k["album"] or "").lower()))
+    return aus
+
+
 def kuenstler(con, kuenstler_id):
     """Kuenstlerseite oder None (unbekannt oder ohne aktuelle Zuordnung)."""
     kopf = con.execute("SELECT id, name, sortname, mbid FROM kuenstler WHERE id = ?",
@@ -120,7 +166,10 @@ def kuenstler(con, kuenstler_id):
             "WHERE ak.kuenstler_id = ? AND ak.rolle = ?", (kuenstler_id, rolle)))
     if not any(rollen.values()):
         return None
-    eigene = {k["album_id"] for k in rollen["album"]}
+    alle_eigenen = {k["album_id"] for k in rollen["album"]}
+    for rolle in rollen:
+        rollen[rolle] = werke_zusammenfassen(con, rollen[rolle])
+    eigene = alle_eigenen
     gruppen = []
     for typ, titel in TYPEN:
         alben = [k for k in rollen["album"] if k["typ"] == typ]
@@ -180,7 +229,18 @@ def album(con, album_id):
     # und 2018 bleiben getrennt.
     ausgaben = []
     oj = _originaljahr(tags, jahr)
-    if eigene:
+    import werke
+    werk_id, ausgabe = werke.werk_von_album(con, aid)
+    teile = werke.teile_der_ausgabe(con, aid) if werk_id else [aid]
+    if werk_id:
+        # weitere Ausgaben = je Ausgabe des Werks ihr Vertreter (Disc-Teile zusammen)
+        vertreter = [r[0] for r in con.execute(
+            "SELECT DISTINCT ausgabe FROM album_werk WHERE werk_id = ? AND ausgabe != ?",
+            (werk_id, ausgabe))]
+        if vertreter:
+            platz = ",".join("?" * len(vertreter))
+            ausgaben = _karten(con, con.execute(_KARTE + "WHERE a.id IN (%s)" % platz, vertreter))
+    elif eigene:
         ts = _titel_schluessel(titel)
         kandidaten = con.execute(
             _KARTE + "JOIN album_kuenstler ak ON ak.album_id = a.id "
@@ -190,7 +250,8 @@ def album(con, album_id):
             if oj is None or k["jahr"] is None or k["jahr"] == oj:
                 ausgaben.append(k)
 
-    return {"album_id": aid, "album": titel, "artist": artist, "ordner_name": ordner.rsplit("/", 1)[-1],
+    return {"album_id": aid, "werk_id": werk_id, "teile": teile if len(teile) > 1 else [],
+            "album": titel, "artist": artist, "ordner_name": ordner.rsplit("/", 1)[-1],
             "jahr": oj, "ausgabejahr": _jahr(jahr), "genre": genre, "label": label,
             "bits": bits, "samplerate": rate, "dauer_s": dauer, "anzahl_tracks": n,
             "typ": typ, "typ_quelle": quelle, "kuenstler": beteiligte,
@@ -224,3 +285,26 @@ def merkliste_ergaenzen(con, eintraege):
         ks = kuenstler_zum_album(con, e.get("album_id"))
         e["kuenstler_id"] = ks[0]["id"] if ks else None
     return eintraege
+
+
+def werk(con, werk_id):
+    """Werk mit seinen Ausgaben (je Ausgabe die Karte des Vertreters und die
+    Album-IDs der Disc-Teile). None, wenn unbekannt oder ohne Alben."""
+    z = con.execute("SELECT id, titel, jahr, haupt_album_id FROM werk WHERE id = ?", (werk_id,)).fetchone()
+    if not z:
+        return None
+    gruppen = {}
+    for aid, ausgabe in con.execute(
+            "SELECT album_id, ausgabe FROM album_werk WHERE werk_id = ? ORDER BY COALESCE(teil, 0), album_id",
+            (werk_id,)):
+        gruppen.setdefault(ausgabe, []).append(aid)
+    if not gruppen:
+        return None
+    platz = ",".join("?" * len(gruppen))
+    karten = {k["album_id"]: k for k in _karten(con, con.execute(
+        _KARTE + "WHERE a.id IN (%s)" % platz, list(gruppen)))}
+    haupt_ausgabe = next((g for g, ids in gruppen.items() if z[3] in ids), None)
+    ausgaben = [{"ausgabe": g, "haupt": g == haupt_ausgabe, "album_ids": ids, "karte": karten.get(g)}
+                for g, ids in gruppen.items()]
+    ausgaben.sort(key=lambda x: (not x["haupt"], x["ausgabe"]))
+    return {"werk_id": z[0], "titel": z[1], "jahr": z[2], "haupt_album_id": z[3], "ausgaben": ausgaben}

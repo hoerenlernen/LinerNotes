@@ -55,6 +55,7 @@ import ereignis as ereignis_mod
 import aufloesung as aufl_mod
 import einreihen as einreihen_mod
 import katalog as katalog_mod
+import werke as werke_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1558,6 +1559,14 @@ async def api_kuenstler(kuenstler_id: int):
     return JSONResponse(seite)
 
 
+@app.get("/api/werk/{werk_id}")
+async def api_werk(werk_id: int):
+    seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.werk, werk_id)
+    if not seite:
+        return JSONResponse({"ok": False, "grund": "Werk nicht gefunden."}, status_code=404)
+    return JSONResponse(seite)
+
+
 @app.get("/api/album/{album_id}")
 async def api_album(album_id: int):
     seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.album, album_id)
@@ -1570,32 +1579,54 @@ async def api_album(album_id: int):
     return JSONResponse(seite)
 
 
-def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False):
+def _ausgabe_posten(con, album_id):
+    """Alle Disc-Teile der Ausgabe, zu der album_id gehoert -> (posten, gesamt).
+    Ein Album ohne Teile: nur es selbst."""
+    posten, gesamt = [], 0
+    for teil in werke_mod.teile_der_ausgabe(con, album_id):
+        r = aufl_mod.album_aufloesen(bibliothek, con, teil, MINIM_WURZEL)
+        posten.extend(r["posten"])
+        gesamt += r["gesamt"]
+    return posten, gesamt
+
+
+def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False, werk_id=None):
     """Im Thread: Posten fuer /api/abspielen. -> (posten, hinweis, grund)."""
     con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
     try:
+        if werk_id is not None:
+            album_id = werke_mod.haupt_album(con, werk_id)
+            if album_id is None:
+                return [], None, "Werk nicht gefunden."
         if album_id is not None:
-            r = aufl_mod.album_aufloesen(bibliothek, con, album_id, MINIM_WURZEL)
-            if not r["gesamt"]:
-                return [], None, "Album nicht gefunden."
-            posten = r["posten"]
-            hinweis = ("%d von %d abspielbar" % (len(posten), r["gesamt"])
-                       if posten and len(posten) < r["gesamt"] else None)
             if ab:
+                # Ab einem Titel dieses Ordners, danach die weiteren Disc-Teile
+                r = aufl_mod.album_aufloesen(bibliothek, con, album_id, MINIM_WURZEL)
+                if not r["gesamt"]:
+                    return [], None, "Album nicht gefunden."
                 posten = aufl_mod.ab_position(r, ab.get("disc"), ab.get("nr"))
                 if posten is None:
                     return [], None, "Dieser Titel ist nicht abspielbar."
                 if einzeln:
-                    posten, hinweis = posten[:1], None
+                    return posten[:1], None, None
+                teile = werke_mod.teile_der_ausgabe(con, album_id)
+                for teil in teile[teile.index(album_id) + 1:] if album_id in teile else []:
+                    posten = posten + aufl_mod.album_aufloesen(bibliothek, con, teil, MINIM_WURZEL)["posten"]
+                return posten, None, None
+            posten, gesamt = _ausgabe_posten(con, album_id)
+            if not gesamt:
+                return [], None, "Album nicht gefunden."
+            hinweis = ("%d von %d abspielbar" % (len(posten), gesamt)
+                       if posten and len(posten) < gesamt else None)
             return posten, hinweis, None
         ids = katalog_mod.alben_fuer_alles(con, kuenstler_id)
         if not ids:
             return [], None, "Künstler nicht gefunden."
         posten, fehlend = [], 0
         for aid in ids:
-            r = aufl_mod.album_aufloesen(bibliothek, con, aid, MINIM_WURZEL)
-            posten.extend(r["posten"])
-            fehlend += r["gesamt"] - len(r["posten"])
+            p, gesamt = _ausgabe_posten(con, aid)
+            posten.extend(p)
+            fehlend += gesamt - len(p)
         hinweis = "%d Titel nicht abspielbar" % fehlend if fehlend and posten else None
         return posten, hinweis, None
     finally:
@@ -1607,6 +1638,7 @@ async def api_abspielen(request: Request):
     """Abspielen per ID - Clients schicken nur IDs, keine URLs.
 
     {"album_id": 12, "modus": "ersetzen"|"anhaengen", "ab": {"disc": 1, "nr": 3}}
+    {"werk_id": 5, "modus": ...}                         Hauptausgabe des Werks
     {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
     modus: ersetzen (Standard) | anhaengen (hinten) | als_naechstes (nach dem laufenden Titel)
     "einzeln": true zusammen mit "ab" spielt nur diesen einen Titel (Top-Songs).
@@ -1627,6 +1659,7 @@ async def api_abspielen(request: Request):
 
     album_id = ganzzahl(daten.get("album_id"))
     kuenstler_id = ganzzahl(daten.get("kuenstler_id"))
+    werk_id = ganzzahl(daten.get("werk_id"))
     ab = daten.get("ab") if isinstance(daten.get("ab"), dict) else None
     if ab is not None and (ganzzahl(ab.get("nr")) is None
                            or (ab.get("disc") is not None and ganzzahl(ab.get("disc")) is None)):
@@ -1635,14 +1668,16 @@ async def api_abspielen(request: Request):
     einzeln = daten.get("einzeln") is True
     if einzeln and ab is None:
         return JSONResponse({"ok": False, "grund": "einzeln braucht ab."}, status_code=400)
-    if (album_id is None) == (kuenstler_id is None):
-        return JSONResponse({"ok": False, "grund": "Genau eins von album_id oder "
+    if sum(x is not None for x in (album_id, kuenstler_id, werk_id)) != 1:
+        return JSONResponse({"ok": False, "grund": "Genau eins von album_id, werk_id oder "
                              "kuenstler_id angeben."}, status_code=400)
+    if werk_id is not None and ab is not None:
+        return JSONResponse({"ok": False, "grund": "ab gilt nur mit album_id."}, status_code=400)
     if kuenstler_id is not None and daten.get("art", "alles") != "alles":
         return JSONResponse({"ok": False, "grund": "Unbekannte Art."}, status_code=400)
     try:
         posten, hinweis, grund = await asyncio.to_thread(
-            _abspiel_posten, album_id, kuenstler_id, ab, einzeln)
+            _abspiel_posten, album_id, kuenstler_id, ab, einzeln, werk_id)
     except Exception as e:
         log.warning("Auflösung fehlgeschlagen: %s", e)
         posten, hinweis, grund = [], None, "Auflösung fehlgeschlagen."

@@ -20,7 +20,14 @@ def _v2(con):
     """Externe Kuenstlerdaten: Tabelle kuenstler_extern (schema.sql)."""
 
 
-MIGRATIONEN = [_v1, _v2]
+def _v3(con):
+    """Werke (Tabellen werk/album_werk, schema.sql) und album.hinzugefuegt."""
+    spalten = {r[1] for r in con.execute("PRAGMA table_info(album)")}
+    if "hinzugefuegt" not in spalten:
+        con.execute("ALTER TABLE album ADD COLUMN hinzugefuegt REAL")
+
+
+MIGRATIONEN = [_v1, _v2, _v3]
 VERSION = len(MIGRATIONEN)
 
 

@@ -185,7 +185,9 @@ def aufbauen(con, jetzt=None):
         "INSERT INTO album_kuenstler(album_id, kuenstler_id, rolle, quelle) VALUES (?,?,?,?)",
         [(aid, ids[k], rolle, q) for (aid, k, rolle), q in zuordnung.items()])
     rollen = collections.Counter(r for _, _, r in zuordnung)
-    return {"kuenstler": len(ids), "neu": neu, "zuordnungen": len(zuordnung),
+    import werke
+    w = werke.aufbauen(con, jetzt)
+    return {**w, "kuenstler": len(ids), "neu": neu, "zuordnungen": len(zuordnung),
             "album": rollen["album"], "gast": rollen["gast"],
             "komponist": rollen["komponist"],
             "sampler": sum(1 for e in alben.values() if e[1]),

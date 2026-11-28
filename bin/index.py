@@ -203,8 +203,8 @@ def main():
         else:
             cur = con.execute("""INSERT INTO album(ordner,artist,album,jahr,genre,label,
                                  k_artist,k_album,mbid,bits,samplerate,tracks,dauer_s,
-                                 cover_datei,tags_json,mtime,gesehen)
-                                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", werte)
+                                 cover_datei,tags_json,mtime,gesehen,hinzugefuegt)
+                                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", werte + (jetzt,))
             aid = cur.lastrowid
             neu += 1
         con.executemany("""INSERT OR REPLACE INTO track(album_id,pfad,disc,nr,titel,k_titel,
@@ -223,7 +223,7 @@ def main():
             lm = lesemodell.aufbauen(con, jetzt)
         print("  Lesemodell: %(kuenstler)d Kuenstler (neu %(neu)d), Zuordnungen %(zuordnungen)d "
               "(album %(album)d, gast %(gast)d, komponist %(komponist)d), Sampler %(sampler)d, "
-              "%(sekunden).1f s" % lm)
+              "Werke %(werke)d (mit Ausgaben %(mit_ausgaben)d), %(sekunden).1f s" % lm)
     except Exception as e:
         print("  WARNUNG Lesemodell nicht aufgebaut (Index ist trotzdem aktuell): %s" % e,
               file=sys.stderr)

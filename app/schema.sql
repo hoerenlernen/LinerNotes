@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS album (
   cover_datei   TEXT,
   tags_json     TEXT,                   -- alle Album-Level-Tags als JSON
   mtime         REAL,
-  gesehen       REAL
+  gesehen       REAL,
+  hinzugefuegt  REAL                    -- erster Index-Lauf mit diesem Ordner (ab 28.11.2026)
 );
 CREATE INDEX IF NOT EXISTS i_album_fuzzy ON album(k_artist, k_album);
 CREATE INDEX IF NOT EXISTS i_album_mbid  ON album(mbid);
@@ -88,3 +89,21 @@ CREATE TABLE IF NOT EXISTS kuenstler_extern (
   daten        TEXT,                   -- JSON, schlank
   PRIMARY KEY (kuenstler_id, quelle)
 );
+
+-- Werke: Ausgaben desselben Albums (werke.py). IDs werden nie geloescht.
+CREATE TABLE IF NOT EXISTS werk (
+  id             INTEGER PRIMARY KEY,
+  schluessel     TEXT UNIQUE NOT NULL,
+  titel          TEXT,
+  jahr           INTEGER,
+  haupt_album_id INTEGER,
+  erstellt       REAL
+);
+CREATE TABLE IF NOT EXISTS album_werk (
+  album_id INTEGER PRIMARY KEY REFERENCES album(id) ON DELETE CASCADE,
+  werk_id  INTEGER NOT NULL REFERENCES werk(id),
+  ausgabe  INTEGER NOT NULL,            -- Vertreter-Album der Ausgabe (Disc-Teile teilen ihn)
+  teil     INTEGER                      -- Disc-Nummer, wenn die Ausgabe aus mehreren Ordnern besteht
+);
+CREATE INDEX IF NOT EXISTS i_album_werk_w ON album_werk(werk_id);
+CREATE INDEX IF NOT EXISTS i_album_werk_a ON album_werk(ausgabe);
