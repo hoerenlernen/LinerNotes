@@ -11,6 +11,7 @@ struct EinstellungenAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @State private var adresse = Einstellungen.serverAdresse
     @State private var version: Versionsantwort?
+    @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
 
     var body: some View {
         ScrollView {
@@ -39,6 +40,21 @@ struct EinstellungenAnsicht: View {
                         }
                     }
                     .font(.system(size: 26))
+                }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("DARSTELLUNG")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(Farben.still)
+                    HStack(spacing: 16) {
+                        ForEach([("system", "System"), ("hell", "Hell"), ("dunkel", "Dunkel")], id: \.0) { wert, name in
+                            Button(name) { darstellung = wert }
+                                .buttonStyle(PillenStil(haupt: darstellung == wert))
+                        }
+                    }
+                    Text("System folgt der Einstellung des Apple TV, auch „Automatisch“ nach Tageszeit.")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Farben.leise)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {

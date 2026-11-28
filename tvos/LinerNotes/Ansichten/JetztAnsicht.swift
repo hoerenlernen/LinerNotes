@@ -339,7 +339,7 @@ struct ZahlStil: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(fokussiert ? Color.white : Farben.text)
+            .foregroundStyle(fokussiert ? Farben.aufAkzent : Farben.text)
             .frame(width: 72, height: 64)
             .background(Capsule().fill(fokussiert ? Farben.akzent : .clear))
             .scaleEffect(fokussiert ? 1.1 : 1)

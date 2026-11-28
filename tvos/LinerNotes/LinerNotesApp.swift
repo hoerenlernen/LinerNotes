@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct LinerNotesApp: App {
     @StateObject private var zustand = Zustand()
+    @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
 
     init() {
         // Eine beim Start übergebene Serveradresse festschreiben, bevor
@@ -22,7 +23,7 @@ struct LinerNotesApp: App {
         WindowGroup {
             HauptAnsicht()
                 .environmentObject(zustand)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(Einstellungen.farbschema(darstellung))
                 .onAppear { zustand.starten() }
                 .onChange(of: phase) { _, neu in
                     // Im Hintergrund keine offene Verbindung halten – das

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 enum Einstellungen {
     /// Neutraler Standardwert. Die eigene Adresse wird beim ersten Start
@@ -28,6 +29,18 @@ enum Einstellungen {
     static let standardAdresse = URL(string: "http://localhost:5060")!
 
     private static let schluessel = "liner.serverAdresse"
+
+    /// Darstellung: "system" (Standard, folgt tvOS inkl. „Automatisch"
+    /// nach Tageszeit), "hell" oder "dunkel". Gelesen per @AppStorage.
+    static let darstellungSchluessel = "liner.darstellung"
+
+    static func farbschema(_ wert: String) -> ColorScheme? {
+        switch wert {
+        case "hell":   return .light
+        case "dunkel": return .dark
+        default:       return nil
+        }
+    }
 
     static var serverAdresse: String {
         get {

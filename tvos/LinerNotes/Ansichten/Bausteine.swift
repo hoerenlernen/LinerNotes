@@ -13,29 +13,35 @@
 
 import SwiftUI
 
+/// Alle Farben als Paare hell/dunkel im Asset-Katalog (Assets.xcassets/
+/// Farben). Hell = abgestimmter Entwurf, dunkel = Indigo-Variante aus der
+/// ersten Entwurfsrunde. Welche gilt, entscheidet die Darstellung
+/// (Einstellungen: System · Hell · Dunkel).
 enum Farben {
-    static let grund     = Color.white
+    static let grund      = Color("Grund")
     /// Flächen (Knöpfe, fokussierte Zeilen).
-    static let blatt     = Color(hex: 0xf3f4f9)
+    static let blatt      = Color("Blatt")
     /// Zweite Fläche (Leisten, Fortschrittsspur).
-    static let blatt2    = Color(hex: 0xeceef6)
-    static let linie     = Color(hex: 0xeceef6)
+    static let blatt2     = Color("Blatt2")
+    static let linie      = Color("Linie")
     /// Fließtext.
-    static let text      = Color(hex: 0x1c1f2e)
+    static let text       = Color("Text")
     /// Überschriften.
-    static let titel     = Color(hex: 0x12141f)
+    static let titel      = Color("Titel")
     /// Sekundärtext.
-    static let leise     = Color(hex: 0x5c6178)
-    static let still     = Color(hex: 0x5c6178)
+    static let leise      = Color("Leise")
+    static let still      = Color("Leise")
     /// Akzent und Fokus: aktiver Reiter, Hauptknöpfe, Fokusrahmen.
-    static let akzent    = Color(hex: 0x6366f1)
-    static let akzentHell = Color(hex: 0xeef0ff)
-    static let akzentText = Color(hex: 0x3b3fb5)
-    static let gruen     = Color(hex: 0x2f7d4a)
-    static let orange    = Color(hex: 0xb4610c)
-    static let rot       = Color(hex: 0xb83a34)
-    static let herz      = Color(hex: 0x6366f1)
-    static let schatten  = Color(red: 20 / 255, green: 24 / 255, blue: 60 / 255)
+    static let akzent     = Color("Akzent")
+    /// Schrift und Zeichen auf Akzentfläche (hell: weiß, dunkel: Indigo).
+    static let aufAkzent  = Color("AufAkzent")
+    static let akzentHell = Color("AkzentHell")
+    static let akzentText = Color("AkzentText")
+    static let gruen      = Color("Gruen")
+    static let orange     = Color("Orange")
+    static let rot        = Color("Rot")
+    static let herz       = Color("Akzent")
+    static let schatten   = Color("Schatten")
 }
 
 extension Color {
@@ -250,7 +256,7 @@ struct PillenStil: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Schrift.text(klein ? 22 : 26, .semibold))
-            .foregroundStyle(haupt || fokussiert ? Color.white : Farben.text)
+            .foregroundStyle(haupt || fokussiert ? Farben.aufAkzent : Farben.text)
             .padding(.horizontal, klein ? 24 : 32).padding(.vertical, klein ? 14 : 18)
             .background(Capsule().fill(haupt || fokussiert ? Farben.akzent : Farben.blatt))
             .scaleEffect(fokussiert ? 1.08 : 1)
@@ -268,7 +274,7 @@ struct ZeichenStil: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(haupt || fokussiert ? Color.white : Farben.text)
+            .foregroundStyle(haupt || fokussiert ? Farben.aufAkzent : Farben.text)
             .frame(width: kante, height: kante)
             .background(Circle().fill(haupt || fokussiert ? Farben.akzent : Farben.blatt))
             .scaleEffect(fokussiert ? 1.1 : 1)
@@ -318,7 +324,7 @@ struct VerweisStil: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Schrift.text(groesse, .semibold))
-            .foregroundStyle(fokussiert ? Color.white : Farben.akzent)
+            .foregroundStyle(fokussiert ? Farben.aufAkzent : Farben.akzent)
             .padding(.horizontal, 16).padding(.vertical, 6)
             .background(Capsule().fill(fokussiert ? Farben.akzent : .clear))
             .scaleEffect(fokussiert ? 1.05 : 1)
@@ -361,7 +367,7 @@ struct HerzStil: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(fokussiert ? Color.white : (an ? Farben.herz : Farben.leise))
+            .foregroundStyle(fokussiert ? Farben.aufAkzent : (an ? Farben.herz : Farben.leise))
             .frame(width: 60, height: 60)
             .background(Circle().fill(fokussiert ? Farben.akzent : .clear))
             .scaleEffect(fokussiert ? 1.12 : 1)
