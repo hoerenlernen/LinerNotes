@@ -402,6 +402,10 @@ final class Zustand: ObservableObject {
         try? await client.hole("api/kuenstler/\(id)", KuenstlerSeite.self)
     }
 
+    func albumtexteLaden(_ id: Int) async -> Albumtexte? {
+        try? await client.hole("api/album/\(id)/texte", Albumtexte.self)
+    }
+
     func albumLaden(_ id: Int) async -> AlbumSeite? {
         try? await client.hole("api/album/\(id)", AlbumSeite.self)
     }

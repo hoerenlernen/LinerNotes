@@ -22,6 +22,7 @@ struct AlbumAnsicht: View {
     @State private var seite: AlbumSeite?
     @State private var geladen = false
     @State private var texteOffen = false
+    @State private var texte: Albumtexte?
 
     var body: some View {
         Group {
@@ -53,9 +54,10 @@ struct AlbumAnsicht: View {
         .task(id: albumId) {
             seite = await zustand.albumLaden(albumId)
             geladen = true
+            texte = await zustand.albumtexteLaden(albumId)
         }
         .fullScreenCover(isPresented: $texteOffen) {
-            TexteAnsicht().environmentObject(zustand)
+            TexteAnsicht(albumtexte: texte).environmentObject(zustand)
         }
     }
 
@@ -82,7 +84,7 @@ struct AlbumAnsicht: View {
                 .font(Schrift.text(22))
                 .foregroundStyle(Farben.leise)
                 .lineLimit(2)
-            if zustand.steuerungAn {
+            if zustand.steuerungAn || !(texte?.eigene ?? []).isEmpty {
                 // Beschriftungen nie kürzen: passt die Reihe nicht in die
                 // Spalte, rutscht sie in zwei Reihen (Foto 28.11.:
                 // „Abspiel…", „Anhäng…", „Albumte…").
@@ -100,15 +102,16 @@ struct AlbumAnsicht: View {
 
     @ViewBuilder
     private func knoepfe(_ s: AlbumSeite, nur bereich: Range<Int> = 0..<3) -> some View {
-        if bereich.contains(0) {
+        if bereich.contains(0), zustand.steuerungAn {
             Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
                 .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
         }
-        if bereich.contains(1) {
+        if bereich.contains(1), zustand.steuerungAn {
             Button("Anhängen") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
                 .buttonStyle(PillenStil(klein: true)).fixedSize()
         }
-        if bereich.contains(2), zustand.jetzt.albumId == s.albumId {
+        // „Albumtext" immer, wenn das Album Text hat – nicht nur, wenn es läuft.
+        if bereich.contains(2), !(texte?.eigene ?? []).isEmpty {
             Button("Albumtext") { texteOffen = true }
                 .buttonStyle(PillenStil(klein: true)).fixedSize()
         }

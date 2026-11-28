@@ -33,15 +33,23 @@ struct TexteAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @Environment(\.dismiss) private var schliessen
 
+    /// Texte eines bestimmten Albums (Albumseite). Ohne: die des laufenden.
+    var albumtexte: Albumtexte? = nil
+
     private var inhalt: Jetzt { zustand.jetzt }
+    private var eigeneBloecke: [Textblock]? { albumtexte?.eigene ?? inhalt.eigene }
+    /// Liedtext, Hörhinweise und Fakten gehören zum laufenden Titel – auf
+    /// der Albumseite entfallen sie.
+    private var lyricsText: String? { albumtexte == nil ? lyricsText : nil }
+    private var hoerQuelle: Hoerenlernen? { albumtexte == nil ? hoerQuelle : nil }
 
     /// Prosa und Besetzung getrennt: Besetzung liest sich als Liste,
     /// nicht als Fließtext.
     private var prosa: [Textblock] {
-        (inhalt.eigene ?? []).filter { !["personnel", "producer"].contains($0.feld) }
+        (eigeneBloecke ?? []).filter { !["personnel", "producer"].contains($0.feld) }
     }
     private var besetzung: [Textblock] {
-        (inhalt.eigene ?? []).filter { ["personnel", "producer"].contains($0.feld) }
+        (eigeneBloecke ?? []).filter { ["personnel", "producer"].contains($0.feld) }
     }
 
     /// „Worauf hören" aus dem Repo Hören lernen.
@@ -51,7 +59,7 @@ struct TexteAnsicht: View {
     /// CC BY-NC-SA 4.0 und verlangt Namensnennung.
     @ViewBuilder
     private var woraufHoeren: some View {
-        if let hl = inhalt.hoerenlernen, let punkte = hl.woraufAchten,
+        if let hl = hoerQuelle, let punkte = hl.woraufAchten,
            !punkte.isEmpty {
             abschnitt {
                 VStack(alignment: .leading, spacing: 18) {
@@ -83,7 +91,7 @@ struct TexteAnsicht: View {
 
     /// Welche Instrumente nennt der gerade laufende Hinweis?
     private var aktiveInstrumente: Set<String> {
-        Set((inhalt.hoerenlernen?.hinweis?.instrumente ?? [])
+        Set((hoerQuelle?.hinweis?.instrumente ?? [])
             .map { $0.lowercased() })
     }
 
@@ -189,7 +197,7 @@ struct TexteAnsicht: View {
                     }
                 }
 
-                if let lyrics = inhalt.lyrics, !lyrics.isEmpty {
+                if let lyrics = lyricsText, !lyrics.isEmpty {
                     abschnitt {
                         VStack(alignment: .leading, spacing: 14) {
                             ueberschrift("Text zu diesem Titel")
@@ -203,7 +211,7 @@ struct TexteAnsicht: View {
 
                 fakten
 
-                if prosa.isEmpty && besetzung.isEmpty && (inhalt.lyrics ?? "").isEmpty {
+                if prosa.isEmpty && besetzung.isEmpty && (lyricsText ?? "").isEmpty {
                     Text("Zu diesem Album stehen keine Texte in den Dateien.")
                         .font(.system(size: 34))
                         .foregroundStyle(Farben.still)
@@ -218,10 +226,10 @@ struct TexteAnsicht: View {
 
     private var kopf: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(inhalt.album ?? inhalt.zuletzt?.album ?? "—")
+            Text(albumtexte?.album ?? inhalt.album ?? inhalt.zuletzt?.album ?? "—")
                 .font(.system(size: 56, weight: .bold, design: .serif))
                 .foregroundStyle(Farben.text)
-            if let artist = inhalt.artist ?? inhalt.zuletzt?.artist {
+            if let artist = albumtexte?.artist ?? inhalt.artist ?? inhalt.zuletzt?.artist {
                 Text(artist)
                     .font(.system(size: 36, design: .serif))
                     .foregroundStyle(Farben.akzent)
@@ -249,7 +257,7 @@ struct TexteAnsicht: View {
 
     /// Pressungsangaben – im Web der Aufklappbereich „Ausgabe".
     private var fakten: some View {
-        let alle = inhalt.fakten ?? []
+        let alle = albumtexte == nil ? (inhalt.fakten ?? []) : []
         return Group {
             if !alle.isEmpty {
                 AbschnittsRahmen {

@@ -321,7 +321,7 @@ def aktualisieren(ausloeser="event", folge=0):
                 d = linn.details()
                 format_text = ""
                 if d.get("bits") and d.get("samplerate"):
-                    format_text = "%d bit / %.1f kHz" % (d["bits"], d["samplerate"] / 1000.0)
+                    format_text = notes_mod.format_deutsch(d["bits"], d["samplerate"])
                     if d.get("codec"):
                         format_text += " · %s" % d["codec"]
                 neu["nur_quelle"] = {
@@ -1556,6 +1556,25 @@ async def api_kuenstler(kuenstler_id: int):
     if not seite:
         return JSONResponse({"ok": False, "grund": "Künstler nicht gefunden."},
                             status_code=404)
+    return JSONResponse(seite)
+
+
+def _albumtexte(con, album_id):
+    z = con.execute("SELECT album, artist, tags_json FROM album WHERE id = ?", (album_id,)).fetchone()
+    if not z:
+        return None
+    tags = json.loads(z[2] or "{}")
+    return {"album_id": album_id, "album": z[0], "artist": z[1],
+            "eigene": notes_mod.textbloecke(tags, z[0], z[1])}
+
+
+@app.get("/api/album/{album_id}/texte")
+async def api_album_texte(album_id: int):
+    """Textblöcke eines Albums (wie auf Es läuft), für "Albumtext" auf der
+    Albumseite – auch wenn das Album gerade nicht läuft."""
+    seite = await asyncio.to_thread(_katalog_lesen, _albumtexte, album_id)
+    if seite is None:
+        return JSONResponse({"ok": False, "grund": "Album nicht gefunden."}, status_code=404)
     return JSONResponse(seite)
 
 

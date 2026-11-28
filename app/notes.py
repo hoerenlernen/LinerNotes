@@ -797,6 +797,48 @@ def _besetzung_zerlegen(text):
     return list(zusammen.values())
 
 
+
+
+def textbloecke(tags, album, artist):
+    """Die Textblöcke eines Albums aus seinen Tags (Albumtext, Künstlertext,
+    Besetzung, Produktion …) – mit Herkunft und Auszug-Kennzeichnung. Wird
+    für "Es läuft" und für die Albumseite (/api/album/{id}/texte) genutzt."""
+    eigene = []
+    for key, bezeichnung in EIGENE_FELDER:
+        wert = _erster(tags, key)
+        if not wert:
+            continue
+        text, ist_auszug = _auszug_pruefen(_entities_aufloesen(wert))
+        qname, qurl = (None, None)
+        if key not in EIGENE_WORTE:
+            qname, qurl = _quelle_erkennen(text, tags)
+        liste = _besetzung_zerlegen(text) if key in ("personnel", "producer") else None
+        # Albumtext oder Kuenstlerbiografie? Nur bei den Prosafeldern
+        # pruefen -- Besetzung und Produktion sind keine Texte.
+        if key in ("description", "description_en", "description_de", "comment"):
+            bezeichnung, textart = textart_bestimmen(text, album, artist, bezeichnung)
+        else:
+            textart = None
+        eigene.append({"feld": key, "titel": bezeichnung, "textart": textart,
+                       "text": text,
+                       "liste": liste,
+                       "auszug": ist_auszug, "eigene_worte": key in EIGENE_WORTE,
+                       "quelle": qname, "quelle_url": qurl,
+                       "zeichen": len(text)})
+    return eigene
+
+
+def khz_deutsch(sr):
+    """44100 -> "44,1 kHz", 96000 -> "96 kHz"."""
+    k = sr / 1000.0
+    zahl = ("%d" % k) if abs(k - round(k)) < 1e-9 else ("%.1f" % k).replace(".", ",")
+    return "%s kHz" % zahl
+
+
+def format_deutsch(bits, sr):
+    """Format überall gleich, deutsch: "16 Bit / 44,1 kHz"."""
+    return "%d Bit / %s" % (bits, khz_deutsch(sr))
+
 class Aufloeser:
     def __init__(self, db=DB):
         self.db = db
@@ -941,7 +983,7 @@ class Aufloeser:
         if not dateiinfo:
             typ = ((quelle or {}).get("typ") or "").lower()
             name = (quelle or {}).get("name") or ""
-            teile = ["%d bit / %.1f kHz" % (stream_bits, stream_sr / 1000.0)]
+            teile = [format_deutsch(stream_bits, stream_sr)]
             if d.get("codec"):
                 teile.append(d["codec"])
             # AirPlay/Net Aux: Der Linn empfaengt ALAC in 16/44,1 - das ist
@@ -975,19 +1017,19 @@ class Aufloeser:
                     "grund": "Dateiangaben unvollständig."}
         abweichungen = []
         if datei_sr != stream_sr:
-            abweichungen.append("%.1f kHz → %.1f kHz" % (datei_sr / 1000.0, stream_sr / 1000.0))
+            abweichungen.append("%s → %s" % (khz_deutsch(datei_sr), khz_deutsch(stream_sr)))
         if datei_bits != stream_bits:
-            abweichungen.append("%d bit → %d bit" % (datei_bits, stream_bits))
+            abweichungen.append("%d Bit → %d Bit" % (datei_bits, stream_bits))
         if lossless is False:
             abweichungen.append("Stream nicht verlustfrei")
         if abweichungen:
             return {"stand": "abweichend", "text": "Bitperfekt: nein – umgerechnet",
-                    "grund": "Datei %d/%.1f → Linn empfängt %d/%.1f"
-                             % (datei_bits, datei_sr / 1000.0, stream_bits, stream_sr / 1000.0),
+                    "grund": "Datei %s → Linn empfängt %s"
+                             % (format_deutsch(datei_bits, datei_sr), format_deutsch(stream_bits, stream_sr)),
                     "abweichungen": abweichungen}
         return {"stand": "bitperfekt", "text": "Bitperfekt: ja",
-                "grund": "Datei und Stream stimmen überein: %d bit / %.1f kHz%s"
-                         % (datei_bits, datei_sr / 1000.0,
+                "grund": "Datei und Stream stimmen überein: %s%s"
+                         % (format_deutsch(datei_bits, datei_sr),
                             ", verlustfrei" if lossless else "")}
 
     def track_finden(self, con, album_id, didl, pfad):
@@ -1041,31 +1083,9 @@ class Aufloeser:
                               (album_id,)).fetchone() if album_id else None
 
         mb = extern.get("musicbrainz") or {}
-        eigene = []
-        for key, bezeichnung in EIGENE_FELDER:
-            wert = _erster(tags, key)
-            if not wert:
-                continue
-            text, ist_auszug = _auszug_pruefen(_entities_aufloesen(wert))
-            qname, qurl = (None, None)
-            if key not in EIGENE_WORTE:
-                qname, qurl = _quelle_erkennen(text, tags)
-            liste = _besetzung_zerlegen(text) if key in ("personnel", "producer") else None
-            # Albumtext oder Kuenstlerbiografie? Nur bei den Prosafeldern
-            # pruefen -- Besetzung und Produktion sind keine Texte.
-            if key in ("description", "description_en", "description_de", "comment"):
-                bezeichnung, textart = textart_bestimmen(
-                    text, didl.get("album") or _erster(tags, "album"),
-                    didl.get("albumartist") or didl.get("artist")
-                    or _erster(tags, "albumartist", "artist"), bezeichnung)
-            else:
-                textart = None
-            eigene.append({"feld": key, "titel": bezeichnung, "textart": textart,
-                           "text": text,
-                           "liste": liste,
-                           "auszug": ist_auszug, "eigene_worte": key in EIGENE_WORTE,
-                           "quelle": qname, "quelle_url": qurl,
-                           "zeichen": len(text)})
+        eigene = textbloecke(
+            tags, didl.get("album") or _erster(tags, "album"),
+            didl.get("albumartist") or didl.get("artist") or _erster(tags, "albumartist", "artist"))
 
         mb_passt, mb_grund = _mb_passt_zur_datei(mb, album_row, dateiinfo)
         MB_SCHLUESSEL = {"catalognumber": "catalognumber", "barcode": "barcode",
@@ -1202,7 +1222,7 @@ class Aufloeser:
         sr = d.get("samplerate") or (dateiinfo or {}).get("samplerate")
         if not (bits and sr):
             return ""
-        text = "%d bit / %.1f kHz" % (bits, sr / 1000.0)
+        text = format_deutsch(bits, sr)
         if d.get("codec"):
             text += " · %s" % d["codec"]
         if d.get("lossless"):

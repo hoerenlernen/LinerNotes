@@ -584,3 +584,16 @@ enum Ziel: Hashable {
     case kuenstler(Int)
     case album(Int)
 }
+
+/// Texte eines Albums (/api/album/{id}/texte).
+struct Albumtexte: Decodable {
+    var albumId: Int
+    var album: String?
+    var artist: String?
+    var eigene: [Textblock]?
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, eigene
+        case albumId = "album_id"
+    }
+}
