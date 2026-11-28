@@ -4,29 +4,55 @@
 //  Bausteine.swift
 //  Wiederkehrende Bauteile der Oberfläche.
 //
-//  Gestaltung für 2,5–3 m Abstand: große Schrift, ruhige Flächen, kein
-//  Beiwerk. Die Farben folgen der Web-Oberfläche, damit beide Ansichten
-//  erkennbar dasselbe Werkzeug sind.
+//  Gestaltung nach den Entwürfen (Design-LinerNotes, 28.11.2026): hell,
+//  ruhig, für 2,5–3 m Abstand. Funktion wie Roon beim Suchen und Finden,
+//  Bedienung wie Apple Music auf tvOS. Fokus: das Ziel hebt sich
+//  (Skalierung und Schatten), der aktive Knopf trägt den Akzent.
+//  Überschriften in New York (Systemschrift .serif), Text in SF.
 //
 
 import SwiftUI
 
 enum Farben {
-    /// Echtes Schwarz. Auf OLED bleiben schwarze Pixel dunkel – das spart
-    /// Strom, bringt mehr Kontrast und vermeidet den blauen Schleier, den
-    /// ein aufgehelltes Grau auf großen Flächen erzeugt.
-    static let grund   = Color.black
-    /// Flächen nur minimal abgesetzt, damit sie nicht selbst leuchten.
-    static let blatt   = Color(red: 0.043, green: 0.047, blue: 0.055)
-    static let linie   = Color(red: 0.149, green: 0.165, blue: 0.192)
-    static let text    = Color(red: 0.925, green: 0.914, blue: 0.894)
-    static let leise   = Color(red: 0.714, green: 0.737, blue: 0.776)
-    static let still   = Color(red: 0.580, green: 0.612, blue: 0.659)
-    static let akzent  = Color(red: 0.831, green: 0.714, blue: 0.471)
-    static let gruen   = Color(red: 0.498, green: 0.788, blue: 0.541)
-    static let orange  = Color(red: 0.941, green: 0.698, blue: 0.451)
-    static let rot     = Color(red: 0.941, green: 0.561, blue: 0.537)
-    static let herz    = Color(red: 0.886, green: 0.337, blue: 0.361)
+    static let grund     = Color.white
+    /// Flächen (Knöpfe, fokussierte Zeilen).
+    static let blatt     = Color(hex: 0xf3f4f9)
+    /// Zweite Fläche (Leisten, Fortschrittsspur).
+    static let blatt2    = Color(hex: 0xeceef6)
+    static let linie     = Color(hex: 0xeceef6)
+    /// Fließtext.
+    static let text      = Color(hex: 0x1c1f2e)
+    /// Überschriften.
+    static let titel     = Color(hex: 0x12141f)
+    /// Sekundärtext.
+    static let leise     = Color(hex: 0x5c6178)
+    static let still     = Color(hex: 0x5c6178)
+    /// Akzent und Fokus: aktiver Reiter, Hauptknöpfe, Fokusrahmen.
+    static let akzent    = Color(hex: 0x6366f1)
+    static let akzentHell = Color(hex: 0xeef0ff)
+    static let akzentText = Color(hex: 0x3b3fb5)
+    static let gruen     = Color(hex: 0x2f7d4a)
+    static let orange    = Color(hex: 0xb4610c)
+    static let rot       = Color(hex: 0xb83a34)
+    static let herz      = Color(hex: 0x6366f1)
+    static let schatten  = Color(red: 20 / 255, green: 24 / 255, blue: 60 / 255)
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xff) / 255,
+                  green: Double((hex >> 8) & 0xff) / 255,
+                  blue: Double(hex & 0xff) / 255)
+    }
+}
+
+enum Schrift {
+    static func titel(_ groesse: CGFloat, _ gewicht: Font.Weight = .semibold) -> Font {
+        .system(size: groesse, weight: gewicht, design: .serif)
+    }
+    static func text(_ groesse: CGFloat, _ gewicht: Font.Weight = .regular) -> Font {
+        .system(size: groesse, weight: gewicht)
+    }
 }
 
 /// Zeitangabe als m:ss bzw. h:mm:ss.
@@ -38,73 +64,125 @@ func zeitText(_ sekunden: Double?) -> String {
                   : String(format: "%d:%02d", mi, se)
 }
 
-/// Eine Plakette wie im Web – Format, Bitperfekt, DR.
+/// Dauer für Kopfzeilen: „39 Min" bzw. „1 Std 12 Min".
+func dauerText(_ sekunden: Double?) -> String? {
+    guard let s = sekunden, s > 0 else { return nil }
+    let min = Int((s / 60).rounded())
+    return min >= 60 ? "\(min / 60) Std \(min % 60) Min" : "\(min) Min"
+}
+
+/// Format wie „16 Bit / 44,1 kHz".
+func formatText(bits: Int?, rate: Int?) -> String? {
+    guard let bits, let rate, rate > 0 else { return nil }
+    let khz = Double(rate) / 1000
+    let zahl = khz == khz.rounded() ? String(Int(khz))
+        : String(format: "%.1f", khz).replacingOccurrences(of: ".", with: ",")
+    return "\(bits) Bit / \(zahl) kHz"
+}
+
+// MARK: - Plaketten
+
+/// Kleine Angabe: Format, Bitperfekt, DR.
 struct Plakette: View {
+    enum Art { case rahmen, akzent, flaeche }
     var text: String
-    var farbe: Color = Farben.leise
-    var rahmen: Color = Farben.linie
-    var hintergrund: Color = .clear
+    var art: Art = .rahmen
 
     var body: some View {
         Text(text)
-            .font(.system(size: 26, weight: .medium))
-            .foregroundStyle(farbe)
-            .padding(.horizontal, 20).padding(.vertical, 10)
-            .background(hintergrund)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(rahmen, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .font(Schrift.text(22, art == .akzent ? .semibold : .regular))
+            .foregroundStyle(art == .akzent ? Farben.akzentText : Farben.text)
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 10)
+                .fill(art == .akzent ? Farben.akzentHell : (art == .flaeche ? Farben.blatt : .clear)))
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(art == .rahmen ? Farben.linie : .clear, lineWidth: 2))
     }
 }
+
+// MARK: - Cover
 
 /// Cover mit Platzhalter. Der Platz bleibt reserviert, damit das Layout
 /// beim Nachladen nicht springt.
 struct CoverBild: View {
     var url: URL?
     var kante: CGFloat
+    var ecke: CGFloat = 12
+    var platzhalter: String? = nil
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Farben.blatt)
+            RoundedRectangle(cornerRadius: ecke).fill(Farben.blatt2)
             if let url {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let bild):
                         bild.resizable().aspectRatio(contentMode: .fill)
                     case .failure:
-                        Image(systemName: "music.note")
-                            .font(.system(size: kante * 0.25))
-                            .foregroundStyle(Farben.still)
+                        ersatz
                     default:
-                        ProgressView().tint(Farben.still)
+                        ProgressView().tint(Farben.leise)
                     }
                 }
             } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: kante * 0.25))
-                    .foregroundStyle(Farben.still)
+                ersatz
             }
         }
         .frame(width: kante, height: kante)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: ecke))
         // Ohne diese Kennung behält SwiftUI die bestehende AsyncImage-View
         // bei, wenn sich nur die Adresse ändert – beim Albumwechsel blieb
-        // dadurch das vorige Cover stehen (beobachtet: Kleiber blieb
-        // sichtbar, nachdem über die Suche Pink Floyd gestartet wurde).
+        // dadurch das vorige Cover stehen.
         .id(url?.absoluteString ?? "leer")
+    }
+
+    @ViewBuilder private var ersatz: some View {
+        if let platzhalter, !platzhalter.isEmpty {
+            Text(platzhalter)
+                .font(Schrift.titel(kante * 0.12))
+                .foregroundStyle(Farben.leise)
+                .multilineTextAlignment(.center)
+                .padding(kante * 0.08)
+        } else {
+            Image(systemName: "music.note")
+                .font(.system(size: kante * 0.25))
+                .foregroundStyle(Farben.leise)
+        }
     }
 }
 
-/// Fortschrittsbalken ohne Bedienfunktion – gesprungen wird über die
-/// Fernbedienung, nicht durch Zielen mit einem Cursor.
+/// Runde Kennung mit Initialen (Künstler ohne Bild).
+struct Initialen: View {
+    var name: String
+    var kante: CGFloat
+
+    var body: some View {
+        Text(kurz)
+            .font(Schrift.titel(kante * 0.34))
+            .foregroundStyle(Farben.akzentText)
+            .frame(width: kante, height: kante)
+            .background(Circle().fill(Farben.akzentHell))
+    }
+
+    private var kurz: String {
+        let woerter = name.split(separator: " ").filter { $0.first?.isLetter == true || $0.first?.isNumber == true }
+        let teile = woerter.prefix(2).compactMap { $0.first.map(String.init) }
+        return teile.isEmpty ? String(name.prefix(1)) : teile.joined().uppercased()
+    }
+}
+
+// MARK: - Fortschritt
+
+/// Fortschrittsbalken ohne Bedienfunktion.
 struct Fortschritt: View {
     var position: Double
     var dauer: Double?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             GeometryReader { raum in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(Farben.blatt2)
                     Capsule().fill(Farben.akzent)
                         .frame(width: max(0, raum.size.width * anteil))
                 }
@@ -115,8 +193,8 @@ struct Fortschritt: View {
                 Spacer()
                 if let dauer, dauer > 0 { Text(zeitText(dauer)) }
             }
-            .font(.system(size: 24, design: .monospaced))
-            .foregroundStyle(Farben.still)
+            .font(Schrift.text(22).monospacedDigit())
+            .foregroundStyle(Farben.leise)
         }
     }
 
@@ -126,137 +204,166 @@ struct Fortschritt: View {
     }
 }
 
-/// Eine ruhige Zeile für Hinweise und Fehler.
+/// Kurze Meldung über allem.
 struct Hinweisleiste: View {
     var text: String
-    var farbe: Color = Farben.orange
+    var farbe: Color = Farben.text
 
     var body: some View {
         Text(text)
-            .font(.system(size: 26))
+            .font(Schrift.text(26, .medium))
             .foregroundStyle(farbe)
-            .padding(.horizontal, 24).padding(.vertical, 14)
-            .background(Farben.blatt)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(farbe.opacity(0.5), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .padding(.horizontal, 30).padding(.vertical, 18)
+            .background(Capsule().fill(Farben.grund))
+            .overlay(Capsule().stroke(Farben.linie, lineWidth: 2))
+            .shadow(color: Farben.schatten.opacity(0.18), radius: 24, y: 12)
     }
 }
 
-/// Stil für Listenzeilen auf dem Fernseher.
-///
-/// Auf tvOS steuert man mit dem Fokus, nicht mit einem Zeiger – wo er
-/// steht, MUSS sichtbar sein. `.buttonStyle(.plain)` zeigt gar nichts,
-/// `.card` erzeugt eine große Karte, die für eine Titelzeile zu wuchtig
-/// ist. Darum ein eigener Stil: heller Grund, Akzentrand und eine leichte
-/// Vergrößerung, die aus drei Metern noch wahrnehmbar ist.
+/// Abschnittsüberschrift mit optionaler Quellenangabe.
+struct Abschnitt: View {
+    var titel: String
+    var quelle: String? = nil
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 20) {
+            Text(titel)
+                .font(Schrift.titel(38))
+                .foregroundStyle(Farben.titel)
+            if let quelle {
+                Text(quelle)
+                    .font(Schrift.text(20))
+                    .foregroundStyle(Farben.leise)
+            }
+        }
+    }
+}
+
+// MARK: - Fokusstile
+
+/// Pillenknopf. `haupt` = Akzentfläche, sonst helle Fläche.
+struct PillenStil: ButtonStyle {
+    var haupt = false
+    var klein = false
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Schrift.text(klein ? 22 : 26, .semibold))
+            .foregroundStyle(haupt || fokussiert ? Color.white : Farben.text)
+            .padding(.horizontal, klein ? 24 : 32).padding(.vertical, klein ? 14 : 18)
+            .background(Capsule().fill(haupt || fokussiert ? Farben.akzent : Farben.blatt))
+            .scaleEffect(fokussiert ? 1.08 : 1)
+            .shadow(color: Farben.schatten.opacity(fokussiert ? 0.25 : 0), radius: 18, y: 10)
+            .animation(.easeOut(duration: 0.15), value: fokussiert)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Runder Symbolknopf (Transport, Lautstärke, Herz).
+struct ZeichenStil: ButtonStyle {
+    var haupt = false
+    var kante: CGFloat = 88
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(haupt || fokussiert ? Color.white : Farben.text)
+            .frame(width: kante, height: kante)
+            .background(Circle().fill(haupt || fokussiert ? Farben.akzent : Farben.blatt))
+            .scaleEffect(fokussiert ? 1.1 : 1)
+            .shadow(color: Farben.schatten.opacity(fokussiert ? 0.25 : 0), radius: 18, y: 10)
+            .animation(.easeOut(duration: 0.15), value: fokussiert)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Karte (Album, Künstler): hebt sich beim Fokus.
+struct KartenStil: ButtonStyle {
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(fokussiert ? 1.08 : 1)
+            .shadow(color: Farben.schatten.opacity(fokussiert ? 0.22 : 0), radius: 26, y: 16)
+            .animation(.easeOut(duration: 0.15), value: fokussiert)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+/// Listenzeile: helle Fläche, Akzentrahmen, leichte Vergrößerung.
 struct ZeilenStil: ButtonStyle {
     @Environment(\.isFocused) private var fokussiert: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, 10)
-            .padding(.horizontal, 20)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(fokussiert ? Color.white.opacity(0.14) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(fokussiert ? Farben.akzent : Color.clear, lineWidth: 2)
-            )
-            .scaleEffect(fokussiert ? 1.02 : 1.0)
+            .padding(.vertical, 14)
+            .padding(.horizontal, 24)
+            .background(RoundedRectangle(cornerRadius: 14)
+                .fill(fokussiert ? Farben.blatt : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 14)
+                .stroke(fokussiert ? Farben.akzent : Color.clear, lineWidth: 4))
+            .scaleEffect(fokussiert ? 1.015 : 1)
+            .shadow(color: Farben.schatten.opacity(fokussiert ? 0.18 : 0), radius: 18, y: 10)
             .animation(.easeOut(duration: 0.15), value: fokussiert)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
-/// Runder Knopf für einzelne Zeichen (Herz, Lautstärke).
-struct ZeichenStil: ButtonStyle {
+/// Textverweis (Künstlername ›): Akzentfarbe, beim Fokus unterlegt.
+struct VerweisStil: ButtonStyle {
+    var groesse: CGFloat = 34
     @Environment(\.isFocused) private var fokussiert: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(12)
-            .background(Circle().fill(fokussiert ? Color.white.opacity(0.18) : .clear))
-            .overlay(Circle().stroke(fokussiert ? Farben.akzent : .clear, lineWidth: 2))
-            .scaleEffect(fokussiert ? 1.08 : 1.0)
+            .font(Schrift.text(groesse, .semibold))
+            .foregroundStyle(fokussiert ? Color.white : Farben.akzent)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .background(Capsule().fill(fokussiert ? Farben.akzent : .clear))
+            .scaleEffect(fokussiert ? 1.05 : 1)
             .animation(.easeOut(duration: 0.15), value: fokussiert)
-            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
-/// Eine Titelzeile mit sichtbarem Fokus und Play-Hinweis.
-///
-/// Auf tvOS ist einer Zeile nicht anzusehen, ob sie etwas tut. Beim Fokus
-/// erscheint darum links ein Play-Zeichen – es sagt: hier drücken spielt
-/// diesen Titel.
+/// Eine Titelzeile (Trackliste des laufenden Albums).
 struct TitelZeile: View {
     var track: Track
     var laeuft: Bool
     var gemerkt: Bool
     var tun: () -> Void
 
-    @FocusState private var fokussiert: Bool
-
     var body: some View {
         Button(action: tun) {
-            HStack(spacing: 18) {
+            HStack(spacing: 22) {
                 ZStack {
-                    if fokussiert {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Farben.akzent)
-                    } else if laeuft {
+                    if laeuft {
                         Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 20))
+                            .font(.system(size: 22))
                             .foregroundStyle(Farben.akzent)
                     } else {
                         Text(track.nr.map(String.init) ?? "")
-                            .font(.system(size: 24, design: .monospaced))
-                            .foregroundStyle(Farben.still)
+                            .font(Schrift.text(24).monospacedDigit())
+                            .foregroundStyle(Farben.leise)
                     }
                 }
                 .frame(width: 46)
-
                 Text(track.beschriftung)
-                    .font(.system(size: 28, design: .serif))
+                    .font(Schrift.text(28, laeuft ? .semibold : .regular))
                     .foregroundStyle(laeuft ? Farben.akzent : Farben.text)
                     .lineLimit(1)
-
                 Spacer(minLength: 12)
-
                 if gemerkt {
                     Image(systemName: "heart.fill")
                         .font(.system(size: 20))
                         .foregroundStyle(Farben.herz)
                 }
-                if let dr = track.dr {
-                    Text("DR\(Int(dr.rounded()))")
-                        .font(.system(size: 20, design: .monospaced))
-                        .foregroundStyle(Farben.still)
-                }
                 Text(zeitText(track.dauerS))
-                    .font(.system(size: 22, design: .monospaced))
-                    .foregroundStyle(Farben.still)
+                    .font(Schrift.text(22).monospacedDigit())
+                    .foregroundStyle(Farben.leise)
                     .frame(width: 92, alignment: .trailing)
             }
-            .padding(.vertical, 9)
-            .padding(.horizontal, 16)
         }
-        .buttonStyle(.plain)
-        .focused($fokussiert)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                // Auf OLED keine hellen Flächen: der Fokus wird über einen
-                // Rahmen und die Akzentfarbe gezeigt, nicht über einen
-                // aufgehellten Block.
-                .fill(fokussiert ? Color.white.opacity(0.07)
-                      : (laeuft ? Color.white.opacity(0.03) : .clear))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(fokussiert ? Farben.akzent : .clear, lineWidth: 2)
-        )
-        .animation(.easeOut(duration: 0.15), value: fokussiert)
+        .buttonStyle(ZeilenStil())
     }
 }

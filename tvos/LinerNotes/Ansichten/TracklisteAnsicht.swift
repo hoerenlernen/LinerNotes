@@ -23,8 +23,8 @@ struct TracklisteAnsicht: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
                     Text(inhalt.album ?? inhalt.zuletzt?.album ?? "Titel")
-                        .font(.system(size: 46, weight: .bold, design: .serif))
-                        .foregroundStyle(Farben.text)
+                        .font(Schrift.titel(56, .bold))
+                        .foregroundStyle(Farben.titel)
 
                     if tracks.isEmpty {
                         Text("Für diese Quelle gibt es keine Titelliste.")
@@ -36,7 +36,7 @@ struct TracklisteAnsicht: View {
                                 if let werk = gruppe.werk {
                                     Text(werk)
                                         .font(.system(size: 28, weight: .medium))
-                                        .foregroundStyle(Farben.akzent)
+                                        .foregroundStyle(Farben.akzentText)
                                         .padding(.top, 10)
                                 }
                                 ForEach(gruppe.tracks) { t in zeile(t) }

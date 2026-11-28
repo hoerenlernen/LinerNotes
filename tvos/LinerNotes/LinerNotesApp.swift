@@ -22,7 +22,7 @@ struct LinerNotesApp: App {
         WindowGroup {
             HauptAnsicht()
                 .environmentObject(zustand)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .onAppear { zustand.starten() }
                 .onChange(of: phase) { _, neu in
                     // Im Hintergrund keine offene Verbindung halten – das

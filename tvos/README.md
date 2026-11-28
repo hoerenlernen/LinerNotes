@@ -10,7 +10,7 @@ Die native SwiftUI-App zeigt die Daten des LinerNotes-Servers. Sie benötigt ein
 4. Apple TV als Ziel wählen und mit **Run** installieren. Für den Simulator ist keine Gerätesignierung erforderlich. Installation auf Hardware benötigt gültige Apple-Provisionierung; deren Bedingungen hängen vom verwendeten Konto ab.
 5. Unter **Einstellungen** die Serveradresse setzen, etwa `http://192.168.1.10:5060`. `localhost` bezeichnet auf dem Apple TV das Apple TV selbst. Lokalen Netzwerkzugriff erlauben, falls gefragt. Bei HTTPS ein gültiges, vom Gerät akzeptiertes Zertifikat verwenden.
 
-Die App zeigt Album, Titel, technische Daten, Texte und Hörhinweise; Suche und Merkliste verwenden die Serverfunktionen. Die Play/Pause-Taste schaltet die Wiedergabe um. Listen werden mit dem normalen Fokus der Fernbedienung bedient. Steuerungsmöglichkeiten hängen von Player und Quelle ab; siehe die bekannte Roon-Einschränkung in der Haupt-README.
+Die App zeigt, was läuft (Album, Titel, technische Daten, Texte, Hörhinweise), und führt zu Künstler- und Albumseiten mit Albumreihen nach Typ, Top-Songs und ähnlichen Künstlern (Last.fm, nur Bibliothek). Abspielen, „Als Nächstes“ und Anhängen gehen über den Server; die App schickt nur IDs. Helle Oberfläche nach den Entwürfen; Bedienung wie Apple Music auf tvOS (Fokus hebt Karten und Knöpfe, langes Drücken öffnet ein Kontextmenü). Die Play/Pause-Taste schaltet die Wiedergabe um. Listen werden mit dem normalen Fokus der Fernbedienung bedient. Steuerungsmöglichkeiten hängen von Player und Quelle ab; siehe die bekannte Roon-Einschränkung in der Haupt-README.
 
 Keine Offline-Funktion und keine eigene Authentifizierung. Der Server darf nur aus einem vertrauenswürdigen Netz oder über abgesicherten Zugang erreichbar sein. Bei Pause wird die Ansicht nach einer Wartezeit abgedunkelt; dies garantiert keinen Schutz vor Einbrennen.
 
@@ -32,6 +32,6 @@ Open `LinerNotes.xcodeproj` in Xcode. For hardware installation choose your own 
 
 In the app's **Einstellungen** tab, enter the reachable server address, for example `http://192.168.1.10:5060`. Localhost would refer to the TV itself. Allow local network access if requested; HTTPS requires a certificate trusted by the device.
 
-Album data, tracks, texts, listening notes, search and favourites come from the server. Play/Pause toggles playback; lists use normal remote focus navigation. Available controls depend on the player and source. See the main README for the unresolved resume-after-Roon-pause limitation.
+Now playing, artist and album pages (albums by type, top songs and similar artists from Last.fm, library only), search and favourites come from the server; playback requests send IDs only. Play/Pause toggles playback; lists use normal remote focus navigation. Available controls depend on the player and source. See the main README for the unresolved resume-after-Roon-pause limitation.
 
 There is no offline mode or separate authentication. Restrict server access to a trusted network or secured connection. Dimming while paused is not a guarantee against burn-in. Use the simulator's screenshot menu for captures and Xcode settings to remove unused runtimes.

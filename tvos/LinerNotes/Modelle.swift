@@ -123,8 +123,13 @@ struct Jetzt: Decodable {
     /// mit jedem Zustand, damit ein Quellenwechsel die Knöpfe sofort
     /// umstellt. Ältere Server schicken es nicht – dann gilt der Steuerstand.
     var steuerung: SteuerStand?
+    /// Albumkünstler des laufenden Albums (Lesemodell, Server ab Schnitt 1).
+    var kuenstlerId: Int?
+    var kuenstler: [KuenstlerVerweis]?
 
     enum CodingKeys: String, CodingKey {
+        case kuenstler
+        case kuenstlerId = "kuenstler_id"
         case laeuft, folge, transport, grund, zuordnung, quelle, zeit
         case bitperfekt, titel, album, artist, komponist, interpret, jahr
         case genre, tracknummer, qualitaet, lyrics, favorit, favoriten
@@ -155,10 +160,12 @@ struct ZuletztGehoert: Decodable {
     var albumId: Int?
     var tracks: [Track]?
     var werke: Werke?
+    var kuenstlerId: Int?
 
     enum CodingKeys: String, CodingKey {
         case titel, album, artist, tracks, werke
         case albumId = "album_id"
+        case kuenstlerId = "kuenstler_id"
     }
 }
 
@@ -346,8 +353,15 @@ struct Merkeintrag: Decodable, Identifiable {
     var quelle: String?
     var resUrl: String?
     var dateiFehlt: Bool?
+    var disc: Int?
+    var nr: Int?
+    var kuenstlerId: Int?
+    var gesetztAm: Double?
 
     enum CodingKeys: String, CodingKey {
+        case disc, nr
+        case kuenstlerId = "kuenstler_id"
+        case gesetztAm = "gesetzt_am"
         case id, pfad, artist, album, titel, quelle
         case albumId = "album_id"
         case dauerS = "dauer_s"
@@ -368,10 +382,12 @@ struct Suchtreffer: Decodable, Identifiable {
     var albumId: Int?
     var anzahl: Int?
     var titel: [Suchtitel]?
+    var kuenstlerId: Int?
 
     var id: String { "\(album ?? "")|\(artist ?? "")" }
 
     enum CodingKeys: String, CodingKey {
+        case kuenstlerId = "kuenstler_id"
         case album, artist, anzahl, titel
         case albumId = "album_id"
     }
@@ -399,10 +415,12 @@ struct Verlaufseintrag: Decodable, Identifiable {
     var quelle: String?
     var zuletzt: Double?
     var anzahl: Int?
+    var kuenstlerId: Int?
 
     var id: String { "\(albumId ?? 0)|\(album ?? "")|\(artist ?? "")" }
 
     enum CodingKeys: String, CodingKey {
+        case kuenstlerId = "kuenstler_id"
         case artist, album, quelle, zuletzt, anzahl
         case albumId = "album_id"
     }
@@ -412,4 +430,155 @@ struct Versionsantwort: Decodable {
     var api: Int?
     var steuerung: Bool?
     var navidrome: Bool?
+}
+
+// MARK: - Katalog (Künstler- und Albumseite)
+
+struct KuenstlerVerweis: Decodable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var rolle: String?
+}
+
+/// Albumkarte, wie sie Künstlerseite und Ausgaben liefern.
+struct Albumkarte: Decodable, Identifiable, Hashable {
+    var albumId: Int
+    var album: String?
+    var artist: String?
+    var jahr: Int?
+    var ausgabejahr: Int?
+    var tracks: Int?
+    var dauerS: Double?
+    var bits: Int?
+    var samplerate: Int?
+    var genre: String?
+    var typ: String?
+
+    var id: Int { albumId }
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, jahr, ausgabejahr, tracks, bits, samplerate, genre, typ
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+    }
+}
+
+struct Werkgruppe2: Decodable, Identifiable {
+    var typ: String
+    var titel: String
+    var alben: [Albumkarte]
+    var id: String { typ }
+}
+
+struct TopSong: Decodable, Identifiable {
+    var titel: String
+    var albumId: Int
+    var album: String?
+    var disc: Int?
+    var nr: Int?
+    var dauerS: Double?
+    var rang: Int?
+
+    var id: String { "\(albumId)-\(disc ?? 1)-\(nr ?? 0)" }
+
+    enum CodingKeys: String, CodingKey {
+        case titel, album, disc, nr, rang
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+    }
+}
+
+struct AehnlicherKuenstler: Decodable, Identifiable {
+    var id: Int
+    var name: String
+    var match: Double?
+}
+
+struct KuenstlerSeite: Decodable {
+    var id: Int
+    var name: String
+    var anzahlAlben: Int?
+    var werke: [Werkgruppe2]
+    var erscheintAuf: [Albumkarte]
+    var alsKomponist: [Albumkarte]
+    var aehnlich: [AehnlicherKuenstler]?
+    var topSongs: [TopSong]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, werke, aehnlich
+        case anzahlAlben = "anzahl_alben"
+        case erscheintAuf = "erscheint_auf"
+        case alsKomponist = "als_komponist"
+        case topSongs = "top_songs"
+    }
+}
+
+struct AlbumTrack: Decodable, Identifiable {
+    var disc: Int
+    var nr: Int?
+    var titel: String?
+    var dauerS: Double?
+    var artist: String?
+
+    var id: String { "\(disc)-\(nr ?? 0)-\(titel ?? "")" }
+
+    enum CodingKeys: String, CodingKey {
+        case disc, nr, titel, artist
+        case dauerS = "dauer_s"
+    }
+}
+
+struct AlbumDR: Decodable {
+    var dr: Int?
+    var drMin: Int?
+    var drMax: Int?
+    enum CodingKeys: String, CodingKey {
+        case dr
+        case drMin = "dr_min"
+        case drMax = "dr_max"
+    }
+}
+
+struct AlbumSeite: Decodable {
+    var albumId: Int
+    var album: String?
+    var artist: String?
+    var jahr: Int?
+    var genre: String?
+    var label: String?
+    var bits: Int?
+    var samplerate: Int?
+    var dauerS: Double?
+    var anzahlTracks: Int?
+    var typ: String?
+    var kuenstler: [KuenstlerVerweis]
+    var discs: Int?
+    var tracks: [AlbumTrack]
+    var dr: AlbumDR?
+    var ausgaben: [Albumkarte]
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, jahr, genre, label, bits, samplerate, typ, kuenstler
+        case discs, tracks, dr, ausgaben
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+        case anzahlTracks = "anzahl_tracks"
+    }
+
+    var albumKuenstler: [KuenstlerVerweis] { kuenstler.filter { $0.rolle == "album" } }
+}
+
+/// Antwort von /api/abspielen.
+struct Abspielantwort: Decodable {
+    var ok: Bool?
+    var grund: String?
+    var anzahl: Int?
+    var eingereiht: Int?
+    var hinweis: String?
+}
+
+/// Ziele innerhalb eines Reiters.
+enum Ziel: Hashable {
+    case kuenstler(Int)
+    case album(Int)
 }

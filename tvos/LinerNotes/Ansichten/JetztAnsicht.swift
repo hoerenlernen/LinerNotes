@@ -2,11 +2,18 @@
 // Copyright (c) 2026 Goran Ristic and contributors
 //
 //  JetztAnsicht.swift
-//  Now Playing – die Hauptansicht, gedacht für 2,5–3 m Abstand.
+//  Es läuft – nach dem Entwurf „Jetzt" (Design-LinerNotes).
 //
-//  Aufbau: großes Cover links, rechts Titel, Werk/Satz bei Klassik,
-//  Fortschritt, Format, Bitperfekt, Album-DR. Darunter die Texte,
-//  scrollbar mit der Fernbedienung.
+//  Links das Cover, darunter Transport und Lautstärke. Rechts Album,
+//  Künstler (führt zur Künstlerseite), Zustand und Quelle, der laufende
+//  Titel groß, Fortschritt, Format, Bitperfekt, Album-DR. Darunter die
+//  Wege: Titel (Trackliste), Zum Album, Albumtext.
+//
+//  „Mehr wie das" (Radio) erscheint erst mit Phase 3 – ein Knopf ohne
+//  Funktion wäre schlechter als keiner.
+//
+//  KEINE Wischgesten für Titelwechsel: `onMoveCommand` fängt jede
+//  Richtungsbewegung ab, auch die, mit der man nur den Fokus verschiebt.
 //
 
 import SwiftUI
@@ -14,79 +21,58 @@ import SwiftUI
 struct JetztAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @State private var texteOffen = false
+    @State private var titelOffen = false
 
     private var inhalt: Jetzt { zustand.jetzt }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if inhalt.gestoppt && inhalt.zuletzt == nil {
-                    ruheBild
-                } else {
-                    kopf
-                }
+        Group {
+            if inhalt.gestoppt && inhalt.zuletzt == nil {
+                ruheBild
+            } else {
+                kopf
             }
-            .padding(.vertical, 30)
         }
+        .padding(.horizontal, 96)
+        .padding(.top, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Farben.grund)
-        // Laufkommentar unten. Dezent: nur Deckkraft, keine Bewegung -
-        // auf drei Meter Abstand lenkt jede Animation vom Hoeren ab.
         .overlay(alignment: .bottom) { hoerLeiste }
-        // KEINE Wischgesten für Titelwechsel.
-        //
-        // `onMoveCommand` fängt JEDE Richtungsbewegung ab – auch die, mit
-        // der man nur den Fokus verschiebt. Das führte dazu, dass ein Wisch
-        // nach links zum Leiser-Knopf gleichzeitig zum vorigen Titel
-        // sprang, ohne dass etwas geklickt wurde.
-        //
-        // Auf einer Seite mit Bedienelementen gehören die Richtungen der
-        // Fokus-Engine. Titel wechselt man über die Knöpfe ⏮ ⏭; die
-        // Play/Pause-TASTE der Fernbedienung bleibt belegt (in
-        // HauptAnsicht), denn sie ist eine echte Taste und kollidiert
-        // nicht mit der Navigation.
         .fullScreenCover(isPresented: $texteOffen) {
             TexteAnsicht().environmentObject(zustand)
+        }
+        .sheet(isPresented: $titelOffen) {
+            TracklisteAnsicht().environmentObject(zustand)
         }
     }
 
     // MARK: Hören lernen
 
-    /// Der mitlaufende Kommentar. Erscheint nur im Modus „live" und nur,
-    /// wenn fuer die laufende Sekunde ein Hinweis vorliegt.
     @ViewBuilder
     private var hoerLeiste: some View {
-        if let hl = inhalt.hoerenlernen, let h = hl.hinweis, let text = h.text,
-           !text.isEmpty {
+        if let hl = inhalt.hoerenlernen, let h = hl.hinweis, let text = h.text, !text.isEmpty {
             HStack(alignment: .center, spacing: 22) {
-                // Restzeit als Ring, wie in der Vorlage. Kein Zaehlwerk,
-                // keine Zahl - nur ein Anhalt, wie lange der Satz bleibt.
                 Circle()
                     .trim(from: 0, to: h.anteil ?? 1)
-                    .stroke(Farben.akzent.opacity(0.85),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(Farben.akzent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .frame(width: 34, height: 34)
-
                 VStack(alignment: .leading, spacing: 6) {
                     Text(text)
-                        .font(.system(size: 34, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.94))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                        .font(Schrift.text(32))
+                        .foregroundStyle(Farben.titel)
+                        .lineLimit(2).minimumScaleFactor(0.8)
                     if let instr = h.instrumente, !instr.isEmpty {
                         Text(instr.joined(separator: " · "))
-                            .font(.system(size: 22))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .font(Schrift.text(22))
+                            .foregroundStyle(Farben.leise)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 60)
-            .padding(.vertical, 26)
-            .background(.black.opacity(0.82))
-            .overlay(alignment: .top) {
-                Rectangle().fill(.white.opacity(0.10)).frame(height: 1)
-            }
+            .padding(.horizontal, 60).padding(.vertical, 24)
+            .background(Farben.blatt)
+            .overlay(alignment: .top) { Rectangle().fill(Farben.linie).frame(height: 2) }
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.7), value: h.id)
             .accessibilityLabel(Text(text))
@@ -98,237 +84,172 @@ struct JetztAnsicht: View {
     private var ruheBild: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Nichts läuft.")
-                .font(.system(size: 54, weight: .semibold, design: .serif))
-                .foregroundStyle(Farben.text)
+                .font(Schrift.titel(64, .bold))
+                .foregroundStyle(Farben.titel)
             if let quelle = inhalt.quelle?.name {
                 Text("Quelle: \(quelle)")
-                    .font(.system(size: 30))
-                    .foregroundStyle(Farben.still)
+                    .font(Schrift.text(30))
+                    .foregroundStyle(Farben.leise)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 120)
     }
 
     // MARK: Kopf
 
     private var kopf: some View {
-        HStack(alignment: .top, spacing: 50) {
-            // Linke Spalte: Cover und direkt darunter die Bedienung.
-            // Vorher stand sie ganz unten am Bildrand und wirkte
-            // abgehängt; beim Cover ist ohnehin das Auge.
-            VStack(alignment: .leading, spacing: 30) {
-                CoverBild(url: coverAdresse, kante: 700)
+        HStack(alignment: .top, spacing: 80) {
+            VStack(spacing: 28) {
+                CoverBild(url: coverAdresse, kante: 640, ecke: 14, platzhalter: anzeigeAlbum)
+                    .shadow(color: Farben.schatten.opacity(0.18), radius: 30, y: 30)
                 if zustand.steuerungAn {
-                    bedienung
-                        .frame(width: 700)
+                    bedienung.frame(width: 640)
                 }
             }
-            // Eigener Fokusbereich. Ohne diese Kennzeichnung sucht die
-            // Fokus-Engine rein geometrisch das nächste Ziel – bei der
-            // großen Lücke zwischen Bedienleiste und Text fand sie keines
-            // und sprang stattdessen nach oben in die Reiterleiste.
-            // Mit focusSection wechselt der Fokus sauber zwischen links
-            // und rechts.
             .focusSection()
 
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 Text(anzeigeAlbum)
-                    .font(.system(size: 50, weight: .semibold, design: .serif))
-                    .foregroundStyle(Farben.leise)
+                    .font(Schrift.titel(44))
+                    .foregroundStyle(Farben.titel)
                     .lineLimit(2).minimumScaleFactor(0.6)
 
-                if let artist = anzeigeArtist, !artist.isEmpty {
-                    Text(artist)
-                        .font(.system(size: 38, design: .serif))
-                        .foregroundStyle(Farben.akzent)
+                kuenstlerVerweis
+
+                if let zeile = mitwirkendenZeile {
+                    Text(zeile)
+                        .font(Schrift.text(24))
+                        .foregroundStyle(Farben.leise)
                         .lineLimit(1)
                 }
 
-                mitwirkende
+                HStack(spacing: 14) {
+                    Plakette(text: zustandsWort, art: .flaeche)
+                    if let quelle = inhalt.quelle?.name {
+                        Plakette(text: "Quelle: \(quelle)", art: .flaeche)
+                    }
+                }
+                .padding(.top, 10)
 
-                laufendesStueck
+                if let werk = werkDesLaufenden {
+                    Text(werk)
+                        .font(Schrift.text(28, .medium))
+                        .foregroundStyle(Farben.akzentText)
+                        .lineLimit(2)
+                }
+
+                Text(satzDesLaufenden)
+                    .font(Schrift.titel(84, .bold))
+                    .foregroundStyle(Farben.titel)
+                    .lineLimit(2).minimumScaleFactor(0.5)
+
+                if let unterzeile {
+                    Text(unterzeile)
+                        .font(Schrift.text(26))
+                        .foregroundStyle(Farben.leise)
+                        .lineLimit(1)
+                }
+
+                Fortschritt(position: zustand.position, dauer: inhalt.zeit?.dauerS)
+                    .padding(.top, 6)
 
                 plaketten
 
-                // Der Textanriss steht neben dem Cover, nicht darunter:
-                // unterhalb der Bedienleiste wäre er außerhalb des Bildes
-                // gelandet, und gerade er ist der Grund für dieses Projekt.
-                texte
+                wege.padding(.top, 14)
 
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
         }
     }
 
-    private var mitwirkende: some View {
-        Group {
-            if let leute = inhalt.mitwirkende, !leute.isEmpty {
-                HStack(spacing: 28) {
-                    ForEach(leute.indices, id: \.self) { i in
-                        HStack(spacing: 8) {
-                            Text(leute[i].rolle.uppercased())
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(Farben.still)
-                            Text(leute[i].name)
-                                .font(.system(size: 26))
-                                .foregroundStyle(Farben.leise)
-                        }
-                    }
+    @ViewBuilder
+    private var kuenstlerVerweis: some View {
+        if let artist = anzeigeArtist, !artist.isEmpty {
+            if let kid = inhalt.kuenstlerId ?? inhalt.zuletzt?.kuenstlerId {
+                NavigationLink(value: Ziel.kuenstler(kid)) {
+                    Text("\(artist) ›")
                 }
-            }
-        }
-    }
-
-    /// Der laufende Titel. Bei Klassik wird das Werk klein darüber
-    /// gesetzt und die Satzbezeichnung groß – dieselbe Trennung wie in
-    /// der Trackliste.
-    private var laufendesStueck: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 16) {
-                Text(zustandsZeichen)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Farben.still)
-                if let quelle = inhalt.quelle?.name {
-                    Text("QUELLE: \(quelle.uppercased())")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Farben.still)
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .overlay(RoundedRectangle(cornerRadius: 4)
-                            .stroke(Farben.linie, lineWidth: 1))
-                }
-            }
-
-            if let werk = werkDesLaufenden {
-                Text(werk)
-                    .font(.system(size: 30, weight: .medium))
+                .buttonStyle(VerweisStil())
+                .padding(.leading, -16)
+            } else {
+                Text(artist)
+                    .font(Schrift.text(34, .semibold))
                     .foregroundStyle(Farben.akzent)
-                    .lineLimit(2)
             }
-
-            Text(satzDesLaufenden)
-                .font(.system(size: 68, weight: .semibold, design: .serif))
-                .foregroundStyle(Farben.text)
-                .lineLimit(3).minimumScaleFactor(0.55)
-
-            if let unterzeile, !unterzeile.isEmpty {
-                // Aus drei Metern war 26 pt kaum zu lesen.
-                Text(unterzeile)
-                    .font(.system(size: 32))
-                    .foregroundStyle(Farben.leise)
-                    .lineLimit(1)
-            }
-
-            Fortschritt(position: zustand.position, dauer: inhalt.zeit?.dauerS)
-                .padding(.top, 8)
-        }
-        // Kein Kasten: Polsterung und Hintergrund kosteten rund 60 pt
-        // Höhe – genau die, die der Trackliste fehlten. Auf OLED ist eine
-        // große aufgehellte Fläche ohnehin unerwünscht; die Akzentlinie
-        // links rahmt den Bereich ebenso deutlich.
-        .padding(.leading, 26)
-        .padding(.vertical, 6)
-        .overlay(alignment: .leading) {
-            Rectangle().fill(Farben.akzent).frame(width: 4)
         }
     }
 
     private var plaketten: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             if let q = inhalt.qualitaet { Plakette(text: q) }
             if let bp = inhalt.bitperfekt, let text = bp.text {
-                switch bp.stand {
-                case "bitperfekt":
-                    Plakette(text: "✓ \(text)", farbe: Farben.gruen,
-                             rahmen: Farben.gruen.opacity(0.5),
-                             hintergrund: Farben.gruen.opacity(0.10))
-                case "abweichend":
-                    Plakette(text: "⚠ \(text)", farbe: Farben.orange,
-                             rahmen: Farben.orange.opacity(0.5),
-                             hintergrund: Farben.orange.opacity(0.10))
-                default:
-                    Plakette(text: text)
-                }
+                Plakette(text: text, art: bp.stand == "bitperfekt" ? .akzent : .rahmen)
             }
             if let dr = inhalt.dr, let wert = dr.dr {
-                Plakette(text: "Album-DR \(wert)", farbe: drFarbe(dr.stufe),
-                         rahmen: drFarbe(dr.stufe).opacity(0.5),
-                         hintergrund: drFarbe(dr.stufe).opacity(0.10))
+                Plakette(text: "Album-DR \(wert)", art: .akzent)
             }
         }
     }
 
-    private func drFarbe(_ stufe: String?) -> Color {
-        switch stufe {
-        case "gruen":  return Farben.gruen
-        case "gelb":   return Farben.akzent
-        case "orange": return Farben.orange
-        case "rot":    return Farben.rot
-        default:       return Farben.leise
+    private var wege: some View {
+        HStack(spacing: 18) {
+            if !(inhalt.tracks ?? inhalt.zuletzt?.tracks ?? []).isEmpty {
+                Button("Titel") { titelOffen = true }
+                    .buttonStyle(PillenStil())
+            }
+            if let id = inhalt.albumId ?? inhalt.zuletzt?.albumId {
+                NavigationLink(value: Ziel.album(id)) { Text("Zum Album") }
+                    .buttonStyle(PillenStil())
+            }
+            if hatTexte {
+                Button("Albumtext") { texteOffen = true }
+                    .buttonStyle(PillenStil())
+            }
         }
     }
 
     // MARK: Bedienung
 
-    /// Bedienleiste: reine Symbole mit Fokusrahmen, wie auf tvOS üblich.
-    /// Beschriftungen kosten Platz, und die Zeichen sind eindeutig. Eine
-    /// einzige Lautstärkegruppe – vorher standen zwei Lautsprechersymbole
-    /// neben einem dritten für Stumm, was doppelt gemoppelt war.
-    /// Bedienleiste in zwei Reihen unter dem Cover.
-    ///
-    /// In einer Reihe wurde sie breiter als das Cover und ragte über den
-    /// linken Rand hinaus – neun Bedienelemente brauchen mehr als 760 pt.
-    /// Oben der Transport, darunter Lautstärke und Merken: das trennt
-    /// auch inhaltlich, was zusammengehört.
     private var bedienung: some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 20) {
-                // Nicht .disabled: gesperrte Knöpfe kann tvOS nicht fokussieren.
-                // Stattdessen gedämpft, ein Druck erklärt den Grund.
-                symbol("backward.end.fill", "Vorheriger Titel",
-                       farbe: zustand.kannZurueck ? Farben.leise : Farben.still) { zustand.zurueck() }
-                symbol(inhalt.spieltAb ? "pause.fill" : "play.fill",
-                       inhalt.spieltAb ? "Pause" : "Wiedergabe", gross: true) { zustand.umschalten() }
-                symbol("stop.fill", "Stopp") { zustand.stoppen() }
-                symbol("forward.end.fill", "Nächster Titel",
-                       farbe: zustand.kannWeiter ? Farben.leise : Farben.still) { zustand.weiter() }
+        // Passt genau unter das 640er Cover (Entwurf: Transport links,
+        // Lautstärke und Herz rechts).
+        HStack(spacing: 18) {
+            symbol("backward.end.fill", "Vorheriger Titel", kante: 80, gedaempft: !zustand.kannZurueck) { zustand.zurueck() }
+            Button { zustand.umschalten() } label: {
+                Image(systemName: inhalt.spieltAb ? "pause.fill" : "play.fill")
+                    .font(.system(size: 44))
             }
-            HStack(spacing: 16) {
-                symbol("minus", "Leiser") { zustand.leiser() }
-                Text(lautstaerkeText)
-                    .font(.system(size: 30, design: .monospaced))
-                    .foregroundStyle(stumm ? Farben.orange : Farben.leise)
-                    .frame(minWidth: 100)
-                symbol("plus", "Lauter") { zustand.lauter() }
-                symbol(stumm ? "speaker.slash.fill" : "speaker.fill",
-                       stumm ? "Ton an" : "Stumm") { zustand.stumm() }
+            .buttonStyle(ZeichenStil(haupt: true, kante: 104))
+            .accessibilityLabel(inhalt.spieltAb ? "Pause" : "Wiedergabe")
+            symbol("forward.end.fill", "Nächster Titel", kante: 80, gedaempft: !zustand.kannWeiter) { zustand.weiter() }
 
-                Rectangle().fill(Farben.linie).frame(width: 1, height: 38)
-                    .padding(.horizontal, 8)
+            Spacer(minLength: 8)
 
-                symbol(zustand.laufenderGemerkt ? "heart.fill" : "heart",
-                       zustand.laufenderGemerkt ? "Nicht mehr merken" : "Merken",
-                       farbe: zustand.laufenderGemerkt ? Farben.herz : Farben.leise) {
-                    zustand.merkenUmschalten()
-                }
+            symbol("minus", "Leiser", kante: 64) { zustand.leiser() }
+            Text(lautstaerkeText)
+                .font(Schrift.text(30, .semibold).monospacedDigit())
+                .foregroundStyle(stumm ? Farben.orange : Farben.text)
+                .frame(minWidth: 54)
+            symbol("plus", "Lauter", kante: 64) { zustand.lauter() }
+            symbol(zustand.laufenderGemerkt ? "heart.fill" : "heart",
+                   zustand.laufenderGemerkt ? "Nicht mehr merken" : "Merken", kante: 64) {
+                zustand.merkenUmschalten()
             }
         }
     }
 
     private var stumm: Bool { zustand.lautstaerke?.stumm ?? false }
 
-    private func symbol(_ name: String, _ beschreibung: String,
-                        gross: Bool = false, farbe: Color = Farben.leise,
-                        tun: @escaping () -> Void) -> some View {
+    private func symbol(_ name: String, _ beschreibung: String, kante: CGFloat = 88,
+                        gedaempft: Bool = false, tun: @escaping () -> Void) -> some View {
         Button(action: tun) {
             Image(systemName: name)
-                .font(.system(size: gross ? 46 : 36))
-                .foregroundStyle(farbe)
-                .frame(width: gross ? 64 : 52, height: gross ? 64 : 52)
+                .font(.system(size: kante * 0.38))
+                .opacity(gedaempft ? 0.4 : 1)
         }
-        .buttonStyle(ZeichenStil())
+        .buttonStyle(ZeichenStil(kante: kante))
         .accessibilityLabel(beschreibung)
     }
 
@@ -338,98 +259,16 @@ struct JetztAnsicht: View {
         return "\(l.wert ?? 0)"
     }
 
-    // MARK: Texte
-
-    /// Anriss der Texte – der eigentliche Grund für dieses Projekt.
-    ///
-    /// Ohne ihn wäre die Anzeige nur eine schönere Fernbedienung. Gezeigt
-    /// werden die ersten Zeilen des wichtigsten Textes; „Mehr lesen"
-    /// öffnet alles. Gibt es nichts, erscheint auch nichts – kein leerer
-    /// Kasten, keine erfundene Zeile.
-    private var texte: some View {
-        Group {
-            if let block = wichtigsterText {
-                Button { texteOffen = true } label: {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 14) {
-                            Text(block.titel.uppercased())
-                                .font(.system(size: 26, weight: .medium))
-                                .foregroundStyle(Farben.still)
-                                .tracking(1.5)
-                            if block.auszug == true {
-                                Text("Auszug")
-                                    .font(.system(size: 19))
-                                    .foregroundStyle(Farben.still)
-                                    .padding(.horizontal, 9).padding(.vertical, 2)
-                                    .overlay(RoundedRectangle(cornerRadius: 3)
-                                        .stroke(Farben.linie, lineWidth: 1))
-                            }
-                            Spacer()
-                            Text(weitereZahl)
-                                .font(.system(size: 22))
-                                .foregroundStyle(Farben.still)
-                        }
-                        Text(block.text)
-                            .font(.system(size: 34, design: .serif))
-                            .foregroundStyle(Farben.leise)
-                            .lineSpacing(13)
-                            // Drei Zeilen: darunter ist Platz für die
-                            // Trackliste, und ein Anriss soll ein Anriss
-                            // bleiben.
-                            // Sieben Zeilen: Der Text ist der Grund für
-                            // dieses Projekt, und die Trackliste hat einen
-                            // eigenen Reiter. Ein größerer Block ist mit der
-                            // Fernbedienung außerdem leichter zu treffen –
-                            // vorher war er ein schmaler Streifen.
-                            // Fünf Zeilen. Sieben füllten zwar die Spalte,
-                            // schoben aber „Mehr lesen" unter den Bildrand –
-                            // und ohne diesen Hinweis findet niemand die
-                            // Vollansicht.
-                            .lineLimit(5)
-                            .multilineTextAlignment(.leading)
-                            // Lesezeilen nicht über rund 80 Zeichen: lange
-                            // Zeilen ermüden, der gewonnene Platz gehört
-                            // der Trackliste.
-                            .frame(maxWidth: 1000, alignment: .leading)
-                        Text("Mehr lesen →")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Farben.akzent)
-                    }
-                }
-                .buttonStyle(ZeilenStil())
-                .padding(.top, 6)
-                // Der Anriss füllt die Spalte, damit er als Fokusziel
-                // groß genug ist.
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    /// Der Text, der zuerst gezeigt wird: Albumtext vor Künstlertext,
-    /// Künstlertext vor allem anderen. Besetzung und Produktion sind
-    /// keine Prosa und kommen erst in der Vollansicht.
-    private var wichtigsterText: Textblock? {
-        let bloecke = (inhalt.eigene ?? []).filter {
-            !["personnel", "producer"].contains($0.feld)
-        }
-        let reihenfolge = ["description", "description_de", "description_en", "comment"]
-        for feld in reihenfolge {
-            if let treffer = bloecke.first(where: { $0.feld == feld }) { return treffer }
-        }
-        return bloecke.first
-    }
-
-    private var weitereZahl: String {
-        let n = (inhalt.eigene ?? []).count + ((inhalt.lyrics ?? "").isEmpty ? 0 : 1)
-        return n > 1 ? "und \(n - 1) weitere" : ""
-    }
-
     // MARK: Ableitungen
+
+    private var hatTexte: Bool {
+        !(inhalt.eigene ?? []).isEmpty || !(inhalt.lyrics ?? "").isEmpty
+            || (inhalt.hoerenlernen?.hatInhalt ?? false)
+    }
 
     private var coverAdresse: URL? {
         if let id = inhalt.albumId ?? inhalt.zuletzt?.albumId {
-            // Auf dem Fernseher lohnt das Vollbild – es wird groß gezeigt.
-            return URL(string: "\(zustand.basis.absoluteString)/api/cover/\(id)")
+            return zustand.cover(id)
         }
         if let extern = inhalt.coverExtern,
            let kodiert = extern.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
@@ -438,64 +277,48 @@ struct JetztAnsicht: View {
         return nil
     }
 
-    private var anzeigeAlbum: String {
-        inhalt.album ?? inhalt.zuletzt?.album ?? "—"
+    private var anzeigeAlbum: String { inhalt.album ?? inhalt.zuletzt?.album ?? "—" }
+    private var anzeigeArtist: String? { inhalt.artist ?? inhalt.zuletzt?.artist }
+
+    private var zustandsWort: String {
+        if inhalt.gestoppt { return "Gestoppt" }
+        if inhalt.pausiert { return "Pause" }
+        return "Spielt"
     }
 
-    private var anzeigeArtist: String? {
-        inhalt.artist ?? inhalt.zuletzt?.artist
+    /// „Dirigent: …" usw. – nur, was der Server zum Titel mitgibt.
+    private var mitwirkendenZeile: String? {
+        guard let leute = inhalt.mitwirkende, !leute.isEmpty else { return nil }
+        return leute.prefix(3).map { "\($0.rolle): \($0.name)" }.joined(separator: " · ")
     }
 
-    private var zustandsZeichen: String {
-        if inhalt.gestoppt { return "■ GESTOPPT" }
-        if inhalt.pausiert { return "❙❙ PAUSE" }
-        return "▶ ES LÄUFT"
-    }
-
-    /// Bei Klassik trägt der Titel oft „Werk: Satz". Die Trennung kommt
-    /// aus der Werkgruppierung des Servers – hier wird nur zugeordnet,
-    /// nichts neu geraten.
     private var werkDesLaufenden: String? {
-        guard let pfad = inhalt.aktuellerPfad,
-              let gruppen = inhalt.werke?.gruppen else { return nil }
-        for gruppe in gruppen where gruppe.tracks.contains(where: { $0.pfad == pfad }) {
-            return gruppe.werk
-        }
-        return nil
+        guard let pfad = inhalt.aktuellerPfad, let gruppen = inhalt.werke?.gruppen else { return nil }
+        return gruppen.first(where: { $0.tracks.contains(where: { $0.pfad == pfad }) })?.werk
     }
 
     private var satzDesLaufenden: String {
         if let pfad = inhalt.aktuellerPfad, let gruppen = inhalt.werke?.gruppen {
             for gruppe in gruppen {
-                if let t = gruppe.tracks.first(where: { $0.pfad == pfad }) {
-                    return t.beschriftung
-                }
+                if let t = gruppe.tracks.first(where: { $0.pfad == pfad }) { return t.beschriftung }
             }
         }
-        return inhalt.titel ?? "—"
+        return inhalt.titel ?? inhalt.zuletzt?.titel ?? "—"
     }
 
-    /// Unterzeile des laufenden Stücks.
-    ///
-    /// Leere Werte dürfen keine Beschriftung erzeugen: Der Server liefert
-    /// Felder auch als leeren String, und dann stand dort „Komposition:"
-    /// ohne Namen. Die Tracknummer wird von führenden Nullen befreit –
-    /// „Titel 01" liest sich wie eine Dateibezeichnung.
+    /// „Titel 2 · Komposition: …". Leere Werte erzeugen keine Beschriftung,
+    /// die Tracknummer ohne führende Nullen.
     private var unterzeile: String? {
         var teile: [String] = []
-        if let nr = inhalt.tracknummer?.trimmingCharacters(in: .whitespaces),
-           !nr.isEmpty {
-            let sauber = Int(nr).map(String.init) ?? nr
-            teile.append("Titel \(sauber)")
+        if let nr = inhalt.tracknummer?.trimmingCharacters(in: .whitespaces), !nr.isEmpty {
+            teile.append("Titel \(Int(nr).map(String.init) ?? nr)")
         }
-        if let i = inhalt.interpret?.trimmingCharacters(in: .whitespaces),
-           !i.isEmpty, i != inhalt.artist {
+        if let i = inhalt.interpret?.trimmingCharacters(in: .whitespaces), !i.isEmpty, i != inhalt.artist {
             teile.append(i)
         }
-        if let k = inhalt.komponist?.trimmingCharacters(in: .whitespaces),
-           !k.isEmpty {
+        if let k = inhalt.komponist?.trimmingCharacters(in: .whitespaces), !k.isEmpty {
             teile.append("Komposition: \(k)")
         }
-        return teile.isEmpty ? nil : teile.joined(separator: "  ·  ")
+        return teile.isEmpty ? nil : teile.joined(separator: " · ")
     }
 }

@@ -266,12 +266,12 @@ final class Zustand: ObservableObject {
         }
     }
 
-    func merklisteAbspielen() {
+    func merklisteAbspielen(zufaellig: Bool = false) {
         guard steuerungAn else { return }
         Task {
             do {
                 let antwort = try await client.sende("api/favoriten/abspielen",
-                                                     koerper: ["ersetzen": true])
+                                                     koerper: ["ersetzen": true, "zufaellig": zufaellig])
                 if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
                 else { zeige("\(antwort.anzahl ?? 0) Titel eingereiht") }
             } catch let f as ApiFehler {
@@ -333,16 +333,11 @@ final class Zustand: ObservableObject {
                                                      koerper: koerper)
                 if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
                 else {
+                    // Kein Sprung zu „Es läuft" (F12): man bleibt, wo man
+                    // stöbert; ein kurzer Hinweis genügt.
                     zeige(ersetzen ? "Album wird gespielt" : "Angehängt")
                     await verlaufLaden()
-                    if ersetzen {
-                        // Zur Wiedergabe wechseln und den Zustand
-                        // nachziehen: Der Linn braucht einen Moment, bis er
-                        // den neuen Titel meldet. Ohne dieses Nachfassen
-                        // stand in der Anzeige noch das vorige Album.
-                        reiterWunsch = 0
-                        await nachfassen()
-                    }
+                    if ersetzen { await nachfassen() }
                 }
             } catch let f as ApiFehler {
                 zeige(f.errorDescription ?? "Nicht eingereiht.")
@@ -350,6 +345,72 @@ final class Zustand: ObservableObject {
                 zeige("Nicht eingereiht.")
             }
         }
+    }
+
+    // MARK: - Abspielen per ID (Katalog)
+
+    enum Modus: String { case ersetzen, anhaengen, alsNaechstes = "als_naechstes" }
+
+    /// Album (ganz oder ab einem Titel) oder ein einzelner Titel. Die App
+    /// schickt nur IDs; aufgelöst wird beim Server.
+    func spielen(albumId: Int, disc: Int? = nil, nr: Int? = nil,
+                 einzeln: Bool = false, modus: Modus = .ersetzen) {
+        var koerper: [String: Any] = ["album_id": albumId, "modus": modus.rawValue]
+        if let nr {
+            var ab: [String: Any] = ["nr": nr]
+            if let disc { ab["disc"] = disc }
+            koerper["ab"] = ab
+            if einzeln { koerper["einzeln"] = true }
+        }
+        abspielBefehl(koerper, modus: modus, einzeln: einzeln)
+    }
+
+    func kuenstlerAlles(_ id: Int) {
+        abspielBefehl(["kuenstler_id": id, "art": "alles", "modus": "ersetzen"],
+                      modus: .ersetzen, einzeln: false)
+    }
+
+    private func abspielBefehl(_ koerper: [String: Any], modus: Modus, einzeln: Bool) {
+        guard steuerungAn, !gesperrt() else {
+            if !steuerungAn { zeige("Steuerung ist abgeschaltet.") }
+            return
+        }
+        Task {
+            do {
+                let a = try await client.sende("api/abspielen", koerper: koerper)
+                if a.ok == false { zeige(a.grund ?? "Nicht eingereiht."); return }
+                let was = einzeln ? "Titel" : "\(a.anzahl ?? 0) Titel"
+                switch modus {
+                case .ersetzen:     zeige(einzeln ? "Wird gespielt" : "\(was) werden gespielt")
+                case .anhaengen:    zeige("\(was) angehängt")
+                case .alsNaechstes: zeige("\(was) als Nächstes")
+                }
+                if let h = a.hinweis { zeige(h) }
+                await verlaufLaden()
+                if modus == .ersetzen { await nachfassen() }
+            } catch let f as ApiFehler {
+                zeige(f.errorDescription ?? "Nicht eingereiht.")
+            } catch {
+                zeige("Nicht eingereiht.")
+            }
+        }
+    }
+
+    // MARK: - Seiten laden
+
+    func kuenstlerLaden(_ id: Int) async -> KuenstlerSeite? {
+        try? await client.hole("api/kuenstler/\(id)", KuenstlerSeite.self)
+    }
+
+    func albumLaden(_ id: Int) async -> AlbumSeite? {
+        try? await client.hole("api/album/\(id)", AlbumSeite.self)
+    }
+
+    func cover(_ albumId: Int?, groesse: Int? = nil) -> URL? {
+        guard let albumId else { return nil }
+        var s = "\(basis.absoluteString)/api/cover/\(albumId)"
+        if let groesse { s += "?groesse=\(groesse)" }
+        return URL(string: s)
     }
 
     /// Holt den Zustand nach, bis wirklich etwas läuft.

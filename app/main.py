@@ -251,7 +251,8 @@ def _leerlauf():
         d["zuletzt"] = {k: letztes.get(k) for k in
                         ("album", "artist", "jahr", "album_id", "titel",
                          "genre", "qualitaet", "tracks", "fakten", "eigene",
-                         "extern", "dr", "cover", "cover_extern")}
+                         "extern", "dr", "cover", "cover_extern",
+                         "kuenstler", "kuenstler_id")}
     return d
 
 
@@ -1409,9 +1410,10 @@ def _album_posten(album, artist):
 
 
 # ---------------------------------------------------------------- Punkt 8
-# Schlanker Einstieg: Suche ueber die Bibliothek, Album abspielen, Titel
-# anhaengen, zuletzt Gehoertes. Bewusst KEINE Kacheln, keine Genre- oder
-# Kuenstlerseiten, keine Hierarchien - dafuer bleibt Kazoo.
+# Suche ueber die Bibliothek (MinimServer), Abspielen ueber Album/Interpret
+# (alter Weg der App) und zuletzt Gehoertes. Stoebern mit Kuenstler- und
+# Albumseiten laeuft ueber den Katalog weiter unten (/api/kuenstler,
+# /api/album, /api/abspielen); Genre-, Jahrzehnt- und Albenlisten folgen.
 
 @app.get("/api/bibliothek/suche")
 async def api_bib_suche(q: str = "", grenze: int = 12):

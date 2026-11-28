@@ -138,8 +138,8 @@ class Bibliothek:
     def suche(self, text, grenze=25):
         """Freie Suche über Titel, Album und Interpret.
 
-        Gibt Titel zurück, nach Album gruppiert – ohne Kacheln, ohne
-        Hierarchien. Genau das, was für einen schlanken Einstieg reicht."""
+        Gibt Titel zurück, nach Album gruppiert. Künstler- und Albumseiten
+        kommen aus dem Katalog (katalog.py), nicht von hier."""
         text = (text or "").strip()
         if len(text) < 2:
             return {"treffer": [], "gesamt": 0}

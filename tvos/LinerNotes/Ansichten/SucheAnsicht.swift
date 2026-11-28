@@ -4,9 +4,9 @@
 //  SucheAnsicht.swift
 //  Suche über die Bibliothek und „Zuletzt gehört".
 //
-//  Bewusst schmal: ein Suchfeld, flache Ergebnisse, zwei Aktionen je
-//  Treffer. Keine Kacheln, keine Genre- oder Künstlerseiten – dafür
-//  bleibt Kazoo.
+//  Heute: Treffer nach Album gruppiert; der Treffer führt zur Albumseite,
+//  der Künstlername zur Künstlerseite. Die gegliederte Suche (Künstler,
+//  Alben, Titel, Mitwirkende) nach dem Entwurf „Suche" folgt mit Stufe E.
 //
 
 import SwiftUI
@@ -17,116 +17,104 @@ struct SucheAnsicht: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 34) {
-                Text("In der Bibliothek suchen")
-                    .font(.system(size: 46, weight: .bold, design: .serif))
-                    .foregroundStyle(Farben.text)
+            VStack(alignment: .leading, spacing: 30) {
+                Text("Suchen")
+                    .font(Schrift.titel(72))
+                    .foregroundStyle(Farben.titel)
 
-                // Auf tvOS öffnet ein TextField die Bildschirmtastatur.
                 HStack(spacing: 16) {
                     TextField("Künstler, Album oder Titel", text: $text)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 32))
-                        .padding(20)
-                        .background(Farben.blatt)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .font(Schrift.text(32))
                         .onChange(of: text) { _, neu in zustand.suchen(neu) }
-
-                    // Zurücksetzen. Auf tvOS hat ein Textfeld keine
-                    // eingebaute Löschtaste, und ein Suchwort Zeichen für
-                    // Zeichen mit der Fernbedienung zu entfernen ist mühsam.
                     if !text.isEmpty {
                         Button {
                             text = ""
                             zustand.suchen("")
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 34))
-                                .foregroundStyle(Farben.still)
-                                .frame(width: 50, height: 50)
+                            Image(systemName: "xmark").font(.system(size: 28))
                         }
-                        .buttonStyle(ZeichenStil())
+                        .buttonStyle(ZeichenStil(kante: 72))
                         .accessibilityLabel("Suche löschen")
                     }
                 }
+                .focusSection()
 
                 if !zustand.suchhinweis.isEmpty {
                     Text(zustand.suchhinweis)
-                        .font(.system(size: 24))
-                        .foregroundStyle(Farben.still)
+                        .font(Schrift.text(24))
+                        .foregroundStyle(Farben.leise)
                 }
 
-                ForEach(zustand.suchtreffer) { treffer in
-                    trefferZeile(treffer)
+                ForEach(zustand.suchtreffer) { t in
+                    zeile(albumId: t.albumId, album: t.album, artist: t.artist,
+                          kuenstlerId: t.kuenstlerId, unter: "\(t.anzahl ?? 0) passende Titel")
                 }
 
                 if !zustand.verlauf.isEmpty {
-                    Text("Zuletzt gehört")
-                        .font(.system(size: 40, weight: .bold, design: .serif))
-                        .foregroundStyle(Farben.text)
-                        .padding(.top, 20)
-                    ForEach(zustand.verlauf) { v in verlaufZeile(v) }
+                    Abschnitt(titel: "Zuletzt gehört").padding(.top, 24)
+                    ForEach(zustand.verlauf) { v in
+                        zeile(albumId: v.albumId, album: v.album, artist: v.artist,
+                              kuenstlerId: v.kuenstlerId, unter: v.quelle.map { "über \($0)" })
+                    }
                 }
             }
-            .padding(.horizontal, 80).padding(.vertical, 50)
+            .padding(.horizontal, 96).padding(.vertical, 30)
         }
         .background(Farben.grund)
     }
 
-    private func trefferZeile(_ t: Suchtreffer) -> some View {
-        HStack(spacing: 24) {
-            CoverBild(url: t.albumId.map {
-                URL(string: "\(zustand.basis.absoluteString)/api/cover/\($0)?groesse=200")!
-            }, kante: 120)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(t.album ?? "—")
-                    .font(.system(size: 30, design: .serif))
-                    .foregroundStyle(Farben.text).lineLimit(1)
-                Text(t.artist ?? "")
-                    .font(.system(size: 24))
-                    .foregroundStyle(Farben.leise).lineLimit(1)
-                Text("\(t.anzahl ?? 0) Titel")
-                    .font(.system(size: 20))
-                    .foregroundStyle(Farben.still)
+    private func zeile(albumId: Int?, album: String?, artist: String?,
+                       kuenstlerId: Int?, unter: String?) -> some View {
+        HStack(spacing: 20) {
+            Group {
+                if let albumId {
+                    NavigationLink(value: Ziel.album(albumId)) { inhalt(albumId, album, artist, unter) }
+                } else {
+                    Button { zustand.abspielen(album: album, artist: artist) } label: {
+                        inhalt(albumId, album, artist, unter)
+                    }
+                }
             }
-
-            Spacer()
-
+            .buttonStyle(ZeilenStil())
+            .contextMenu {
+                if zustand.steuerungAn {
+                    Button("Abspielen") { abspielen(albumId, album, artist, .ersetzen) }
+                    Button("Als Nächstes") { abspielen(albumId, album, artist, .alsNaechstes) }
+                    Button("Anhängen") { abspielen(albumId, album, artist, .anhaengen) }
+                }
+            }
+            if let kuenstlerId, let artist {
+                NavigationLink(value: Ziel.kuenstler(kuenstlerId)) { Text("\(artist) ›") }
+                    .buttonStyle(VerweisStil(groesse: 24))
+            }
             if zustand.steuerungAn {
-                Button("Abspielen") {
-                    zustand.abspielen(album: t.album, artist: t.artist, ersetzen: true)
-                }
-                Button("Anhängen") {
-                    zustand.abspielen(album: t.album, artist: t.artist, ersetzen: false)
-                }
+                Button("Abspielen") { abspielen(albumId, album, artist, .ersetzen) }
+                    .buttonStyle(PillenStil(klein: true))
             }
         }
-        .padding(.vertical, 12)
-        .font(.system(size: 24))
+        .focusSection()
     }
 
-    private func verlaufZeile(_ v: Verlaufseintrag) -> some View {
+    private func inhalt(_ albumId: Int?, _ album: String?, _ artist: String?, _ unter: String?) -> some View {
         HStack(spacing: 24) {
-            CoverBild(url: v.albumId.map {
-                URL(string: "\(zustand.basis.absoluteString)/api/cover/\($0)?groesse=200")!
-            }, kante: 100)
+            CoverBild(url: zustand.cover(albumId, groesse: 200), kante: 96, ecke: 8)
             VStack(alignment: .leading, spacing: 4) {
-                Text(v.album ?? "—")
-                    .font(.system(size: 28, design: .serif))
-                    .foregroundStyle(Farben.text).lineLimit(1)
-                Text(v.artist ?? "")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Farben.leise).lineLimit(1)
+                Text(album ?? "—")
+                    .font(Schrift.text(28, .semibold)).foregroundStyle(Farben.titel).lineLimit(1)
+                Text([artist, unter].compactMap { $0 }.joined(separator: " · "))
+                    .font(Schrift.text(22)).foregroundStyle(Farben.leise).lineLimit(1)
             }
-            Spacer()
-            if zustand.steuerungAn {
-                Button("Abspielen") {
-                    zustand.abspielen(album: v.album, artist: v.artist, ersetzen: true)
-                }
-                .font(.system(size: 24))
-            }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 10)
+    }
+
+    private func abspielen(_ albumId: Int?, _ album: String?, _ artist: String?, _ modus: Zustand.Modus) {
+        if let albumId {
+            zustand.spielen(albumId: albumId, modus: modus)
+        } else if modus == .alsNaechstes {
+            zustand.zeige("Für diesen Treffer gibt es kein „Als Nächstes“.")
+        } else {
+            zustand.abspielen(album: album, artist: artist, ersetzen: modus == .ersetzen)
+        }
     }
 }

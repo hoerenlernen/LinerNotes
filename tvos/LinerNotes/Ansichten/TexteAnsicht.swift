@@ -63,7 +63,7 @@ struct TexteAnsicht: View {
                                 .foregroundStyle(Farben.akzent.opacity(0.8))
                             Text(punkte[i])
                                 .font(.system(size: 34, design: .serif))
-                                .foregroundStyle(.white.opacity(0.92))
+                                .foregroundStyle(Farben.titel.opacity(0.92))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -74,7 +74,7 @@ struct TexteAnsicht: View {
                     Text("Hören lernen (" + (hl.lizenz ?? "CC BY-NC-SA 4.0") + ")"
                          + (hl.zugeordnetUeber.map { " · zugeordnet über " + $0 } ?? ""))
                         .font(.system(size: 22))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Farben.titel.opacity(0.6))
                         .padding(.top, 6)
                 }
             }
@@ -103,7 +103,7 @@ struct TexteAnsicht: View {
                     if let name = g.name, !name.isEmpty {
                         Text(name)
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.42))
+                            .foregroundStyle(Farben.titel.opacity(0.6))
                     }
                     let instr = g.instrumente ?? []
                     HStack(spacing: 14) {
@@ -111,13 +111,13 @@ struct TexteAnsicht: View {
                             let an = aktiv.contains(instr[j].lowercased())
                             Text(instr[j])
                                 .font(.system(size: 26))
-                                .foregroundStyle(.white.opacity(an ? 1.0 : 0.28))
+                                .foregroundStyle(Farben.titel.opacity(an ? 1.0 : 0.35))
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 5)
                                 .overlay(
                                     Capsule().stroke(
                                         an ? Farben.akzent.opacity(0.8)
-                                           : .white.opacity(0.14),
+                                           : Farben.linie,
                                         lineWidth: 1))
                                 .animation(.easeInOut(duration: 0.5), value: an)
                         }
@@ -294,11 +294,11 @@ private struct AbschnittsRahmen<Inhalt: View>: View {
             .padding(24)
             .background(
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(fokussiert ? Color.white.opacity(0.06) : .clear)
+                    .fill(fokussiert ? Farben.blatt : .clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
-                    .stroke(fokussiert ? Farben.linie : .clear, lineWidth: 2)
+                    .stroke(fokussiert ? Farben.akzent : .clear, lineWidth: 3)
             )
             .focusable()
             .focused($fokussiert)
