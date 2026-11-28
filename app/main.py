@@ -1564,6 +1564,9 @@ async def api_album(album_id: int):
     if not seite:
         return JSONResponse({"ok": False, "grund": "Album nicht gefunden."},
                             status_code=404)
+    gemerkt = set(await asyncio.to_thread(merkliste.pfade_des_albums, album_id))
+    for t in seite["tracks"]:
+        t["gemerkt"] = t.get("pfad") in gemerkt
     return JSONResponse(seite)
 
 

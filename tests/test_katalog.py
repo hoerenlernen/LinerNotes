@@ -104,6 +104,7 @@ class Katalog(unittest.TestCase):
                          [("Lukas Nelson", "album"), ("Willie Nelson", "gast")])
         self.assertEqual(d["discs"], 2)
         self.assertEqual(d["tracks"][0].get("artist"), "Willie Nelson")
+        self.assertEqual(d["tracks"][0]["pfad"], "LN/01.flac")
         self.assertNotIn("artist", d["tracks"][1])
         self.assertEqual(d["dr"], {"dr": 11, "dr_min": 9, "dr_max": 13})
         self.assertIsNone(katalog.album(self.con, 4242))

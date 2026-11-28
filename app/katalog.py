@@ -160,11 +160,13 @@ def album(con, album_id):
     typ, quelle = albumtyp(titel, sampler=not eigene)
 
     tracks = []
-    for disc, nr, t, d, ttj in con.execute(
-            "SELECT disc, nr, titel, dauer_s, tags_json FROM track WHERE album_id = ? "
+    for disc, nr, t, d, ttj, pfad in con.execute(
+            "SELECT disc, nr, titel, dauer_s, tags_json, pfad FROM track WHERE album_id = ? "
             "ORDER BY COALESCE(disc, 1), COALESCE(nr, 0), pfad", (aid,)):
         tt = _tags(ttj)
-        eintrag = {"disc": disc or 1, "nr": nr, "titel": t, "dauer_s": d}
+        # pfad (relativ zur Bibliothek) nur als Schluessel fuer die Merkliste,
+        # wie bei der Trackliste des laufenden Albums.
+        eintrag = {"disc": disc or 1, "nr": nr, "titel": t, "dauer_s": d, "pfad": pfad}
         ta = (tt.get("artist") or [None])[0]
         if ta and lesemodell.schluessel(ta) != lesemodell.schluessel(artist):
             eintrag["artist"] = ta

@@ -83,18 +83,34 @@ struct AlbumAnsicht: View {
                 .foregroundStyle(Farben.leise)
                 .lineLimit(2)
             if zustand.steuerungAn {
-                HStack(spacing: 16) {
-                    Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
-                        .buttonStyle(PillenStil(haupt: true))
-                    Button("Anhängen") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
-                        .buttonStyle(PillenStil())
-                    if zustand.jetzt.albumId == s.albumId {
-                        Button("Albumtext") { texteOffen = true }
-                            .buttonStyle(PillenStil())
+                // Beschriftungen nie kürzen: passt die Reihe nicht in die
+                // Spalte, rutscht sie in zwei Reihen (Foto 28.11.:
+                // „Abspiel…", „Anhäng…", „Albumte…").
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { knoepfe(s) }
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 14) { knoepfe(s, nur: 0..<2) }
+                        HStack(spacing: 14) { knoepfe(s, nur: 2..<3) }
                     }
                 }
                 .padding(.top, 6)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func knoepfe(_ s: AlbumSeite, nur bereich: Range<Int> = 0..<3) -> some View {
+        if bereich.contains(0) {
+            Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
+                .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
+        }
+        if bereich.contains(1) {
+            Button("Anhängen") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
+                .buttonStyle(PillenStil(klein: true)).fixedSize()
+        }
+        if bereich.contains(2), zustand.jetzt.albumId == s.albumId {
+            Button("Albumtext") { texteOffen = true }
+                .buttonStyle(PillenStil(klein: true)).fixedSize()
         }
     }
 
@@ -136,6 +152,12 @@ struct AlbumAnsicht: View {
                         }
                     }
                     Spacer(minLength: 12)
+                    if gemerkt(t) {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(Farben.herz)
+                            .accessibilityLabel("gemerkt")
+                    }
                     Text(zeitText(t.dauerS))
                         .font(Schrift.text(22).monospacedDigit())
                         .foregroundStyle(Farben.leise)
@@ -149,8 +171,26 @@ struct AlbumAnsicht: View {
                     Button("Als Nächstes") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .alsNaechstes) }
                     Button("Anhängen") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .anhaengen) }
                 }
+                if let pfad = t.pfad {
+                    Button(gemerkt(t) ? "Nicht mehr merken" : "Merken") { merken(pfad) }
+                }
             }
         }
+    }
+
+    /// Merkstatus: vom Server geladen, nach eigenem Umschalten lokal
+    /// nachgeführt (die Seite lädt dafür nicht neu).
+    @State private var umgeschaltet: [String: Bool] = [:]
+
+    private func gemerkt(_ t: AlbumTrack) -> Bool {
+        if let p = t.pfad, let wert = umgeschaltet[p] { return wert }
+        return t.gemerkt ?? false
+    }
+
+    private func merken(_ pfad: String) {
+        let vorher = umgeschaltet[pfad] ?? (seite?.tracks.first { $0.pfad == pfad }?.gemerkt ?? false)
+        umgeschaltet[pfad] = !vorher
+        zustand.merkenUmschalten(pfad: pfad)
     }
 
     private func laeuft(_ s: AlbumSeite, _ t: AlbumTrack) -> Bool {

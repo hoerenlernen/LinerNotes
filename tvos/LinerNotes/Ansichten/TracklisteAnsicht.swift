@@ -65,6 +65,13 @@ struct TracklisteAnsicht: View {
                    gemerkt: (inhalt.favoriten ?? []).contains(t.pfad ?? "")) {
             zustand.zuTitel(t)
         }
+        .contextMenu {
+            if let pfad = t.pfad {
+                Button((inhalt.favoriten ?? []).contains(pfad) ? "Nicht mehr merken" : "Merken") {
+                    zustand.merkenUmschalten(pfad: pfad)
+                }
+            }
+        }
         .id(t.pfad ?? t.id)
     }
 }

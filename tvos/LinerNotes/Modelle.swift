@@ -519,11 +519,13 @@ struct AlbumTrack: Decodable, Identifiable {
     var titel: String?
     var dauerS: Double?
     var artist: String?
+    var pfad: String?
+    var gemerkt: Bool?
 
     var id: String { "\(disc)-\(nr ?? 0)-\(titel ?? "")" }
 
     enum CodingKeys: String, CodingKey {
-        case disc, nr, titel, artist
+        case disc, nr, titel, artist, pfad, gemerkt
         case dauerS = "dauer_s"
     }
 }
