@@ -1617,8 +1617,9 @@ async def api_genre(genre: str, jahrzehnt: int = 0, sort: str = "jahr", richtung
 
 
 @app.get("/api/jahrzehnte")
-async def api_jahrzehnte():
-    return JSONResponse({"jahrzehnte": await asyncio.to_thread(_katalog_lesen, uebersicht_mod.jahrzehnte) or []})
+async def api_jahrzehnte(genre: str = ""):
+    erg = await asyncio.to_thread(_katalog_lesen, lambda con: uebersicht_mod.jahrzehnte(con, genre or None))
+    return JSONResponse({"jahrzehnte": erg or []})
 
 
 @app.get("/api/entdecken")

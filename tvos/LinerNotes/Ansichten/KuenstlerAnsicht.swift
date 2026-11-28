@@ -169,6 +169,16 @@ struct AlbumKarte: View {
             VStack(alignment: .leading, spacing: 10) {
                 CoverBild(url: zustand.cover(karte.albumId, groesse: 300), kante: kante,
                           ecke: 12, platzhalter: karte.album)
+                    .overlay(alignment: .bottomLeading) {
+                        if let n = karte.ausgaben, n > 1 {
+                            Text("\(n) Ausgaben")
+                                .font(Schrift.text(18, .semibold))
+                                .foregroundStyle(Farben.aufAkzent)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Capsule().fill(Farben.akzent))
+                                .padding(10)
+                        }
+                    }
                 Text(karte.album ?? "—")
                     .font(Schrift.text(24, .semibold))
                     .foregroundStyle(Farben.titel)
@@ -184,10 +194,25 @@ struct AlbumKarte: View {
         .buttonStyle(KartenStil())
         .contextMenu {
             if zustand.steuerungAn {
-                Button("Abspielen") { zustand.spielen(albumId: karte.albumId) }
-                Button("Als Nächstes") { zustand.spielen(albumId: karte.albumId, modus: .alsNaechstes) }
-                Button("Anhängen") { zustand.spielen(albumId: karte.albumId, modus: .anhaengen) }
+                // Werkkarte: immer die Hauptausgabe; sonst dieses Album
+                Button("Abspielen") { spielen(.ersetzen) }
+                Button("Als Nächstes") { spielen(.alsNaechstes) }
+                Button("Anhängen") { spielen(.anhaengen) }
             }
+            if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
+                Button("Ausgaben ansehen") { ausgabenZeigen = w }
+            }
+        }
+        .navigationDestination(item: $ausgabenZeigen) { w in WerkAnsicht(werkId: w) }
+    }
+
+    @State private var ausgabenZeigen: Int?
+
+    private func spielen(_ modus: Zustand.Modus) {
+        if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
+            zustand.spielen(werkId: w, modus: modus)
+        } else {
+            zustand.spielen(albumId: karte.albumId, modus: modus)
         }
     }
 

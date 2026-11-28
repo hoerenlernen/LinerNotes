@@ -1,0 +1,594 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Goran Ristic and contributors
+//
+//  UebersichtAnsichten.swift
+//  Stufe C: Alben (Entwurf „Alben"), Entdecken (Entwurf „Main"), Genre
+//  (Entwurf „Genre"), Künstler A–Z und die Ausgaben eines Werks.
+//
+//  Eine Karte steht für ein WERK (Hauptausgabe); „2 Ausgaben" zeigt, dass
+//  es weitere Pressungen gibt. Auswahl öffnet die Hauptausgabe, langes
+//  Drücken: Abspielen (Hauptausgabe), Als Nächstes, Anhängen, Ausgaben.
+//
+
+import SwiftUI
+
+// MARK: - Bausteine
+
+/// Buchstabenleiste rechts: springt zum ersten Eintrag des Buchstabens.
+struct Buchstabenleiste: View {
+    var buchstaben: [String]
+    var springen: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(buchstaben, id: \.self) { b in
+                Button(b) { springen(b) }
+                    .buttonStyle(BuchstabenStil())
+            }
+        }
+        .focusSection()
+    }
+}
+
+struct BuchstabenStil: ButtonStyle {
+    @Environment(\.isFocused) private var fokussiert: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Schrift.text(fokussiert ? 26 : 19, .semibold))
+            .foregroundStyle(fokussiert ? Farben.aufAkzent : Farben.leise)
+            .frame(width: 44, height: fokussiert ? 40 : 26)
+            .background(Circle().fill(fokussiert ? Farben.akzent : .clear))
+            .animation(.easeOut(duration: 0.12), value: fokussiert)
+    }
+}
+
+/// Kachel eines Genres: 2×2-Collage aus Covern, Name, Anzahl.
+struct GenreKachel: View {
+    @EnvironmentObject var zustand: Zustand
+    var kachel: Kachel
+
+    var body: some View {
+        NavigationLink(value: Ziel.genre(kachel.genre ?? "")) {
+            HStack(spacing: 24) {
+                LazyVGrid(columns: [GridItem(.fixed(100), spacing: 0), GridItem(.fixed(100), spacing: 0)], spacing: 0) {
+                    ForEach(0..<4, id: \.self) { i in
+                        CoverBild(url: i < kachel.coverIds.count ? zustand.cover(kachel.coverIds[i], groesse: 200) : nil,
+                                  kante: 100, ecke: 0)
+                    }
+                }
+                .frame(width: 200, height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(kachel.genre ?? "—")
+                        .font(Schrift.titel(34))
+                        .foregroundStyle(Farben.titel)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                    Text(kachel.alben == 1 ? "1 Album" : "\(kachel.alben) Alben")
+                        .font(Schrift.text(22))
+                        .foregroundStyle(Farben.leise)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 440, height: 200)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Farben.blatt))
+        }
+        .buttonStyle(KartenStil())
+    }
+}
+
+/// Werkkarte (Übersichten): wie die Albumkarte, mit Ausgaben.
+struct WerkKachel: View {
+    var karte: Werkkarte
+    var kante: CGFloat = 230
+
+    var body: some View {
+        AlbumKarte(karte: karte.alsAlbumkarte, mitKuenstler: true, kante: kante)
+    }
+}
+
+/// Horizontale Reihe von Werkkarten mit Überschrift.
+struct WerkReihe: View {
+    var titel: String
+    var karten: [Werkkarte]
+
+    var body: some View {
+        if !karten.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                Abschnitt(titel: titel)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(karten) { k in WerkKachel(karte: k, kante: 240) }
+                    }
+                    .padding(.vertical, 22).padding(.horizontal, 8)
+                }
+                .padding(.horizontal, -8)
+            }
+            .focusSection()
+        }
+    }
+}
+
+private let alleBuchstaben = ["#"] + (65...90).map { String(UnicodeScalar($0)!) }
+
+// MARK: - Alben
+
+struct AlbenAnsicht: View {
+    @EnvironmentObject var zustand: Zustand
+
+    enum Sortierung: String, CaseIterable, Identifiable {
+        case interpretAuf, interpretAb, titelAuf, titelAb, jahrAlt, jahrNeu
+        case zuletzt, haeufig, dr, zufaellig
+        var id: String { rawValue }
+        var name: String {
+            switch self {
+            case .interpretAuf: return "Interpret A–Z"
+            case .interpretAb:  return "Interpret Z–A"
+            case .titelAuf:     return "Albumtitel A–Z"
+            case .titelAb:      return "Albumtitel Z–A"
+            case .jahrAlt:      return "Erscheinungsjahr: älteste"
+            case .jahrNeu:      return "Erscheinungsjahr: neueste"
+            case .zuletzt:      return "Zuletzt gehört"
+            case .haeufig:      return "Am häufigsten gehört"
+            case .dr:           return "Dynamik (DR)"
+            case .zufaellig:    return "Zufällig"
+            }
+        }
+        var server: (String, String) {
+            switch self {
+            case .interpretAuf: return ("interpret", "auf")
+            case .interpretAb:  return ("interpret", "ab")
+            case .titelAuf:     return ("titel", "auf")
+            case .titelAb:      return ("titel", "ab")
+            case .jahrAlt:      return ("jahr", "auf")
+            case .jahrNeu:      return ("jahr", "ab")
+            case .zuletzt:      return ("zuletzt_gehoert", "auf")
+            case .haeufig:      return ("haeufig_gehoert", "auf")
+            case .dr:           return ("dr", "ab")
+            case .zufaellig:    return ("zufaellig", "auf")
+            }
+        }
+        var mitBuchstaben: Bool { [.interpretAuf, .interpretAb, .titelAuf, .titelAb].contains(self) }
+    }
+
+    struct Fokus: Equatable {
+        var genre: String?
+        var jahrzehnt: Int?
+        var typ: String?
+        var nieGehoert = false
+        var gemerkt = false
+        var einzeln = false
+
+        var name: String {
+            var teile: [String] = []
+            if let genre { teile.append(genre) }
+            if let jahrzehnt { teile.append("\(jahrzehnt)er") }
+            if let typ { teile.append(AlbenAnsicht.typName(typ)) }
+            if nieGehoert { teile.append("nie gehört") }
+            if gemerkt { teile.append("gemerkt") }
+            if einzeln { teile.append("Ausgaben einzeln") }
+            return teile.isEmpty ? "alle" : teile.joined(separator: " · ")
+        }
+
+        var abfrage: [URLQueryItem] {
+            var a: [URLQueryItem] = []
+            if let genre { a.append(URLQueryItem(name: "genre", value: genre)) }
+            if let jahrzehnt { a.append(URLQueryItem(name: "jahrzehnt", value: String(jahrzehnt))) }
+            if let typ { a.append(URLQueryItem(name: "typ", value: typ)) }
+            if nieGehoert { a.append(URLQueryItem(name: "nie_gehoert", value: "true")) }
+            if gemerkt { a.append(URLQueryItem(name: "gemerkt", value: "true")) }
+            if einzeln { a.append(URLQueryItem(name: "ausgaben", value: "einzeln")) }
+            return a
+        }
+    }
+
+    static func typName(_ typ: String) -> String {
+        switch typ {
+        case "studio": return "Studioalben"
+        case "live": return "Live"
+        case "compilation": return "Compilations"
+        case "ep_single": return "EPs und Singles"
+        case "soundtrack": return "Soundtracks"
+        default: return "Sonstiges"
+        }
+    }
+
+    @State private var sortierung: Sortierung = .interpretAuf
+    @State private var fokus = Fokus()
+    @State private var eintraege: [Werkkarte] = []
+    @State private var gesamt = 0
+    @State private var buchstaben: [String: Int] = [:]
+    @State private var facetten: Facetten?
+    @State private var laedt = false
+
+    var body: some View {
+        ScrollViewReader { blick in
+            HStack(alignment: .top, spacing: 20) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 26) {
+                        kopf.id("oben")
+                        if eintraege.isEmpty && !laedt {
+                            Text("Keine Alben für diese Auswahl.")
+                                .font(Schrift.text(28)).foregroundStyle(Farben.leise)
+                        }
+                        raster
+                    }
+                    .padding(.leading, 96).padding(.vertical, 30)
+                }
+                if sortierung.mitBuchstaben && !buchstaben.isEmpty {
+                    Buchstabenleiste(buchstaben: alleBuchstaben.filter { buchstaben[$0] != nil }) { b in
+                        withAnimation { blick.scrollTo("b-\(b)", anchor: .top) }
+                    }
+                    .padding(.top, 180).padding(.trailing, 30)
+                }
+            }
+        }
+        .background(Farben.grund)
+        .task(id: "\(sortierung.rawValue)|\(fokus.abfrage.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&"))") {
+            await laden()
+        }
+    }
+
+    private var kopf: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Alben").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
+                Text(gesamt == 1 ? "1 Album" : "\(gesamt) Alben")
+                    .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+            }
+            Spacer()
+            HStack(spacing: 18) {
+                fokusMenue
+                Menu {
+                    ForEach(Sortierung.allCases) { s in
+                        Button { sortierung = s } label: {
+                            if s == sortierung { Label(s.name, systemImage: "checkmark") } else { Text(s.name) }
+                        }
+                    }
+                } label: { Text("Sortieren: \(sortierung.name) ▾") }
+                .buttonStyle(PillenStil(klein: true))
+            }
+            .padding(.trailing, 20)
+        }
+        .focusSection()
+    }
+
+    private var fokusMenue: some View {
+        Menu {
+            Button("Alle") { fokus = Fokus(einzeln: fokus.einzeln) }
+            if let f = facetten {
+                Menu("Genre") {
+                    ForEach(f.genres.prefix(40), id: \.self) { g in
+                        Button("\(g.genre ?? "") (\(g.alben))") { fokus.genre = g.genre }
+                    }
+                }
+                Menu("Jahrzehnt") {
+                    ForEach(f.jahrzehnte, id: \.self) { j in
+                        Button("\(j.jahrzehnt ?? 0)er (\(j.alben))") { fokus.jahrzehnt = j.jahrzehnt }
+                    }
+                }
+                Menu("Typ") {
+                    ForEach(f.typen, id: \.self) { t in
+                        Button("\(AlbenAnsicht.typName(t.typ ?? "")) (\(t.alben))") { fokus.typ = t.typ }
+                    }
+                }
+            }
+            Button(fokus.nieGehoert ? "✓ Nie gehört" : "Nie gehört") { fokus.nieGehoert.toggle() }
+            Button(fokus.gemerkt ? "✓ Gemerkt" : "Gemerkt") { fokus.gemerkt.toggle() }
+            Button(fokus.einzeln ? "✓ Ausgaben einzeln" : "Ausgaben einzeln") { fokus.einzeln.toggle() }
+        } label: { Text("Fokus: \(fokus.name)") }
+        .buttonStyle(PillenStil(klein: true))
+    }
+
+    /// Abschnitte je Buchstabe (bei Interpret/Titel), sonst ein Raster.
+    @ViewBuilder
+    private var raster: some View {
+        let spalten = Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6)
+        if sortierung.mitBuchstaben {
+            ForEach(abschnitte, id: \.0) { buchstabe, karten in
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(buchstabe)
+                        .font(Schrift.titel(40)).foregroundStyle(Farben.titel)
+                        .id("b-\(buchstabe)")
+                    Rectangle().fill(Farben.linie).frame(height: 2)
+                    LazyVGrid(columns: spalten, alignment: .leading, spacing: 36) {
+                        ForEach(karten) { k in WerkKachel(karte: k) }
+                    }
+                }
+            }
+        } else {
+            LazyVGrid(columns: spalten, alignment: .leading, spacing: 36) {
+                ForEach(eintraege) { k in WerkKachel(karte: k) }
+            }
+        }
+    }
+
+    private var abschnitte: [(String, [Werkkarte])] {
+        let grenzen = buchstaben.sorted { $0.value < $1.value }
+        return grenzen.enumerated().map { i, b in
+            let ende = i + 1 < grenzen.count ? grenzen[i + 1].value : eintraege.count
+            let von = min(b.value, eintraege.count), bis = min(ende, eintraege.count)
+            return (b.key, von < bis ? Array(eintraege[von..<bis]) : [])
+        }.filter { !$0.1.isEmpty }
+    }
+
+    /// Erste Seite sofort, der Rest im Hintergrund (die Buchstabenleiste
+    /// braucht die ganze Liste).
+    private func laden() async {
+        laedt = true
+        let (sort, richtung) = sortierung.server
+        var seite = 0
+        var alle: [Werkkarte] = []
+        while !Task.isCancelled {
+            guard let a = await zustand.albenLaden(sort: sort, richtung: richtung,
+                                                   filter: fokus.abfrage, seite: seite) else { break }
+            if seite == 0 {
+                gesamt = a.gesamt
+                buchstaben = a.buchstaben ?? [:]
+                if facetten == nil { facetten = a.facetten }
+            }
+            alle += a.eintraege
+            eintraege = alle
+            if alle.count >= a.gesamt || a.eintraege.isEmpty { break }
+            seite += 1
+        }
+        laedt = false
+    }
+}
+
+// MARK: - Entdecken
+
+struct EntdeckenAnsicht: View {
+    @EnvironmentObject var zustand: Zustand
+    @State private var daten: EntdeckenAntwort?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 48) {
+                if let d = daten {
+                    if !d.genres.isEmpty {
+                        VStack(alignment: .leading, spacing: 22) {
+                            Abschnitt(titel: "Genres")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 40) {
+                                    ForEach(d.genres) { g in GenreKachel(kachel: g) }
+                                }
+                                .padding(.vertical, 22).padding(.horizontal, 8)
+                            }
+                            .padding(.horizontal, -8)
+                        }
+                        .focusSection()
+                    }
+                    WerkReihe(titel: "Weiterhören", karten: d.weiterhoeren)
+                    if !d.jahrzehnte.isEmpty {
+                        VStack(alignment: .leading, spacing: 22) {
+                            Abschnitt(titel: "Jahrzehnte")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 24) {
+                                    ForEach(d.jahrzehnte) { j in
+                                        NavigationLink(value: Ziel.jahrzehnt(j.jahrzehnt ?? 0)) {
+                                            Text("\(j.jahrzehnt ?? 0)er")
+                                        }
+                                        .buttonStyle(PillenStil())
+                                    }
+                                }
+                                .padding(.vertical, 14).padding(.horizontal, 8)
+                            }
+                            .padding(.horizontal, -8)
+                        }
+                        .focusSection()
+                    }
+                    WerkReihe(titel: "Lange nicht gehört", karten: d.langeNichtGehoert)
+                    WerkReihe(titel: "Zufällig", karten: d.zufaellig)
+                } else {
+                    ProgressView().padding(120)
+                }
+            }
+            .padding(.horizontal, 96).padding(.vertical, 30)
+        }
+        .background(Farben.grund)
+        .task { daten = await zustand.entdeckenLaden() }
+    }
+}
+
+// MARK: - Genre / Jahrzehnt
+
+/// Alben eines Genres (mit Jahrzehnt-Fokus) oder eines Jahrzehnts.
+struct GenreAnsicht: View {
+    @EnvironmentObject var zustand: Zustand
+    var genre: String?
+    var jahrzehnt: Int?
+    @State private var fokusJahrzehnt: Int?
+    @State private var jahrzehnte: [Kachel] = []
+    @State private var eintraege: [Werkkarte] = []
+    @State private var gesamt = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(genre != nil ? "Entdecken › Genres" : "Entdecken › Jahrzehnte")
+                        .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                    Text(genre ?? "\(jahrzehnt ?? 0)er")
+                        .font(Schrift.titel(80)).foregroundStyle(Farben.titel)
+                    Text(gesamt == 1 ? "1 Album" : "\(gesamt) Alben")
+                        .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                }
+                if genre != nil && jahrzehnte.count > 1 {
+                    HStack(spacing: 16) {
+                        Text("Fokus").font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) {
+                                Button("alle") { fokusJahrzehnt = nil }
+                                    .buttonStyle(PillenStil(haupt: fokusJahrzehnt == nil, klein: true))
+                                ForEach(jahrzehnte) { j in
+                                    Button("\(j.jahrzehnt ?? 0)er") { fokusJahrzehnt = j.jahrzehnt }
+                                        .buttonStyle(PillenStil(haupt: fokusJahrzehnt == j.jahrzehnt, klein: true))
+                                }
+                            }
+                            .padding(.vertical, 12).padding(.horizontal, 8)
+                        }
+                    }
+                    .focusSection()
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(280), spacing: 44), count: 5),
+                          alignment: .leading, spacing: 36) {
+                    ForEach(eintraege) { k in WerkKachel(karte: k, kante: 280) }
+                }
+            }
+            .padding(.horizontal, 96).padding(.vertical, 30)
+        }
+        .background(Farben.grund)
+        .task { if let genre { jahrzehnte = await zustand.jahrzehnteLaden(genre: genre) } }
+        .task(id: fokusJahrzehnt) { await laden() }
+    }
+
+    private func laden() async {
+        var filter: [URLQueryItem] = []
+        if let genre { filter.append(URLQueryItem(name: "genre", value: genre)) }
+        if let j = jahrzehnt ?? fokusJahrzehnt { filter.append(URLQueryItem(name: "jahrzehnt", value: String(j))) }
+        var seite = 0
+        var alle: [Werkkarte] = []
+        while !Task.isCancelled {
+            guard let a = await zustand.albenLaden(sort: "jahr", richtung: "auf", filter: filter, seite: seite) else { break }
+            gesamt = a.gesamt
+            alle += a.eintraege
+            eintraege = alle
+            if alle.count >= a.gesamt || a.eintraege.isEmpty { break }
+            seite += 1
+        }
+    }
+}
+
+// MARK: - Künstler A–Z
+
+struct KuenstlerListeAnsicht: View {
+    @EnvironmentObject var zustand: Zustand
+    @State private var eintraege: [KuenstlerZeile] = []
+    @State private var buchstaben: [String: Int] = [:]
+    @State private var gesamt = 0
+
+    var body: some View {
+        ScrollViewReader { blick in
+            HStack(alignment: .top, spacing: 20) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 26) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Künstler").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
+                            Text("\(gesamt) Künstler mit eigenen Alben")
+                                .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                        }
+                        ForEach(abschnitte, id: \.0) { b, zeilen in
+                            VStack(alignment: .leading, spacing: 16) {
+                                Text(b).font(Schrift.titel(40)).foregroundStyle(Farben.titel).id("k-\(b)")
+                                Rectangle().fill(Farben.linie).frame(height: 2)
+                                LazyVGrid(columns: Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6),
+                                          alignment: .leading, spacing: 36) {
+                                    ForEach(zeilen) { k in karte(k) }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.leading, 96).padding(.vertical, 30)
+                }
+                if !buchstaben.isEmpty {
+                    Buchstabenleiste(buchstaben: alleBuchstaben.filter { buchstaben[$0] != nil }) { b in
+                        withAnimation { blick.scrollTo("k-\(b)", anchor: .top) }
+                    }
+                    .padding(.top, 180).padding(.trailing, 30)
+                }
+            }
+        }
+        .background(Farben.grund)
+        .task { await laden() }
+    }
+
+    private func karte(_ k: KuenstlerZeile) -> some View {
+        NavigationLink(value: Ziel.kuenstler(k.id)) {
+            VStack(spacing: 12) {
+                ZStack {
+                    if let c = k.coverId {
+                        CoverBild(url: zustand.cover(c, groesse: 300), kante: 200, ecke: 100)
+                            .clipShape(Circle())
+                    } else {
+                        Initialen(name: k.name, kante: 200)
+                    }
+                }
+                Text(k.name).font(Schrift.text(23, .semibold)).foregroundStyle(Farben.titel)
+                    .lineLimit(2).multilineTextAlignment(.center).frame(width: 230)
+                Text(k.werke == 1 ? "1 Album" : "\(k.werke) Alben")
+                    .font(Schrift.text(20)).foregroundStyle(Farben.leise)
+            }
+        }
+        .buttonStyle(KartenStil())
+    }
+
+    private var abschnitte: [(String, [KuenstlerZeile])] {
+        let grenzen = buchstaben.sorted { $0.value < $1.value }
+        return grenzen.enumerated().map { i, b in
+            let ende = i + 1 < grenzen.count ? grenzen[i + 1].value : eintraege.count
+            let von = min(b.value, eintraege.count), bis = min(ende, eintraege.count)
+            return (b.key, von < bis ? Array(eintraege[von..<bis]) : [])
+        }.filter { !$0.1.isEmpty }
+    }
+
+    private func laden() async {
+        guard eintraege.isEmpty else { return }
+        var seite = 0
+        var alle: [KuenstlerZeile] = []
+        while !Task.isCancelled {
+            guard let a = await zustand.kuenstlerListeLaden(seite: seite) else { break }
+            if seite == 0 { gesamt = a.gesamt; buchstaben = a.buchstaben ?? [:] }
+            alle += a.eintraege
+            eintraege = alle
+            if alle.count >= a.gesamt || a.eintraege.isEmpty { break }
+            seite += 1
+        }
+    }
+}
+
+// MARK: - Ausgaben eines Werks
+
+struct WerkAnsicht: View {
+    @EnvironmentObject var zustand: Zustand
+    let werkId: Int
+    @State private var seite: WerkSeite?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                if let s = seite {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(s.titel ?? "—").font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
+                        Text("\(s.ausgaben.count) Ausgaben\(s.jahr.map { " · \($0)" } ?? "")")
+                            .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                    }
+                    if zustand.steuerungAn {
+                        Button("Hauptausgabe abspielen") { zustand.spielen(werkId: s.werkId) }
+                            .buttonStyle(PillenStil(haupt: true))
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 40) {
+                            ForEach(s.ausgaben) { a in
+                                if let k = a.karte {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        AlbumKarte(karte: k, kante: 260)
+                                        Text(a.haupt ? "Hauptausgabe" : (a.albumIds.count > 1 ? "\(a.albumIds.count) Discs" : " "))
+                                            .font(Schrift.text(20, .semibold))
+                                            .foregroundStyle(a.haupt ? Farben.akzentText : Farben.leise)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 24).padding(.horizontal, 8)
+                    }
+                } else {
+                    ProgressView().padding(120)
+                }
+            }
+            .padding(.horizontal, 96).padding(.vertical, 30)
+        }
+        .background(Farben.grund)
+        .task(id: werkId) { seite = await zustand.werkLaden(werkId) }
+    }
+}

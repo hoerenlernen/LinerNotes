@@ -365,6 +365,11 @@ final class Zustand: ObservableObject {
         abspielBefehl(koerper, modus: modus, einzeln: einzeln)
     }
 
+    /// Werk: spielt immer die Hauptausgabe.
+    func spielen(werkId: Int, modus: Modus = .ersetzen) {
+        abspielBefehl(["werk_id": werkId, "modus": modus.rawValue], modus: modus, einzeln: false)
+    }
+
     func kuenstlerAlles(_ id: Int) {
         abspielBefehl(["kuenstler_id": id, "art": "alles", "modus": "ersetzen"],
                       modus: .ersetzen, einzeln: false)
@@ -400,6 +405,43 @@ final class Zustand: ObservableObject {
 
     func kuenstlerLaden(_ id: Int) async -> KuenstlerSeite? {
         try? await client.hole("api/kuenstler/\(id)", KuenstlerSeite.self)
+    }
+
+    /// Startwert für „Zufällig" – fest je App-Start, damit das Blättern stabil bleibt.
+    let zufallsStart = Int.random(in: 1...999_999)
+
+    func albenLaden(sort: String, richtung: String, filter: [URLQueryItem], seite: Int,
+                    groesse: Int = 200) async -> AlbenAntwort? {
+        var abfrage = [URLQueryItem(name: "sort", value: sort),
+                       URLQueryItem(name: "richtung", value: richtung),
+                       URLQueryItem(name: "seite", value: String(seite)),
+                       URLQueryItem(name: "groesse", value: String(groesse)),
+                       URLQueryItem(name: "startwert", value: String(zufallsStart))]
+        abfrage += filter
+        return try? await client.hole("api/alben", AlbenAntwort.self, abfrage: abfrage)
+    }
+
+    func entdeckenLaden() async -> EntdeckenAntwort? {
+        try? await client.hole("api/entdecken", EntdeckenAntwort.self)
+    }
+
+    /// Jahrzehnte (optional innerhalb eines Genres) – Genre als Abfrage-
+    /// parameter, damit Namen mit „/" oder „&" sauber ankommen.
+    func jahrzehnteLaden(genre: String?) async -> [Kachel] {
+        struct A: Decodable { var jahrzehnte: [Kachel] }
+        var abfrage: [URLQueryItem] = []
+        if let genre { abfrage.append(URLQueryItem(name: "genre", value: genre)) }
+        return (try? await client.hole("api/jahrzehnte", A.self, abfrage: abfrage))?.jahrzehnte ?? []
+    }
+
+    func kuenstlerListeLaden(seite: Int) async -> KuenstlerListe? {
+        try? await client.hole("api/kuenstler", KuenstlerListe.self,
+                               abfrage: [URLQueryItem(name: "seite", value: String(seite)),
+                                         URLQueryItem(name: "groesse", value: "200")])
+    }
+
+    func werkLaden(_ id: Int) async -> WerkSeite? {
+        try? await client.hole("api/werk/\(id)", WerkSeite.self)
     }
 
     func albumtexteLaden(_ id: Int) async -> Albumtexte? {

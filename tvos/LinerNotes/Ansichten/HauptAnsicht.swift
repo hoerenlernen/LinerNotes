@@ -6,9 +6,8 @@
 //  eigener Navigationsstapel (Künstler → Album → Künstler …).
 //
 //  Reiter laut Entwurf: Es läuft · Entdecken · Künstler · Alben · Suchen ·
-//  Gemerkt · Einstellungen. Entdecken, Künstler (A–Z) und Alben folgen mit
-//  Stufe C, sobald der Server die Listen liefert – bis dahin erscheinen
-//  sie nicht (keine leeren Reiter). „Titel" ist ein Knopf auf Es läuft.
+//  Gemerkt · Einstellungen. „Titel" ist ein Knopf auf Es läuft. Jede Seite
+//  öffnet im Stapel des Reiters, von dem aus man sie aufgerufen hat.
 //
 //  SIRI REMOTE
 //  ===========
@@ -37,6 +36,12 @@ struct HauptAnsicht: View {
             TabView(selection: $reiter) {
                 Stapel { JetztAnsicht() }
                     .tabItem { Text("Es läuft") }.tag(0)
+                Stapel { EntdeckenAnsicht() }
+                    .tabItem { Text("Entdecken") }.tag(1)
+                Stapel { KuenstlerListeAnsicht() }
+                    .tabItem { Text("Künstler") }.tag(2)
+                Stapel { AlbenAnsicht() }
+                    .tabItem { Text("Alben") }.tag(3)
                 Stapel { SucheAnsicht() }
                     .tabItem { Text("Suchen") }.tag(4)
                 Stapel { MerklisteAnsicht() }
@@ -94,6 +99,7 @@ struct Stapel<Inhalt: View>: View {
         switch teile[0] {
         case "kuenstler": return [.kuenstler(id)]
         case "album":     return [.album(id)]
+        case "werk":      return [.werk(id)]
         default:          return []
         }
     }
@@ -105,6 +111,9 @@ struct Stapel<Inhalt: View>: View {
                     switch ziel {
                     case .kuenstler(let id): KuenstlerAnsicht(kuenstlerId: id)
                     case .album(let id):     AlbumAnsicht(albumId: id)
+                    case .werk(let id):      WerkAnsicht(werkId: id)
+                    case .genre(let g):      GenreAnsicht(genre: g)
+                    case .jahrzehnt(let j):  GenreAnsicht(jahrzehnt: j)
                     }
                 }
         }

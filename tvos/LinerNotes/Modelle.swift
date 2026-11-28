@@ -453,10 +453,14 @@ struct Albumkarte: Decodable, Identifiable, Hashable {
     var samplerate: Int?
     var genre: String?
     var typ: String?
+    var werkId: Int?
+    var ausgaben: Int?
 
     var id: Int { albumId }
 
     enum CodingKeys: String, CodingKey {
+        case werkId = "werk_id"
+        case ausgaben
         case album, artist, jahr, ausgabejahr, tracks, bits, samplerate, genre, typ
         case albumId = "album_id"
         case dauerS = "dauer_s"
@@ -583,6 +587,138 @@ struct Abspielantwort: Decodable {
 enum Ziel: Hashable {
     case kuenstler(Int)
     case album(Int)
+    case werk(Int)
+    case genre(String)
+    case jahrzehnt(Int)
+}
+
+// MARK: - Übersichten (Stufe C)
+
+/// Karte der Alben-Übersicht: ein Werk (Hauptausgabe) oder eine Ausgabe.
+struct Werkkarte: Decodable, Identifiable, Hashable {
+    var albumId: Int
+    var werkId: Int?
+    var album: String?
+    var artist: String?
+    var kuenstlerId: Int?
+    var jahr: Int?
+    var genre: String?
+    var typ: String?
+    var ausgaben: Int?
+    var dr: Int?
+    var gehoert: Int?
+    var gemerkt: Bool?
+
+    var id: Int { albumId }
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, jahr, genre, typ, ausgaben, dr, gehoert, gemerkt
+        case albumId = "album_id"
+        case werkId = "werk_id"
+        case kuenstlerId = "kuenstler_id"
+    }
+
+    /// Als Albumkarte (gemeinsame Kartenansicht).
+    var alsAlbumkarte: Albumkarte {
+        Albumkarte(albumId: albumId, album: album, artist: artist, jahr: jahr, ausgabejahr: nil,
+                   tracks: nil, dauerS: nil, bits: nil, samplerate: nil, genre: genre, typ: typ,
+                   werkId: werkId, ausgaben: ausgaben)
+    }
+}
+
+struct Facette: Decodable, Hashable {
+    var genre: String?
+    var jahrzehnt: Int?
+    var typ: String?
+    var alben: Int
+}
+
+struct Facetten: Decodable {
+    var genres: [Facette]
+    var jahrzehnte: [Facette]
+    var typen: [Facette]
+}
+
+struct AlbenAntwort: Decodable {
+    var gesamt: Int
+    var seite: Int
+    var groesse: Int
+    var buchstaben: [String: Int]?
+    var eintraege: [Werkkarte]
+    var facetten: Facetten?
+}
+
+struct Kachel: Decodable, Identifiable, Hashable {
+    var genre: String?
+    var jahrzehnt: Int?
+    var alben: Int
+    var coverIds: [Int]
+
+    var id: String { genre ?? String(jahrzehnt ?? 0) }
+
+    enum CodingKeys: String, CodingKey {
+        case genre, jahrzehnt, alben
+        case coverIds = "cover_ids"
+    }
+}
+
+struct EntdeckenAntwort: Decodable {
+    var weiterhoeren: [Werkkarte]
+    var langeNichtGehoert: [Werkkarte]
+    var genres: [Kachel]
+    var jahrzehnte: [Kachel]
+    var zufaellig: [Werkkarte]
+
+    enum CodingKeys: String, CodingKey {
+        case weiterhoeren, genres, jahrzehnte, zufaellig
+        case langeNichtGehoert = "lange_nicht_gehoert"
+    }
+}
+
+struct KuenstlerZeile: Decodable, Identifiable, Hashable {
+    var id: Int
+    var name: String
+    var werke: Int
+    var coverId: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, werke
+        case coverId = "cover_id"
+    }
+}
+
+struct KuenstlerListe: Decodable {
+    var gesamt: Int
+    var buchstaben: [String: Int]?
+    var eintraege: [KuenstlerZeile]
+}
+
+struct Ausgabe: Decodable, Identifiable {
+    var ausgabe: Int
+    var haupt: Bool
+    var albumIds: [Int]
+    var karte: Albumkarte?
+
+    var id: Int { ausgabe }
+
+    enum CodingKeys: String, CodingKey {
+        case ausgabe, haupt, karte
+        case albumIds = "album_ids"
+    }
+}
+
+struct WerkSeite: Decodable {
+    var werkId: Int
+    var titel: String?
+    var jahr: Int?
+    var hauptAlbumId: Int?
+    var ausgaben: [Ausgabe]
+
+    enum CodingKeys: String, CodingKey {
+        case titel, jahr, ausgaben
+        case werkId = "werk_id"
+        case hauptAlbumId = "haupt_album_id"
+    }
 }
 
 /// Texte eines Albums (/api/album/{id}/texte).
