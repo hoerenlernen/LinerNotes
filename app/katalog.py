@@ -129,8 +129,7 @@ def kuenstler(con, kuenstler_id):
     import kuenstler_extern   # spaet: kuenstler_extern nutzt selbst katalog
     return {"id": kopf[0], "name": kopf[1], "sortname": kopf[2], "mbid": kopf[3],
             "anzahl_alben": len(rollen["album"]),
-            "aehnlich": kuenstler_extern.aehnliche(con, kopf[0]),
-            "top_songs": kuenstler_extern.top_songs(con, kopf[0]),
+            **kuenstler_extern.fuer_seite(con, kopf[0], kopf[1]),
             "werke": gruppen,
             "erscheint_auf": [k for k in rollen["gast"] if k["album_id"] not in eigene],
             "als_komponist": [k for k in rollen["komponist"] if k["album_id"] not in eigene]}

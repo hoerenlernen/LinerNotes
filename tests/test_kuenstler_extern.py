@@ -42,7 +42,7 @@ class Abruf(unittest.TestCase):
                          ("ok", [{"name": "Ozzy Osbourne", "match": 0.9, "mbid": None}]))
         self.assertEqual(a.hole("artist.getTopTracks", "Black Sabbath"),
                          ("ok", [{"titel": "Paranoid", "rang": 1, "playcount": 10}]))
-        self.assertIn("autocorrect=1", self.urls[0])
+        self.assertIn("autocorrect=0", self.urls[0])
         self.assertIn("api_key=KEY", self.urls[0])
 
     def test_unbekannt_ist_leer_ratelimit_wird_wiederholt(self):
@@ -119,6 +119,41 @@ class MitBibliothek(unittest.TestCase):
         self.assertEqual([x[2] for x in f if x[1] == "Aretha Franklin"], [["lastfm_aehnlich", "lastfm_top"]])
         self.assertEqual(len(ke.faellig(self.con, jetzt=1000.0, hoechstens=1)), 1)
 
+    def test_kurze_namen_werden_nicht_abgefragt(self):
+        for o, n in [("M1", "-M-"), ("M2", "M"), ("U", "U2"), ("Y", "Yes")]:
+            self.album(o, n, "X", [("t", {})])
+        self.bauen()
+        self.assertEqual(sorted(x[1] for x in ke.faellig(self.con, jetzt=1.0)), ["Yes"])
+
+    def _top(self, name, titel_bib, titel_lastfm):
+        self.album(name, name, "Album", [(t, {}) for t in titel_bib])
+        self.bauen()
+        k = self.kid(name)
+        ke.speichern(self.con, k, "lastfm_top", "ok",
+                     [{"titel": t, "rang": i + 1, "playcount": 1} for i, t in enumerate(titel_lastfm)])
+        ke.speichern(self.con, k, "lastfm_aehnlich", "ok", [{"name": name, "match": 1.0}])
+        return k
+
+    def test_ohne_bestaetigung_keine_zeilen(self):
+        # gleichnamiger anderer Kuenstler: kein einziger Top-Song liegt bei uns
+        k = self._top("Grego Band", ["Brother's In Arms"], ["Fremder Hit", "Noch einer"])
+        s = katalog.kuenstler(self.con, k)
+        self.assertEqual((s["aehnlich"], s["top_songs"], s["lastfm_bestaetigt"]), ([], [], False))
+
+    def test_ein_wort_name_braucht_zwei_treffer(self):
+        k = self._top("Heatwave", ["Boogie Nights", "Too Hot", "Groove Line", "Mind Blowing", "Ain't No Half"],
+                      ["Boogie Nights", "Fremd"])
+        self.assertFalse(katalog.kuenstler(self.con, k)["lastfm_bestaetigt"])
+        ke.speichern(self.con, k, "lastfm_top", "ok", [{"titel": "Boogie Nights", "rang": 1},
+                                                      {"titel": "Groove Line", "rang": 2}])
+        s = katalog.kuenstler(self.con, k)
+        self.assertTrue(s["lastfm_bestaetigt"])
+        self.assertEqual([t["titel"] for t in s["top_songs"]], ["Boogie Nights", "Groove Line"])
+
+    def test_ein_wort_name_mit_wenig_titeln_reicht_einer(self):
+        k = self._top("Grego", ["Brother's In Arms"], ["Brother's In Arms"])
+        self.assertTrue(katalog.kuenstler(self.con, k)["lastfm_bestaetigt"])
+
     def test_aehnliche_nur_bibliothek_streng_vor_locker(self):
         self.album("BS", "Black Sabbath", "Paranoid", [("Paranoid", {})])
         self.album("OZ", "Ozzy Osbourne", "Blizzard", [("Crazy Train", {})])
@@ -161,7 +196,7 @@ class MitBibliothek(unittest.TestCase):
         self.album("A", "Aretha Franklin", "Lady Soul", [("Chain", {})])
         self.bauen()
         s = katalog.kuenstler(self.con, self.kid("Aretha Franklin"))
-        self.assertEqual((s["aehnlich"], s["top_songs"]), ([], []))
+        self.assertEqual((s["aehnlich"], s["top_songs"], s["lastfm_bestaetigt"]), ([], [], False))
 
 
 if __name__ == "__main__":

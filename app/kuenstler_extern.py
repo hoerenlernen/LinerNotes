@@ -19,6 +19,14 @@ Auswertung (beim Lesen der Kuenstlerseite, nur lesend):
                  dann hoehere Aufloesung, dann aelteres Originaljahr).
 Ohne LASTFM_API_KEY gibt es keine Daten - die Zeilen entfallen.
 
+Namensgleichheit: Last.fm wird ueber den NAMEN gefragt (ohne autocorrect).
+Ein gleichnamiger anderer Kuenstler ist moeglich ("M", "Heatwave", "Grego").
+Darum: sehr kurze Namen werden gar nicht abgefragt, und die Daten werden nur
+gezeigt, wenn Last.fm-Top-Songs tatsaechlich beim Kuenstler in der Bibliothek
+liegen (Bestaetigung; bei Ein-Wort-Namen mindestens zwei, ausser der
+Kuenstler hat weniger als fuenf Titel). Lieber nichts als etwas Falsches.
+Sauber wird es erst mit den MusicBrainz-IDs (Phase 2).
+
 Die Texte stammen von Last.fm und werden so ausgewiesen (`quelle`).
 """
 import json
@@ -85,7 +93,7 @@ class Abrufer:
         """-> (status, daten). status ok | leer | fehler."""
         url = API + "?" + urllib.parse.urlencode(
             {"method": methode, "artist": artist, "api_key": self.key,
-             "format": "json", "autocorrect": "1", "limit": str(ANZAHL)})
+             "format": "json", "autocorrect": "0", "limit": str(ANZAHL)})
         letzter = None
         for n in range(self.versuche):
             warte = self.pause - (time.time() - self._letzte)
@@ -149,6 +157,12 @@ def auswerten(methode, d):
     return ("ok", aus) if aus else ("leer", None)
 
 
+def zu_kurz(name):
+    """Namen mit hoechstens zwei Buchstaben/Ziffern ("M", "-M-", "U2") werden
+    nicht abgefragt: dort ist eine Verwechslung bei Last.fm am wahrscheinlichsten."""
+    return len(lose(name)) <= 2
+
+
 def faellig(con, jetzt=None, hoechstens=None):
     """Kuenstler mit Seite, deren Daten fehlen oder abgelaufen sind:
     [(kuenstler_id, name, [quellen])], meiste Alben zuerst."""
@@ -162,6 +176,8 @@ def faellig(con, jetzt=None, hoechstens=None):
             "SELECT k.id, k.name, count(*) n FROM kuenstler k "
             "JOIN album_kuenstler ak ON ak.kuenstler_id = k.id AND ak.rolle = 'album' "
             "GROUP BY k.id ORDER BY n DESC, k.sortname"):
+        if zu_kurz(name):
+            continue
         offen = []
         for q in QUELLEN:
             s = stand.get((kid, q))
@@ -229,10 +245,11 @@ def aehnliche(con, kid, grenze=12, index=None):
 _TYP_RANG = {"studio": 0, "ep_single": 1, "soundtrack": 2, "live": 3, "compilation": 4, "sonstiges": 5}
 
 
-def top_songs(con, kid, grenze=10):
+def _top_treffer(con, kid):
+    """-> (Treffer in Last.fm-Rangfolge, Anzahl Bibliothekstitel des Kuenstlers)."""
     liste = _daten(con, kid, "lastfm_top")
     if not liste:
-        return []
+        return [], 0
     # Alle Titel der Alben, auf denen der Kuenstler Album- oder Gastkuenstler ist
     fassungen = {}
     zeilen = con.execute(
@@ -262,6 +279,31 @@ def top_songs(con, kid, grenze=10):
             eintrag.update({"rang": t.get("rang"), "playcount": t.get("playcount"),
                             "quelle": "Last.fm"})
             aus.append(eintrag)
-            if len(aus) >= grenze:
-                break
-    return aus
+    return aus, len(fassungen)
+
+
+def bestaetigt(name, treffer, titel_in_bibliothek):
+    """Gehoeren die Last.fm-Daten zu DIESEM Kuenstler? Belegt durch
+    Top-Songs, die in der Bibliothek beim Kuenstler liegen."""
+    if zu_kurz(name):
+        return False
+    noetig = 1
+    if len((name or "").split()) == 1 and titel_in_bibliothek >= 5:
+        noetig = 2
+    return len(treffer) >= noetig
+
+
+def top_songs(con, kid, grenze=10, name=None):
+    treffer, n = _top_treffer(con, kid)
+    if name is not None and not bestaetigt(name, treffer, n):
+        return []
+    return treffer[:grenze]
+
+
+def fuer_seite(con, kid, name):
+    """Beide Zeilen fuer die Kuenstlerseite - oder keine, wenn nicht bestaetigt."""
+    treffer, n = _top_treffer(con, kid)
+    if not bestaetigt(name, treffer, n):
+        return {"aehnlich": [], "top_songs": [], "lastfm_bestaetigt": False}
+    return {"aehnlich": aehnliche(con, kid), "top_songs": treffer[:10],
+            "lastfm_bestaetigt": True}
