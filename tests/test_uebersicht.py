@@ -73,11 +73,11 @@ class Hoeren(Basis):
                                                     "date": {"uts": str(z)}} for z in daten]}}, None
         a = Abrufer({(None, None, 1): [300, 299], (None, None, 2): [298, 297]})
         self.assertEqual(hoeren.abrufen(self.con, a, "u", hoechstens_seiten=1, melden=lambda *x: None), 2)
-        self.assertIsNone(hoeren._stand(self.con, "erstlauf_fertig"))          # abgebrochen
+        self.assertIsNone(hoeren._stand(self.con, "erstlauf_fertig:u"))        # abgebrochen
         b = Abrufer({("298", None, 1): [297, 296]})
         hoeren.abrufen(self.con, b, "u", melden=lambda *x: None)              # setzt beim Aeltesten fort
         self.assertEqual(b.aufrufe[0]["to"], "298")
-        self.assertEqual(hoeren._stand(self.con, "erstlauf_fertig"), "1")
+        self.assertEqual(hoeren._stand(self.con, "erstlauf_fertig:u"), "1")
         c = Abrufer({(None, "301", 1): [400]})
         self.assertEqual(hoeren.abrufen(self.con, c, "u", melden=lambda *x: None), 1)
         self.assertEqual(c.aufrufe[0]["from"], "301")

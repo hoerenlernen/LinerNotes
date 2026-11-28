@@ -9,6 +9,9 @@ obendrauf zu zählen, hieße doppelt zu zählen. Die Historie ist nicht ganz
 vollständig: vom 26.03. bis 18.09.2026 stand das Scrobbeln still (siehe
 Doku). Für eine Sortierung nach Häufigkeit ist das verschmerzbar.
 
+Mehrere Konten (LASTFM_BENUTZER mit Komma getrennt, z. B. ein altes und
+das heutige) werden zusammengezählt; jedes hat seinen eigenen Erstlauf.
+
 Abruf (bin/lastfm-verlauf.py, im Pflegelauf):
   - Erstlauf rückwärts (`to` = älteste gespeicherte Zeit), fortsetzbar: ein
     Abbruch verliert nichts, der nächste Lauf macht beim ältesten Stand
@@ -83,8 +86,8 @@ def abrufen(con, abrufer, benutzer, hoechstens_seiten=None, melden=print):
             seiten_gesamt += 1
             with con:
                 vorher = con.total_changes
-                con.executemany("INSERT OR IGNORE INTO hoeren(zeit, artist, album, titel) VALUES (?,?,?,?)",
-                                eintraege)
+                con.executemany("INSERT OR IGNORE INTO hoeren(zeit, artist, album, titel, konto) "
+                                "VALUES (?,?,?,?,?)", [e + (benutzer,) for e in eintraege])
                 neu += con.total_changes - vorher
             if seite % 25 == 0:
                 melde = "  Seite %d/%d, %d neu" % (seite, seiten, neu)
@@ -93,14 +96,18 @@ def abrufen(con, abrufer, benutzer, hoechstens_seiten=None, melden=print):
                 return True
             seite += 1
 
-    if _stand(con, "erstlauf_fertig") != "1":
-        aelteste = con.execute("SELECT min(zeit) FROM hoeren").fetchone()[0]
-        fertig = lauf(**({"to": str(aelteste - 1)} if aelteste else {}))
-        if fertig:
+    # Grenzen je Konto (Spalte konto), damit zwei Konten sich nicht stören
+    def grenze(fn):
+        return con.execute("SELECT %s(zeit) FROM hoeren WHERE konto=?" % fn, (benutzer,)).fetchone()[0]
+
+    fertig_schl = "erstlauf_fertig:" + benutzer
+    if _stand(con, fertig_schl) != "1":
+        aelteste = grenze("min")
+        if lauf(**({"to": str(aelteste - 1)} if aelteste else {})):
             with con:
-                _stand(con, "erstlauf_fertig", 1)
-    if _stand(con, "erstlauf_fertig") == "1":
-        juengste = con.execute("SELECT max(zeit) FROM hoeren").fetchone()[0]
+                _stand(con, fertig_schl, 1)
+    if _stand(con, fertig_schl) == "1":
+        juengste = grenze("max")
         if juengste:
             lauf(**{"from": str(juengste + 1)})
     return neu

@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS hoeren (
   artist TEXT NOT NULL,
   album  TEXT,
   titel  TEXT NOT NULL,
+  konto  TEXT,                       -- Last.fm-Benutzer (mehrere Konten moeglich)
   PRIMARY KEY (zeit, artist, titel)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS hoeren_stand (
