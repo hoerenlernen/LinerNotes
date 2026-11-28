@@ -18,10 +18,17 @@ Antwort vom Server". Darum:
 - Ergebnis des Nachschubs ("16 Titel eingereiht", "12 von 16 eingereiht")
   geht ueber `melden(text, art)` hinaus (in main.py: SSE), statt still
   verloren zu gehen.
+- Kappung: die Playlist des Linn hat eine Obergrenze. Sie wird einmal
+  lesend ueber `Playlist/TracksMax` ermittelt und gemerkt, nicht angenommen.
+  Ersetzen kappt auf die Grenze, Anhaengen auf (Grenze - belegt); dann
+  "412 von 640 Titeln (Linn-Grenze)".
+- Anhaengen haengt hinter die letzte Id (`IdArray`), nicht an den Anfang.
 
 Wird nur mit nachgebildetem Linn getestet (keine Live-Geraete).
 """
+import base64
 import logging
+import struct
 import threading
 
 log = logging.getLogger("liner.einreihen")
@@ -38,6 +45,7 @@ class Einreiher:
         self._generation = 0
         self._faden = faden or self._faden_starten
         self.letzter_faden = None
+        self._tracks_max = None
 
     # -------------------------------------------------------------- intern
     def _faden_starten(self, ziel):
@@ -53,6 +61,25 @@ class Einreiher:
             timeout=self.timeout)
         return int((antwort or {}).get("NewId") or nach)
 
+    def tracks_max(self):
+        """Obergrenze der Linn-Playlist, einmal gelesen. None = unbekannt."""
+        if self._tracks_max is None:
+            try:
+                wert = int((self.linn.aufruf("Playlist", 1, "TracksMax",
+                                             timeout=self.timeout) or {}).get("Value"))
+                if wert > 0:
+                    self._tracks_max = wert
+            except Exception as e:
+                log.warning("TracksMax nicht lesbar, ohne Kappung: %s", e)
+        return self._tracks_max
+
+    def _ids(self):
+        r = self.linn.aufruf("Playlist", 1, "IdArray", timeout=self.timeout) or {}
+        roh = base64.b64decode(r.get("Array") or "")
+        if len(roh) % 4:
+            raise ValueError("IdArray mit %d Bytes" % len(roh))
+        return list(struct.unpack(">%dI" % (len(roh) // 4), roh)) if roh else []
+
     @staticmethod
     def _fehlertext(eintrag, ex):
         return "%s: %s" % (eintrag.get("titel") or "?", ex)
@@ -66,21 +93,40 @@ class Einreiher:
         """Synchroner Teil (im Thread des Aufrufers): bis der erste Titel
         laeuft. Gibt das Ergebnis fuer die HTTP-Antwort zurueck."""
         posten = [p for p in posten if p and p.get("res_url")]
-        gesamt = len(posten)
-        if not gesamt:
+        angefragt = len(posten)
+        if not angefragt:
             return {"ok": False, "eingereiht": 0, "anzahl": 0,
                     "grund": "Nichts zum Einreihen."}
         fehler = []
+        grenze = self.tracks_max()
         with self._sperre:
             self._generation += 1
             gen = self._generation
+            nach = 0
             if ersetzen:
                 try:
                     self.linn.aufruf("Playlist", 1, "DeleteAll", timeout=self.timeout)
                 except Exception as e:
-                    return {"ok": False, "eingereiht": 0, "anzahl": gesamt,
+                    return {"ok": False, "eingereiht": 0, "anzahl": angefragt,
                             "grund": "Warteschlange nicht leerbar: %s" % e}
-            nach, gesetzt, i = 0, 0, 0
+                frei = grenze
+            else:
+                try:
+                    ids = self._ids()
+                    nach = ids[-1] if ids else 0
+                    frei = None if grenze is None else grenze - len(ids)
+                except Exception as e:
+                    log.warning("IdArray nicht lesbar, haenge vorn an: %s", e)
+                    frei = None
+            if frei is not None and frei <= 0:
+                return {"ok": False, "eingereiht": 0, "anzahl": angefragt,
+                        "grund": "Die Warteschlange des Linn ist voll (%d Titel)." % grenze}
+            if frei is not None and angefragt > frei:
+                posten = posten[:frei]
+                kappung = "%d von %d Titeln (Linn-Grenze)" % (frei, angefragt)
+                hinweis = "%s; %s" % (hinweis, kappung) if hinweis else kappung
+            gesamt = len(posten)
+            gesetzt, i = 0, 0
             while i < gesamt and not gesetzt:
                 eintrag = posten[i]
                 i += 1
@@ -110,7 +156,7 @@ class Einreiher:
             self._abschluss(gen, gesetzt, gesamt, fehler, hinweis)
         # Kein Feld "gesetzt": die tvOS-App liest es als Bool (Merken) und
         # verwarf bei einer Zahl die ganze Antwort -> "Keine Antwort vom Server".
-        return {"ok": True, "eingereiht": gesetzt, "anzahl": gesamt,
+        return {"ok": True, "eingereiht": gesetzt, "anzahl": gesamt, "angefragt": angefragt,
                 "nachschub": len(rest), "fehler": len(fehler),
                 "hinweis": hinweis, "grund": None}
 

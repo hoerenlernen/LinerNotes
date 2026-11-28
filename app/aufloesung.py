@@ -43,14 +43,16 @@ def album_aufloesen(bib, con, album_id, wurzel=None, items=None):
     mit Pfadabgleich.  `items` erlaubt, eine schon geholte Albumsuche
     wiederzuverwenden (mehrere Ausgaben desselben Namens).
 
-    Rueckgabe: {"album_id", "posten": [...], "gesamt": Tracks laut DB}."""
+    Rueckgabe: {"album_id", "posten": [...], "positionen": [(disc, nr)],
+    "gesamt": Tracks laut DB}."""
     zeile = con.execute("SELECT album FROM album WHERE id=?", (album_id,)).fetchone()
     if not zeile:
-        return {"album_id": album_id, "posten": [], "gesamt": 0}
+        return {"album_id": album_id, "posten": [], "positionen": [], "gesamt": 0}
     tracks = con.execute(
-        "SELECT pfad, titel FROM track WHERE album_id=? "
+        "SELECT pfad, titel, COALESCE(disc, 1), nr FROM track WHERE album_id=? "
         "ORDER BY COALESCE(disc, 1), COALESCE(nr, 0), pfad", (album_id,)).fetchall()
-    reihenfolge = [_nfc(p) for p, _ in tracks]
+    reihenfolge = [_nfc(t[0]) for t in tracks]
+    position = {_nfc(t[0]): (t[2], t[3]) for t in tracks}
     gesucht = set(reihenfolge)
     gefunden = {}
 
@@ -65,13 +67,15 @@ def album_aufloesen(bib, con, album_id, wurzel=None, items=None):
         items = bib.album_items(zeile[0]) if zeile[0] else []
     einsammeln(items)
 
-    fehlende = [t for p, t in tracks if _nfc(p) not in gefunden and t]
+    fehlende = [t[1] for t in tracks if _nfc(t[0]) not in gefunden and t[1]]
     fehlende = list(dict.fromkeys(fehlende))
     for i in range(0, len(fehlende), TITEL_JE_ANFRAGE):
         einsammeln(bib.titel_items(fehlende[i:i + TITEL_JE_ANFRAGE]))
 
+    treffer = [p for p in reihenfolge if p in gefunden]
     return {"album_id": album_id,
-            "posten": [gefunden[p] for p in reihenfolge if p in gefunden],
+            "posten": [gefunden[p] for p in treffer],
+            "positionen": [position[p] for p in treffer],     # (disc, nr) je Posten
             "gesamt": len(reihenfolge)}
 
 
@@ -121,3 +125,12 @@ def album_waehlen(bib, con, album, artist=None, wurzel=None):
     gruppe.sort(key=lambda x: (x.get("nr") is None, x.get("nr") or 0,
                                x.get("res_url") or ""))
     return {"album_id": None, "posten": gruppe, "gesamt": len(gruppe)}
+
+
+def ab_position(ergebnis, disc, nr):
+    """Posten ab einem Titel (disc, nr): das Album ab dort. Unbekannte
+    Position -> None."""
+    for i, (d, n) in enumerate(ergebnis.get("positionen") or []):
+        if (d or 1) == (disc or 1) and n == nr:
+            return ergebnis["posten"][i:]
+    return None

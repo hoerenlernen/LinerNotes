@@ -3,8 +3,10 @@
 Der Linn wird nachgebildet (Playlist mit Ids, Insert nach AfterId).
 Keine Live-Geraete.
 """
+import base64
 import os
 import re
+import struct
 import sys
 import threading
 import time
@@ -15,7 +17,8 @@ import einreihen  # noqa: E402
 
 
 class FalscherLinn:
-    def __init__(self, langsam=0.0, fehler_bei=()):
+    def __init__(self, langsam=0.0, fehler_bei=(), tracks_max=1000):
+        self.tracks_max = tracks_max
         self.liste = []          # [(id, uri)]
         self.naechste = 1
         self.protokoll = []
@@ -25,6 +28,14 @@ class FalscherLinn:
 
     def aufruf(self, dienst, version, aktion, argumente=None, timeout=None):
         self.protokoll.append(aktion)
+        if aktion == "TracksMax":
+            if self.tracks_max is None:
+                raise RuntimeError("nicht unterstuetzt")
+            return {"Value": str(self.tracks_max)}
+        if aktion == "IdArray":
+            with self.sperre:
+                ids = [i for i, _ in self.liste]
+            return {"Token": "1", "Array": base64.b64encode(struct.pack(">%dI" % len(ids), *ids)).decode()}
         if aktion == "DeleteAll":
             with self.sperre:
                 self.liste = []
@@ -50,6 +61,9 @@ class FalscherLinn:
     def uris(self):
         return [u for _, u in self.liste]
 
+    def schreibend(self):
+        return [a for a in self.protokoll if a not in ("TracksMax", "IdArray")]
+
 
 def album(name, n):
     return [{"res_url": "http://x/%s/%02d" % (name, i), "titel": "%s %d" % (name, i)}
@@ -63,7 +77,7 @@ class Einreihen(unittest.TestCase):
                                 faden=gefangen.append)
         r = e.starten(album("A", 16), ersetzen=True)
         self.assertEqual((r["ok"], r["eingereiht"], r["anzahl"], r["nachschub"]), (True, 1, 16, 15))
-        self.assertEqual(linn.protokoll, ["DeleteAll", "Insert", "SeekIndex", "Play"])
+        self.assertEqual(linn.schreibend(), ["DeleteAll", "Insert", "SeekIndex", "Play"])
         self.assertEqual(linn.uris(), ["http://x/A/01"])
         gefangen[0]()                                  # Nachschub laufen lassen
         self.assertEqual(linn.uris(), [a["res_url"] for a in album("A", 16)])
@@ -145,7 +159,45 @@ class Einreihen(unittest.TestCase):
         linn = FalscherLinn()
         e = einreihen.Einreiher(linn, faden=lambda f: f())
         e.starten(album("G", 1), ersetzen=False)
-        self.assertEqual(linn.protokoll, ["Insert"])
+        self.assertEqual(linn.schreibend(), ["Insert"])
+
+
+    def test_anhaengen_hinter_die_letzte_id(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 3))
+        e.starten(album("B", 2), ersetzen=False)
+        self.assertEqual(linn.uris(), [a["res_url"] for a in album("A", 3) + album("B", 2)])
+
+    def test_kappung_beim_ersetzen(self):
+        meldungen = []
+        linn = FalscherLinn(tracks_max=5)
+        e = einreihen.Einreiher(linn, melden=lambda t, k: meldungen.append((t, k)), faden=lambda f: f())
+        r = e.starten(album("A", 8), hinweis="8 von 9 abspielbar")
+        self.assertEqual((r["anzahl"], r["angefragt"]), (5, 8))
+        self.assertEqual(len(linn.uris()), 5)
+        self.assertEqual(meldungen, [("5 Titel eingereiht (8 von 9 abspielbar; 5 von 8 Titeln (Linn-Grenze))", "hinweis")])
+
+    def test_kappung_beim_anhaengen_und_volle_liste(self):
+        linn = FalscherLinn(tracks_max=6)
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 4))
+        r = e.starten(album("B", 5), ersetzen=False)
+        self.assertEqual(r["anzahl"], 2)
+        self.assertEqual(len(linn.uris()), 6)
+        r = e.starten(album("C", 1), ersetzen=False)
+        self.assertFalse(r["ok"])
+        self.assertIn("voll", r["grund"])
+
+    def test_tracksmax_einmal_gelesen_und_ohne_angabe_keine_kappung(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 2))
+        e.starten(album("B", 2))
+        self.assertEqual(linn.protokoll.count("TracksMax"), 1)
+        linn2 = FalscherLinn(tracks_max=None)
+        r = einreihen.Einreiher(linn2, faden=lambda f: f()).starten(album("C", 30))
+        self.assertEqual(r["anzahl"], 30)
 
 
 if __name__ == "__main__":

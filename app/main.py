@@ -54,6 +54,7 @@ import roon as roon_mod
 import ereignis as ereignis_mod
 import aufloesung as aufl_mod
 import einreihen as einreihen_mod
+import katalog as katalog_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -300,6 +301,11 @@ def aktualisieren(ausloeser="event", folge=0):
             # Merkzustand anhaengen: ob der laufende Titel gemerkt ist und
             # welche Titel dieses Albums in der Merkliste stehen. Kommt vom
             # Server, damit jedes Geraet dasselbe sieht.
+            if neu.get("album_id"):
+                neu["kuenstler"] = _katalog_lesen(katalog_mod.kuenstler_zum_album,
+                                                  neu["album_id"]) or []
+                neu["kuenstler_id"] = (neu["kuenstler"][0]["id"]
+                                       if neu["kuenstler"] else None)
             try:
                 neu["favorit"] = merkliste.gesetzt(neu.get("aktueller_pfad"))
                 neu["favoriten"] = merkliste.pfade_des_albums(neu.get("album_id"))
@@ -1419,9 +1425,13 @@ async def api_bib_suche(q: str = "", grenze: int = 12):
             album_id = await asyncio.to_thread(_album_id_zu_pfad, pfad)
             if album_id:
                 break
+        ks = await asyncio.to_thread(_katalog_lesen, katalog_mod.kuenstler_zum_album,
+                                     album_id) if album_id else []
         schlank.append({
             "album": g["album"], "artist": g["artist"],
             "album_id": album_id,
+            "kuenstler_id": ks[0]["id"] if ks else None,
+            "kuenstler": ks or [],
             "anzahl": len(g["titel"]),
             "titel": [{"nr": t["nr"], "titel": t["titel"],
                        "dauer_s": t["dauer_s"]} for t in g["titel"][:40]],
@@ -1501,7 +1511,130 @@ async def api_bib_abspielen(request: Request):
 @app.get("/api/verlauf")
 async def api_verlauf(grenze: int = 15):
     eintraege = await asyncio.to_thread(verlauf_lesen, min(max(grenze, 1), 60))
+
+    def anreichern():
+        for e in eintraege:
+            ks = _katalog_lesen(katalog_mod.kuenstler_zum_album, e.get("album_id")) or []
+            e["kuenstler_id"] = ks[0]["id"] if ks else None
+    await asyncio.to_thread(anreichern)
     return JSONResponse({"eintraege": eintraege})
+
+
+# ---------------------------------------------------------------- Katalog
+# Kuenstler- und Albumseiten (Schnitt 1, Schritt 3). Nur lesend, liner.db
+# mit mode=ro. Kuenstler ohne aktuelle Zuordnung gibt es fuer die API nicht.
+
+def _katalog_lesen(funktion, *argumente):
+    """Im Thread: Katalogfunktion auf einer nur lesenden Verbindung.
+    Gibt None bei Fehlern (fehlende Tabellen vor dem ersten Index-Lauf)."""
+    try:
+        con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
+    except Exception as e:
+        log.debug("Katalog nicht lesbar: %s", e)
+        return None
+    try:
+        return funktion(con, *argumente)
+    except _sq3.Error as e:
+        log.warning("Katalog nicht lesbar: %s", e)
+        return None
+    finally:
+        con.close()
+
+
+@app.get("/api/kuenstler/{kuenstler_id}")
+async def api_kuenstler(kuenstler_id: int):
+    seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.kuenstler, kuenstler_id)
+    if not seite:
+        return JSONResponse({"ok": False, "grund": "Künstler nicht gefunden."},
+                            status_code=404)
+    return JSONResponse(seite)
+
+
+@app.get("/api/album/{album_id}")
+async def api_album(album_id: int):
+    seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.album, album_id)
+    if not seite:
+        return JSONResponse({"ok": False, "grund": "Album nicht gefunden."},
+                            status_code=404)
+    return JSONResponse(seite)
+
+
+def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None):
+    """Im Thread: Posten fuer /api/abspielen. -> (posten, hinweis, grund)."""
+    con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
+    try:
+        if album_id is not None:
+            r = aufl_mod.album_aufloesen(bibliothek, con, album_id, MINIM_WURZEL)
+            if not r["gesamt"]:
+                return [], None, "Album nicht gefunden."
+            posten = r["posten"]
+            hinweis = ("%d von %d abspielbar" % (len(posten), r["gesamt"])
+                       if posten and len(posten) < r["gesamt"] else None)
+            if ab:
+                posten = aufl_mod.ab_position(r, ab.get("disc"), ab.get("nr"))
+                if posten is None:
+                    return [], None, "Dieser Titel ist nicht abspielbar."
+            return posten, hinweis, None
+        ids = katalog_mod.alben_fuer_alles(con, kuenstler_id)
+        if not ids:
+            return [], None, "Künstler nicht gefunden."
+        posten, fehlend = [], 0
+        for aid in ids:
+            r = aufl_mod.album_aufloesen(bibliothek, con, aid, MINIM_WURZEL)
+            posten.extend(r["posten"])
+            fehlend += r["gesamt"] - len(r["posten"])
+        hinweis = "%d Titel nicht abspielbar" % fehlend if fehlend and posten else None
+        return posten, hinweis, None
+    finally:
+        con.close()
+
+
+@app.post("/api/abspielen")
+async def api_abspielen(request: Request):
+    """Abspielen per ID - Clients schicken nur IDs, keine URLs.
+
+    {"album_id": 12, "modus": "ersetzen"|"anhaengen", "ab": {"disc": 1, "nr": 3}}
+    {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
+    """
+    if not STEUERUNG_AN:
+        return _steuerung_aus()
+    try:
+        daten = await request.json()
+    except Exception:
+        daten = {}
+    daten = daten if isinstance(daten, dict) else {}
+    modus = daten.get("modus") or "ersetzen"
+    if modus not in ("ersetzen", "anhaengen"):
+        return JSONResponse({"ok": False, "grund": "Unbekannter Modus."}, status_code=400)
+
+    def ganzzahl(wert):
+        return wert if isinstance(wert, int) and not isinstance(wert, bool) else None
+
+    album_id = ganzzahl(daten.get("album_id"))
+    kuenstler_id = ganzzahl(daten.get("kuenstler_id"))
+    ab = daten.get("ab") if isinstance(daten.get("ab"), dict) else None
+    if ab is not None and (ganzzahl(ab.get("nr")) is None
+                           or (ab.get("disc") is not None and ganzzahl(ab.get("disc")) is None)):
+        return JSONResponse({"ok": False, "grund": "ab braucht nr (und optional disc)."},
+                            status_code=400)
+    if (album_id is None) == (kuenstler_id is None):
+        return JSONResponse({"ok": False, "grund": "Genau eins von album_id oder "
+                             "kuenstler_id angeben."}, status_code=400)
+    if kuenstler_id is not None and daten.get("art", "alles") != "alles":
+        return JSONResponse({"ok": False, "grund": "Unbekannte Art."}, status_code=400)
+    try:
+        posten, hinweis, grund = await asyncio.to_thread(
+            _abspiel_posten, album_id, kuenstler_id, ab)
+    except Exception as e:
+        log.warning("Auflösung fehlgeschlagen: %s", e)
+        posten, hinweis, grund = [], None, "Auflösung fehlgeschlagen."
+    if not posten:
+        return JSONResponse({"ok": False, "grund": grund or "In der Bibliothek nicht "
+                             "auflösbar."}, status_code=404)
+    ergebnis = await asyncio.to_thread(einreiher.starten, posten,
+                                       modus == "ersetzen", hinweis)
+    await _nachfassen()
+    return JSONResponse(ergebnis, status_code=200 if ergebnis.get("ok") else 409)
 
 
 # ---------------------------------------------------------------- Hören lernen
