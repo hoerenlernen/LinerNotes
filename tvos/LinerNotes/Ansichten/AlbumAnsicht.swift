@@ -55,6 +55,10 @@ struct AlbumAnsicht: View {
             seite = await zustand.albumLaden(albumId)
             geladen = true
             texte = await zustand.albumtexteLaden(albumId)
+            // Prüfhaken (Simulator): `defaults write … texte_oeffnen 1`
+            if UserDefaults.standard.bool(forKey: "texte_oeffnen"), !(texte?.eigene ?? []).isEmpty {
+                texteOffen = true
+            }
         }
         .fullScreenCover(isPresented: $texteOffen) {
             TexteAnsicht(albumtexte: texte).environmentObject(zustand)

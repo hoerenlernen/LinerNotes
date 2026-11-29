@@ -111,6 +111,20 @@ struct WerkReihe: View {
 
 private let alleBuchstaben = ["#"] + (65...90).map { String(UnicodeScalar($0)!) }
 
+/// Kopf eines Buchstabenabschnitts im Raster (über die volle Breite).
+struct AbschnittsKopf: View {
+    var buchstabe: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(buchstabe).font(Schrift.titel(40)).foregroundStyle(Farben.titel)
+            Rectangle().fill(Farben.linie).frame(height: 2)
+        }
+        .padding(.top, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: - Alben
 
 struct AlbenAnsicht: View {
@@ -281,18 +295,20 @@ struct AlbenAnsicht: View {
     }
 
     /// Abschnitte je Buchstabe (bei Interpret/Titel), sonst ein Raster.
+    ///
+    /// EIN Raster mit Abschnittsköpfen, nicht ein Raster je Buchstabe: in
+    /// getrennten Lazy-Rastern fand der Fokus die noch nicht gezeichneten
+    /// Karten des nächsten Abschnitts nicht, das Scrollen blieb hängen.
     @ViewBuilder
     private var raster: some View {
         let spalten = Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6)
         if sortierung.mitBuchstaben {
-            ForEach(abschnitte, id: \.0) { buchstabe, karten in
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(buchstabe)
-                        .font(Schrift.titel(40)).foregroundStyle(Farben.titel)
-                        .id("b-\(buchstabe)")
-                    Rectangle().fill(Farben.linie).frame(height: 2)
-                    LazyVGrid(columns: spalten, alignment: .leading, spacing: 36) {
+            LazyVGrid(columns: spalten, alignment: .leading, spacing: 36) {
+                ForEach(abschnitte, id: \.0) { buchstabe, karten in
+                    Section {
                         ForEach(karten) { k in WerkKachel(karte: k) }
+                    } header: {
+                        AbschnittsKopf(buchstabe: buchstabe).id("b-\(buchstabe)")
                     }
                 }
             }
@@ -478,13 +494,13 @@ struct KuenstlerListeAnsicht: View {
                             Text("\(gesamt) Künstler mit eigenen Alben")
                                 .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                         }
-                        ForEach(abschnitte, id: \.0) { b, zeilen in
-                            VStack(alignment: .leading, spacing: 16) {
-                                Text(b).font(Schrift.titel(40)).foregroundStyle(Farben.titel).id("k-\(b)")
-                                Rectangle().fill(Farben.linie).frame(height: 2)
-                                LazyVGrid(columns: Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6),
-                                          alignment: .leading, spacing: 36) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6),
+                                  alignment: .leading, spacing: 36) {
+                            ForEach(abschnitte, id: \.0) { b, zeilen in
+                                Section {
                                     ForEach(zeilen) { k in karte(k) }
+                                } header: {
+                                    AbschnittsKopf(buchstabe: b).id("k-\(b)")
                                 }
                             }
                         }

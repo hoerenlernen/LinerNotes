@@ -222,6 +222,10 @@ struct TexteAnsicht: View {
             .padding(.vertical, 70)
         }
         .background(Farben.grund.ignoresSafeArea())
+        // Zurück-Taste schließt die Texte. Ohne das reichte tvOS die Taste
+        // weiter, wenn kein Block den Fokus hatte – die App sprang auf den
+        // Homescreen und wirkte abgestürzt (TV-Test 28.11., Albumseite).
+        .onExitCommand { schliessen() }
     }
 
     private var kopf: some View {
