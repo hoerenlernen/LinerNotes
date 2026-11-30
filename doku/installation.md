@@ -88,6 +88,16 @@ Der Index leitet aus den Tags Künstler, Werke und Ausgaben ab. Ausgaben desselb
 
 „Zuletzt gehört“ nimmt zusätzlich den eigenen Verlauf des Servers.
 
+### Mitwirkende und Musikerseite
+
+Wer auf einem Titel spielt, singt, komponiert oder produziert hat, liest der Server aus den Datei-Tags (`personnel` in den Formen von Qobuz und Discogs, `performer` und `involvedpeople` wie von Picard geschrieben, dazu `composer`, `lyricist`, `arranger`, `conductor`, `orchestra`, `producer`, `engineer`, `mixer`, `remixer`). Bei jeder Angabe steht, aus welchem Tag sie stammt; geraten wird nichts. Rollen erscheinen deutsch (`app/rollen.json`), Unbekanntes so, wie es getaggt ist. Verlage, Labels, Management und Ähnliches werden nicht als Personen geführt.
+
+- Albumseite: je Titel Musik und Komposition (bei Klassik Dirigent, Orchester, Solisten zuerst); Produktion, Technik und Gestaltung nur in der vollen Liste. Wer auf jedem Titel steht, erscheint einmal darüber („Auf allen Titeln“).
+- Musikerseite: Rollen, „Spielt auf“ (Alben anderer Künstler mit Zahl der Titel), „Oft zusammen mit“ (aus gemeinsamen Credits), „Alle Titel abspielen“. Künstler und Musiker teilen sich eine ID: wer eigene Alben hat, hat auch eine Künstlerseite, beide verweisen aufeinander.
+- Zusammengeführt werden nur Schreibvarianten desselben Namens (Groß/klein, Akzente, Anführungszeichen, „Jr.“, Discogs-Zähler wie „(4)“). Ein Spitzname in Anführungszeichen wird nur dann mit dem Namen ohne ihn gleichgesetzt, wenn es genau eine solche Form gibt. Alles Weitere – etwa Initialen („G. Moroder“) – nur über eine Aliasdatei: `LINER_PERSONEN_ALIAS` (Standard `data/personen-alias.json`, Inhalt `{"Variante": "Hauptname"}`).
+- Bekannte Grenze: Gleichnamige verschiedene Personen werden zu einer, solange es keinen Abgleich über MusicBrainz-IDs gibt.
+- Abschalten: `LINER_MITWIRKENDE=0` (die Tabelle bleibt leer, die Anzeige entfällt).
+
 „Hinzugefügt“ wird beim ersten Indexlauf eines Albumordners gesetzt und ist erst ab Einführung dieser Funktion verlässlich; ältere Alben haben noch kein Datum.
 
 ### 4. Optional dauerhaft starten

@@ -130,3 +130,16 @@ CREATE TABLE IF NOT EXISTS werk_hoeren (
   anzahl  INTEGER NOT NULL,
   zuletzt INTEGER
 );
+
+-- Mitwirkende je Titel aus den Datei-Tags (mitwirkende.py), bei jedem
+-- Lesemodell-Aufbau neu gefuellt. Personen stehen in kuenstler (eine ID).
+CREATE TABLE IF NOT EXISTS mitwirkung (
+  track_id     INTEGER NOT NULL,
+  kuenstler_id INTEGER NOT NULL,
+  rolle        TEXT NOT NULL,          -- deutsche Bezeichnung (rollen.json) oder wie getaggt
+  gruppe       TEXT NOT NULL,          -- musik | komposition | produktion | technik | gestaltung | sonstiges
+  roh          TEXT,                   -- Rolle wie getaggt
+  quelle       TEXT NOT NULL,          -- tag:<feld>
+  PRIMARY KEY (track_id, kuenstler_id, rolle)
+);
+CREATE INDEX IF NOT EXISTS i_mitwirkung_k ON mitwirkung(kuenstler_id, gruppe);

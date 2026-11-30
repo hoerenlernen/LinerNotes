@@ -1,0 +1,1846 @@
+{
+ "_hinweis": "Rollen aus Datei-Tags (Qobuz, Discogs, Picard) -> deutsche Bezeichnung und Gruppe. Schluessel: klein, ohne [Zusatz], ohne 'by', nur Buchstaben/Ziffern. Unbekanntes bleibt wie getaggt (Gruppe sonstiges).",
+ "gruppen": [
+  "musik",
+  "komposition",
+  "produktion",
+  "technik",
+  "gestaltung",
+  "sonstiges"
+ ],
+ "ignorieren": [
+  "aandrcoordinator",
+  "additional",
+  "administrator",
+  "arcoordinator",
+  "ardirection",
+  "artist",
+  "artistmanagement",
+  "assistant",
+  "authoring",
+  "booking",
+  "co",
+  "contractor",
+  "coordinator",
+  "copyist",
+  "copyright",
+  "creative",
+  "crew",
+  "dedicated",
+  "distributor",
+  "drumtechnician",
+  "executive",
+  "generalmanager",
+  "guitartechnician",
+  "inc",
+  "incbmi",
+  "instrumenttechnician",
+  "interviewee",
+  "interviewer",
+  "jr",
+  "label",
+  "labelmanager",
+  "legal",
+  "legalrepresentation",
+  "licensed",
+  "lighting",
+  "lyricstranslated",
+  "mainartist",
+  "management",
+  "manager",
+  "marketing",
+  "masteringsupervisor",
+  "misc",
+  "miscellaneous",
+  "musicconsultant",
+  "musicpublisher",
+  "originalalbum",
+  "other",
+  "participant",
+  "phonographiccopyright",
+  "productioncoordinator",
+  "productionmanager",
+  "productmanagement",
+  "productmanager",
+  "projectmanager",
+  "promotion",
+  "publicrelations",
+  "publisher",
+  "publishing",
+  "releasecoordinator",
+  "research",
+  "samplesfromartist",
+  "stage",
+  "stagemanager",
+  "studiopersonnel",
+  "task",
+  "technical",
+  "thanks",
+  "thecreator",
+  "tourmanager",
+  "translated",
+  "translator"
+ ],
+ "rollen": {
+  "12stringacousticguitar": [
+   "Zwölfsaitige Akustikgitarre",
+   "musik"
+  ],
+  "12stringguitar": [
+   "Zwölfsaitige Gitarre",
+   "musik"
+  ],
+  "2ndengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "accordion": [
+   "Akkordeon",
+   "musik"
+  ],
+  "acousticbass": [
+   "Kontrabass",
+   "musik"
+  ],
+  "acousticbassguitar": [
+   "Akustikbass",
+   "musik"
+  ],
+  "acousticguitar": [
+   "Akustikgitarre",
+   "musik"
+  ],
+  "acousticpiano": [
+   "Klavier",
+   "musik"
+  ],
+  "additionalengineer": [
+   "Toningenieur",
+   "technik"
+  ],
+  "additionalpercussion": [
+   "Perkussion",
+   "musik"
+  ],
+  "additionalproducer": [
+   "Zusätzliche Produktion",
+   "produktion"
+  ],
+  "additionalproduction": [
+   "Zusätzliche Produktion",
+   "produktion"
+  ],
+  "additionalstudioproducer": [
+   "Zusätzliche Produktion",
+   "produktion"
+  ],
+  "additionalvocalist": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "allinstruments": [
+   "Instrumente",
+   "musik"
+  ],
+  "alto": [
+   "Alt",
+   "musik"
+  ],
+  "altosax": [
+   "Altsaxofon",
+   "musik"
+  ],
+  "altosaxophone": [
+   "Altsaxofon",
+   "musik"
+  ],
+  "altovocals": [
+   "Alt",
+   "musik"
+  ],
+  "annotation": [
+   "Begleittext",
+   "gestaltung"
+  ],
+  "ar": [
+   "A&R",
+   "produktion"
+  ],
+  "arranged": [
+   "Arrangement",
+   "komposition"
+  ],
+  "arrangedbystrings": [
+   "Streicherarrangement",
+   "komposition"
+  ],
+  "arrangement": [
+   "Arrangement",
+   "komposition"
+  ],
+  "arrangements": [
+   "Arrangement",
+   "komposition"
+  ],
+  "arranger": [
+   "Arrangement",
+   "komposition"
+  ],
+  "art": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "artdirection": [
+   "Art Direction",
+   "gestaltung"
+  ],
+  "artdirector": [
+   "Art Direction",
+   "gestaltung"
+  ],
+  "artistperformer": [
+   "Interpret",
+   "musik"
+  ],
+  "artwork": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "assistantengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "assistantmasteringengineer": [
+   "Mastering-Assistenz",
+   "technik"
+  ],
+  "assistantmixer": [
+   "Misch-Assistenz",
+   "technik"
+  ],
+  "assistantmixingengineer": [
+   "Misch-Assistenz",
+   "technik"
+  ],
+  "assistantproducer": [
+   "Produktionsassistenz",
+   "produktion"
+  ],
+  "assistantrecordingengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "associatedperformer": [
+   "Interpret",
+   "musik"
+  ],
+  "associateproducer": [
+   "Produktionsassistenz",
+   "produktion"
+  ],
+  "asstrecordingengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "audio": [
+   "Ton",
+   "technik"
+  ],
+  "audioengineer": [
+   "Toningenieur",
+   "technik"
+  ],
+  "audiorecordingengineer": [
+   "Aufnahme",
+   "technik"
+  ],
+  "author": [
+   "Text",
+   "komposition"
+  ],
+  "b3organ": [
+   "Orgel",
+   "musik"
+  ],
+  "backgroundvocal": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "backgroundvocalist": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "backgroundvocals": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "backingband": [
+   "Band",
+   "musik"
+  ],
+  "backingvocal": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "backingvocals": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "balance": [
+   "Klangregie",
+   "technik"
+  ],
+  "balanceengineer": [
+   "Klangregie",
+   "technik"
+  ],
+  "band": [
+   "Band",
+   "musik"
+  ],
+  "bandleader": [
+   "Bandleader",
+   "musik"
+  ],
+  "banjo": [
+   "Banjo",
+   "musik"
+  ],
+  "baritone": [
+   "Bariton",
+   "musik"
+  ],
+  "baritoneguitar": [
+   "Baritongitarre",
+   "musik"
+  ],
+  "baritonesax": [
+   "Baritonsaxofon",
+   "musik"
+  ],
+  "baritonesaxophone": [
+   "Baritonsaxofon",
+   "musik"
+  ],
+  "baritonevocals": [
+   "Bariton",
+   "musik"
+  ],
+  "bass": [
+   "Bass",
+   "musik"
+  ],
+  "bassclarinet": [
+   "Bassklarinette",
+   "musik"
+  ],
+  "bassguitar": [
+   "Bassgitarre",
+   "musik"
+  ],
+  "bassharmonica": [
+   "Bassmundharmonika",
+   "musik"
+  ],
+  "bassist": [
+   "Bass",
+   "musik"
+  ],
+  "bassoon": [
+   "Fagott",
+   "musik"
+  ],
+  "basssynthesizer": [
+   "Bass-Synthesizer",
+   "musik"
+  ],
+  "basstrombone": [
+   "Bassposaune",
+   "musik"
+  ],
+  "bassvocal": [
+   "Bass (Gesang)",
+   "musik"
+  ],
+  "bassvocals": [
+   "Bass (Gesang)",
+   "musik"
+  ],
+  "bassvoice": [
+   "Bass (Gesang)",
+   "musik"
+  ],
+  "beats": [
+   "Drumcomputer",
+   "musik"
+  ],
+  "bells": [
+   "Glocken",
+   "musik"
+  ],
+  "bluesharp": [
+   "Mundharmonika",
+   "musik"
+  ],
+  "bongos": [
+   "Bongos",
+   "musik"
+  ],
+  "booklet": [
+   "Begleittext",
+   "gestaltung"
+  ],
+  "bouzouki": [
+   "Bouzouki",
+   "musik"
+  ],
+  "brass": [
+   "Bläser",
+   "musik"
+  ],
+  "cajn": [
+   "Cajón",
+   "musik"
+  ],
+  "cajon": [
+   "Cajón",
+   "musik"
+  ],
+  "cavaquinho": [
+   "Cavaquinho",
+   "musik"
+  ],
+  "celesta": [
+   "Celesta",
+   "musik"
+  ],
+  "cello": [
+   "Cello",
+   "musik"
+  ],
+  "cellos": [
+   "Cello",
+   "musik"
+  ],
+  "chimes": [
+   "Glocken",
+   "musik"
+  ],
+  "choir": [
+   "Chor",
+   "musik"
+  ],
+  "choirdirector": [
+   "Chorleitung",
+   "musik"
+  ],
+  "choirmaster": [
+   "Chorleitung",
+   "musik"
+  ],
+  "choirvocals": [
+   "Chor",
+   "musik"
+  ],
+  "chorus": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "chorusmaster": [
+   "Chorleitung",
+   "musik"
+  ],
+  "chorusvocals": [
+   "Chor",
+   "musik"
+  ],
+  "claps": [
+   "Handclaps",
+   "musik"
+  ],
+  "clarinet": [
+   "Klarinette",
+   "musik"
+  ],
+  "classicalguitar": [
+   "Klassische Gitarre",
+   "musik"
+  ],
+  "clavinet": [
+   "Clavinet",
+   "musik"
+  ],
+  "compilation": [
+   "Zusammenstellung",
+   "produktion"
+  ],
+  "compilationproducer": [
+   "Zusammenstellung",
+   "produktion"
+  ],
+  "compiled": [
+   "Zusammenstellung",
+   "produktion"
+  ],
+  "compiler": [
+   "Zusammenstellung",
+   "produktion"
+  ],
+  "composed": [
+   "Komposition",
+   "komposition"
+  ],
+  "composer": [
+   "Komposition",
+   "komposition"
+  ],
+  "composerlyricist": [
+   "Text und Musik",
+   "komposition"
+  ],
+  "composition": [
+   "Komposition",
+   "komposition"
+  ],
+  "concept": [
+   "Art Direction",
+   "gestaltung"
+  ],
+  "concertmaster": [
+   "Konzertmeister",
+   "musik"
+  ],
+  "conducted": [
+   "Dirigent",
+   "musik"
+  ],
+  "conductor": [
+   "Dirigent",
+   "musik"
+  ],
+  "conga": [
+   "Congas",
+   "musik"
+  ],
+  "congas": [
+   "Congas",
+   "musik"
+  ],
+  "contrabass": [
+   "Kontrabass",
+   "musik"
+  ],
+  "contralto": [
+   "Alt",
+   "musik"
+  ],
+  "coproduced": [
+   "Koproduktion",
+   "produktion"
+  ],
+  "coproducer": [
+   "Koproduktion",
+   "produktion"
+  ],
+  "costumedesigner": [
+   "Styling",
+   "gestaltung"
+  ],
+  "cover": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "coverart": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "coverdesign": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "coverphoto": [
+   "Fotografie",
+   "gestaltung"
+  ],
+  "cowbell": [
+   "Kuhglocke",
+   "musik"
+  ],
+  "creativedirection": [
+   "Art Direction",
+   "gestaltung"
+  ],
+  "creativedirector": [
+   "Art Direction",
+   "gestaltung"
+  ],
+  "cymbal": [
+   "Becken",
+   "musik"
+  ],
+  "cymbals": [
+   "Becken",
+   "musik"
+  ],
+  "design": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "designconcept": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "designer": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "designillustration": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "didgeridoo": [
+   "Didgeridoo",
+   "musik"
+  ],
+  "digitaleditingengineer": [
+   "Schnitt",
+   "technik"
+  ],
+  "directed": [
+   "Leitung",
+   "produktion"
+  ],
+  "director": [
+   "Leitung",
+   "produktion"
+  ],
+  "dj": [
+   "Turntables",
+   "musik"
+  ],
+  "djembe": [
+   "Djembe",
+   "musik"
+  ],
+  "dobro": [
+   "Resonatorgitarre",
+   "musik"
+  ],
+  "doublebass": [
+   "Kontrabass",
+   "musik"
+  ],
+  "drawings": [
+   "Illustration",
+   "gestaltung"
+  ],
+  "drumkit": [
+   "Schlagzeug",
+   "musik"
+  ],
+  "drummachine": [
+   "Drumcomputer",
+   "musik"
+  ],
+  "drummer": [
+   "Schlagzeug",
+   "musik"
+  ],
+  "drumprogrammer": [
+   "Drumcomputer",
+   "musik"
+  ],
+  "drumprogramming": [
+   "Drumcomputer",
+   "musik"
+  ],
+  "drums": [
+   "Schlagzeug",
+   "musik"
+  ],
+  "drumsdrumset": [
+   "Schlagzeug",
+   "musik"
+  ],
+  "drumset": [
+   "Schlagzeug",
+   "musik"
+  ],
+  "dulcimer": [
+   "Dulcimer",
+   "musik"
+  ],
+  "edited": [
+   "Schnitt",
+   "technik"
+  ],
+  "editing": [
+   "Schnitt",
+   "technik"
+  ],
+  "editor": [
+   "Schnitt",
+   "technik"
+  ],
+  "effects": [
+   "Elektronik",
+   "musik"
+  ],
+  "electricbass": [
+   "E-Bass",
+   "musik"
+  ],
+  "electricbassguitar": [
+   "E-Bass",
+   "musik"
+  ],
+  "electricguitar": [
+   "E-Gitarre",
+   "musik"
+  ],
+  "electricpiano": [
+   "E-Piano",
+   "musik"
+  ],
+  "electronicdrums": [
+   "Elektronische Drums",
+   "musik"
+  ],
+  "electronicinstruments": [
+   "Elektronik",
+   "musik"
+  ],
+  "electronics": [
+   "Elektronik",
+   "musik"
+  ],
+  "engineer": [
+   "Toningenieur",
+   "technik"
+  ],
+  "engineerassistant": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "ensemble": [
+   "Orchester",
+   "musik"
+  ],
+  "executiveproducer": [
+   "Ausführende Produktion",
+   "produktion"
+  ],
+  "executiveproduction": [
+   "Ausführende Produktion",
+   "produktion"
+  ],
+  "farfisaorgan": [
+   "Orgel",
+   "musik"
+  ],
+  "featured": [
+   "Gast",
+   "musik"
+  ],
+  "featuredartist": [
+   "Gast",
+   "musik"
+  ],
+  "featuring": [
+   "Gast",
+   "musik"
+  ],
+  "fenderrhodes": [
+   "E-Piano",
+   "musik"
+  ],
+  "fiddle": [
+   "Violine",
+   "musik"
+  ],
+  "flugelhorn": [
+   "Flügelhorn",
+   "musik"
+  ],
+  "flute": [
+   "Flöte",
+   "musik"
+  ],
+  "flutes": [
+   "Flöte",
+   "musik"
+  ],
+  "flügelhorn": [
+   "Flügelhorn",
+   "musik"
+  ],
+  "frenchhorn": [
+   "Horn",
+   "musik"
+  ],
+  "glockenspiel": [
+   "Glockenspiel",
+   "musik"
+  ],
+  "gong": [
+   "Gong",
+   "musik"
+  ],
+  "grandpiano": [
+   "Klavier",
+   "musik"
+  ],
+  "graphicdesign": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "graphics": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "guest": [
+   "Gast",
+   "musik"
+  ],
+  "guitar": [
+   "Gitarre",
+   "musik"
+  ],
+  "guitarfamily": [
+   "Gitarre",
+   "musik"
+  ],
+  "guitarist": [
+   "Gitarre",
+   "musik"
+  ],
+  "guitars": [
+   "Gitarre",
+   "musik"
+  ],
+  "hair": [
+   "Styling",
+   "gestaltung"
+  ],
+  "hammond": [
+   "Hammondorgel",
+   "musik"
+  ],
+  "hammondb3": [
+   "Hammondorgel",
+   "musik"
+  ],
+  "hammondorgan": [
+   "Hammondorgel",
+   "musik"
+  ],
+  "handclaps": [
+   "Handclaps",
+   "musik"
+  ],
+  "harmonica": [
+   "Mundharmonika",
+   "musik"
+  ],
+  "harmonyvocals": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "harp": [
+   "Harfe",
+   "musik"
+  ],
+  "harpharmonica": [
+   "Mundharmonika",
+   "musik"
+  ],
+  "harpsichord": [
+   "Cembalo",
+   "musik"
+  ],
+  "horn": [
+   "Horn",
+   "musik"
+  ],
+  "hornarrangements": [
+   "Bläserarrangement",
+   "komposition"
+  ],
+  "hornarranger": [
+   "Bläserarrangement",
+   "komposition"
+  ],
+  "horns": [
+   "Bläser",
+   "musik"
+  ],
+  "hornsarranger": [
+   "Bläserarrangement",
+   "komposition"
+  ],
+  "hornsection": [
+   "Bläser",
+   "musik"
+  ],
+  "illustrated": [
+   "Illustration",
+   "gestaltung"
+  ],
+  "illustration": [
+   "Illustration",
+   "gestaltung"
+  ],
+  "illustrations": [
+   "Illustration",
+   "gestaltung"
+  ],
+  "instrument": [
+   "Instrumente",
+   "musik"
+  ],
+  "instrumentation": [
+   "Instrumente",
+   "musik"
+  ],
+  "instruments": [
+   "Instrumente",
+   "musik"
+  ],
+  "kalimba": [
+   "Kalimba",
+   "musik"
+  ],
+  "keyboard": [
+   "Keyboards",
+   "musik"
+  ],
+  "keyboards": [
+   "Keyboards",
+   "musik"
+  ],
+  "keys": [
+   "Keyboards",
+   "musik"
+  ],
+  "lacquercut": [
+   "Lackschnitt",
+   "technik"
+  ],
+  "lacquercutting": [
+   "Lackschnitt",
+   "technik"
+  ],
+  "lapsteel": [
+   "Steelgitarre",
+   "musik"
+  ],
+  "lapsteelguitar": [
+   "Lap Steel",
+   "musik"
+  ],
+  "layout": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "leader": [
+   "Bandleader",
+   "musik"
+  ],
+  "leaderorchestra": [
+   "Konzertmeister",
+   "musik"
+  ],
+  "leadguitar": [
+   "Leadgitarre",
+   "musik"
+  ],
+  "leadvocal": [
+   "Leadgesang",
+   "musik"
+  ],
+  "leadvocalist": [
+   "Leadgesang",
+   "musik"
+  ],
+  "leadvocals": [
+   "Leadgesang",
+   "musik"
+  ],
+  "leadvoice": [
+   "Leadgesang",
+   "musik"
+  ],
+  "lettering": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "librettist": [
+   "Text",
+   "komposition"
+  ],
+  "linernotes": [
+   "Begleittext",
+   "gestaltung"
+  ],
+  "loops": [
+   "Loops",
+   "musik"
+  ],
+  "lyricist": [
+   "Text",
+   "komposition"
+  ],
+  "lyrics": [
+   "Text",
+   "komposition"
+  ],
+  "makeup": [
+   "Styling",
+   "gestaltung"
+  ],
+  "mandolin": [
+   "Mandoline",
+   "musik"
+  ],
+  "maracas": [
+   "Maracas",
+   "musik"
+  ],
+  "marimba": [
+   "Marimba",
+   "musik"
+  ],
+  "mastered": [
+   "Mastering",
+   "technik"
+  ],
+  "masterer": [
+   "Mastering",
+   "technik"
+  ],
+  "mastering": [
+   "Mastering",
+   "technik"
+  ],
+  "masteringengineer": [
+   "Mastering",
+   "technik"
+  ],
+  "mc": [
+   "Rap",
+   "musik"
+  ],
+  "mellotron": [
+   "Mellotron",
+   "musik"
+  ],
+  "melodica": [
+   "Melodica",
+   "musik"
+  ],
+  "membranophone": [
+   "Perkussion",
+   "musik"
+  ],
+  "mezzosoprano": [
+   "Mezzosopran",
+   "musik"
+  ],
+  "mezzosopranovocals": [
+   "Mezzosopran",
+   "musik"
+  ],
+  "mix": [
+   "Mischung",
+   "technik"
+  ],
+  "mixassistant": [
+   "Misch-Assistenz",
+   "technik"
+  ],
+  "mixed": [
+   "Mischung",
+   "technik"
+  ],
+  "mixengineer": [
+   "Mischung",
+   "technik"
+  ],
+  "mixer": [
+   "Mischung",
+   "technik"
+  ],
+  "mixing": [
+   "Mischung",
+   "technik"
+  ],
+  "mixingengineer": [
+   "Mischung",
+   "technik"
+  ],
+  "mixingsecondengineer": [
+   "Misch-Assistenz",
+   "technik"
+  ],
+  "moog": [
+   "Synthesizer",
+   "musik"
+  ],
+  "multiinstrumentalist": [
+   "Instrumente",
+   "musik"
+  ],
+  "music": [
+   "Komposition",
+   "komposition"
+  ],
+  "musicaldirector": [
+   "Musikalische Leitung",
+   "musik"
+  ],
+  "musicdirector": [
+   "Musikalische Leitung",
+   "musik"
+  ],
+  "musician": [
+   "Interpret",
+   "musik"
+  ],
+  "musicproduction": [
+   "Produktion",
+   "produktion"
+  ],
+  "narrator": [
+   "Sprechstimme",
+   "musik"
+  ],
+  "notes": [
+   "Begleittext",
+   "gestaltung"
+  ],
+  "nylonstringguitar": [
+   "Klassische Gitarre",
+   "musik"
+  ],
+  "oboe": [
+   "Oboe",
+   "musik"
+  ],
+  "orchestra": [
+   "Orchester",
+   "musik"
+  ],
+  "orchestrated": [
+   "Orchestrierung",
+   "komposition"
+  ],
+  "orchestration": [
+   "Orchestrierung",
+   "komposition"
+  ],
+  "orchestrator": [
+   "Orchestrierung",
+   "komposition"
+  ],
+  "organ": [
+   "Orgel",
+   "musik"
+  ],
+  "otherinstruments": [
+   "Weitere Instrumente",
+   "musik"
+  ],
+  "othervocals": [
+   "Begleitgesang",
+   "musik"
+  ],
+  "packagedesign": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "packaging": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "painting": [
+   "Illustration",
+   "gestaltung"
+  ],
+  "pedalsteel": [
+   "Steelgitarre",
+   "musik"
+  ],
+  "pedalsteelguitar": [
+   "Steelgitarre",
+   "musik"
+  ],
+  "percussion": [
+   "Perkussion",
+   "musik"
+  ],
+  "percussionist": [
+   "Perkussion",
+   "musik"
+  ],
+  "performance": [
+   "Interpret",
+   "musik"
+  ],
+  "performancearranger": [
+   "Arrangement",
+   "komposition"
+  ],
+  "performer": [
+   "Interpret",
+   "musik"
+  ],
+  "performingensemble": [
+   "Orchester",
+   "musik"
+  ],
+  "performingorchestra": [
+   "Orchester",
+   "musik"
+  ],
+  "photo": [
+   "Fotografie",
+   "gestaltung"
+  ],
+  "photographer": [
+   "Fotografie",
+   "gestaltung"
+  ],
+  "photography": [
+   "Fotografie",
+   "gestaltung"
+  ],
+  "photos": [
+   "Fotografie",
+   "gestaltung"
+  ],
+  "piano": [
+   "Klavier",
+   "musik"
+  ],
+  "pipeorgan": [
+   "Orgel",
+   "musik"
+  ],
+  "produced": [
+   "Produktion",
+   "produktion"
+  ],
+  "producer": [
+   "Produktion",
+   "produktion"
+  ],
+  "production": [
+   "Produktion",
+   "produktion"
+  ],
+  "productionassistant": [
+   "Produktionsassistenz",
+   "produktion"
+  ],
+  "programmed": [
+   "Programmierung",
+   "musik"
+  ],
+  "programmer": [
+   "Programmierung",
+   "musik"
+  ],
+  "programming": [
+   "Programmierung",
+   "musik"
+  ],
+  "projectdirector": [
+   "Leitung",
+   "produktion"
+  ],
+  "rap": [
+   "Rap",
+   "musik"
+  ],
+  "rapper": [
+   "Rap",
+   "musik"
+  ],
+  "recorded": [
+   "Aufnahme",
+   "technik"
+  ],
+  "recorder": [
+   "Blockflöte",
+   "musik"
+  ],
+  "recording": [
+   "Aufnahme",
+   "technik"
+  ],
+  "recordingarranger": [
+   "Arrangement",
+   "komposition"
+  ],
+  "recordingengineer": [
+   "Aufnahme",
+   "technik"
+  ],
+  "recordingproducer": [
+   "Produktion",
+   "produktion"
+  ],
+  "recordingsecondengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "recordingtechnician": [
+   "Aufnahme",
+   "technik"
+  ],
+  "reeds": [
+   "Bläser",
+   "musik"
+  ],
+  "reissue": [
+   "Wiederveröffentlichung",
+   "produktion"
+  ],
+  "reissueproducer": [
+   "Wiederveröffentlichung",
+   "produktion"
+  ],
+  "remaster": [
+   "Remastering",
+   "technik"
+  ],
+  "remastered": [
+   "Remastering",
+   "technik"
+  ],
+  "remastering": [
+   "Remastering",
+   "technik"
+  ],
+  "remasteringengineer": [
+   "Remastering",
+   "technik"
+  ],
+  "remix": [
+   "Remix",
+   "produktion"
+  ],
+  "remixed": [
+   "Remix",
+   "produktion"
+  ],
+  "remixer": [
+   "Remix",
+   "produktion"
+  ],
+  "remixingengineer": [
+   "Remix",
+   "produktion"
+  ],
+  "resonatorguitar": [
+   "Resonatorgitarre",
+   "musik"
+  ],
+  "restoration": [
+   "Restaurierung",
+   "technik"
+  ],
+  "restored": [
+   "Restaurierung",
+   "technik"
+  ],
+  "rhodes": [
+   "E-Piano",
+   "musik"
+  ],
+  "rhodespiano": [
+   "E-Piano",
+   "musik"
+  ],
+  "rhythmguitar": [
+   "Rhythmusgitarre",
+   "musik"
+  ],
+  "sampler": [
+   "Sampler",
+   "musik"
+  ],
+  "samples": [
+   "Sampler",
+   "musik"
+  ],
+  "sampling": [
+   "Sampler",
+   "musik"
+  ],
+  "sax": [
+   "Saxofon",
+   "musik"
+  ],
+  "saxophone": [
+   "Saxofon",
+   "musik"
+  ],
+  "saxophones": [
+   "Saxofon",
+   "musik"
+  ],
+  "saxophoneshorns": [
+   "Bläser",
+   "musik"
+  ],
+  "scratches": [
+   "Turntables",
+   "musik"
+  ],
+  "scratching": [
+   "Turntables",
+   "musik"
+  ],
+  "secondengineer": [
+   "Aufnahme-Assistenz",
+   "technik"
+  ],
+  "shaker": [
+   "Maracas",
+   "musik"
+  ],
+  "singer": [
+   "Gesang",
+   "musik"
+  ],
+  "sitar": [
+   "Sitar",
+   "musik"
+  ],
+  "sleeve": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "sleevedesign": [
+   "Gestaltung",
+   "gestaltung"
+  ],
+  "sleevenotes": [
+   "Begleittext",
+   "gestaltung"
+  ],
+  "slideguitar": [
+   "Slidegitarre",
+   "musik"
+  ],
+  "solo": [
+   "Solist",
+   "musik"
+  ],
+  "soloist": [
+   "Solist",
+   "musik"
+  ],
+  "songwriter": [
+   "Songwriting",
+   "komposition"
+  ],
+  "songwriting": [
+   "Songwriting",
+   "komposition"
+  ],
+  "soprano": [
+   "Sopran",
+   "musik"
+  ],
+  "sopranosax": [
+   "Sopransaxofon",
+   "musik"
+  ],
+  "sopranosaxophone": [
+   "Sopransaxofon",
+   "musik"
+  ],
+  "sopranovocals": [
+   "Sopran",
+   "musik"
+  ],
+  "sound": [
+   "Ton",
+   "technik"
+  ],
+  "sounddesign": [
+   "Ton",
+   "technik"
+  ],
+  "sounddesigner": [
+   "Ton",
+   "technik"
+  ],
+  "soundeffects": [
+   "Elektronik",
+   "musik"
+  ],
+  "soundengineer": [
+   "Toningenieur",
+   "technik"
+  ],
+  "sounds": [
+   "Elektronik",
+   "musik"
+  ],
+  "spanishguitar": [
+   "Klassische Gitarre",
+   "musik"
+  ],
+  "speech": [
+   "Sprechstimme",
+   "musik"
+  ],
+  "spokenvocals": [
+   "Sprechstimme",
+   "musik"
+  ],
+  "spokenword": [
+   "Sprechstimme",
+   "musik"
+  ],
+  "steeldrums": [
+   "Steel Drums",
+   "musik"
+  ],
+  "steelguitar": [
+   "Steelgitarre",
+   "musik"
+  ],
+  "stringarrangements": [
+   "Streicherarrangement",
+   "komposition"
+  ],
+  "stringarranger": [
+   "Streicherarrangement",
+   "komposition"
+  ],
+  "stringquartet": [
+   "Streichquartett",
+   "musik"
+  ],
+  "strings": [
+   "Streicher",
+   "musik"
+  ],
+  "stringsarranger": [
+   "Streicherarrangement",
+   "komposition"
+  ],
+  "stringsection": [
+   "Streicher",
+   "musik"
+  ],
+  "studioengineer": [
+   "Toningenieur",
+   "technik"
+  ],
+  "styling": [
+   "Styling",
+   "gestaltung"
+  ],
+  "stylist": [
+   "Styling",
+   "gestaltung"
+  ],
+  "supervised": [
+   "Leitung",
+   "produktion"
+  ],
+  "supervisor": [
+   "Leitung",
+   "produktion"
+  ],
+  "synth": [
+   "Synthesizer",
+   "musik"
+  ],
+  "synthbass": [
+   "Bass-Synthesizer",
+   "musik"
+  ],
+  "synthesizer": [
+   "Synthesizer",
+   "musik"
+  ],
+  "synthesizers": [
+   "Synthesizer",
+   "musik"
+  ],
+  "tabla": [
+   "Tabla",
+   "musik"
+  ],
+  "talkingdrum": [
+   "Talking Drum",
+   "musik"
+  ],
+  "tambourine": [
+   "Tamburin",
+   "musik"
+  ],
+  "tapeop": [
+   "Bandmaschine",
+   "technik"
+  ],
+  "tapeoperator": [
+   "Bandmaschine",
+   "technik"
+  ],
+  "technician": [
+   "Toningenieur",
+   "technik"
+  ],
+  "tenor": [
+   "Tenor",
+   "musik"
+  ],
+  "tenorsax": [
+   "Tenorsaxofon",
+   "musik"
+  ],
+  "tenorsaxophone": [
+   "Tenorsaxofon",
+   "musik"
+  ],
+  "tenorvocals": [
+   "Tenor",
+   "musik"
+  ],
+  "text": [
+   "Text",
+   "komposition"
+  ],
+  "theremin": [
+   "Theremin",
+   "musik"
+  ],
+  "timbales": [
+   "Timbales",
+   "musik"
+  ],
+  "timpani": [
+   "Pauken",
+   "musik"
+  ],
+  "tinwhistle": [
+   "Tin Whistle",
+   "musik"
+  ],
+  "tonmeister": [
+   "Klangregie",
+   "technik"
+  ],
+  "tracking": [
+   "Aufnahme",
+   "technik"
+  ],
+  "trackingengineer": [
+   "Aufnahme",
+   "technik"
+  ],
+  "transfer": [
+   "Überspielung",
+   "technik"
+  ],
+  "transferred": [
+   "Überspielung",
+   "technik"
+  ],
+  "transverseflute": [
+   "Querflöte",
+   "musik"
+  ],
+  "trombone": [
+   "Posaune",
+   "musik"
+  ],
+  "trombones": [
+   "Posaune",
+   "musik"
+  ],
+  "trumpet": [
+   "Trompete",
+   "musik"
+  ],
+  "trumpets": [
+   "Trompete",
+   "musik"
+  ],
+  "tuba": [
+   "Tuba",
+   "musik"
+  ],
+  "tubularbells": [
+   "Glocken",
+   "musik"
+  ],
+  "turntable": [
+   "Turntables",
+   "musik"
+  ],
+  "turntables": [
+   "Turntables",
+   "musik"
+  ],
+  "twelvestringguitar": [
+   "Zwölfsaitige Gitarre",
+   "musik"
+  ],
+  "typography": [
+   "Artwork",
+   "gestaltung"
+  ],
+  "ukulele": [
+   "Ukulele",
+   "musik"
+  ],
+  "uprightbass": [
+   "Kontrabass",
+   "musik"
+  ],
+  "variousinstruments": [
+   "Weitere Instrumente",
+   "musik"
+  ],
+  "vibes": [
+   "Vibrafon",
+   "musik"
+  ],
+  "vibraphone": [
+   "Vibrafon",
+   "musik"
+  ],
+  "viola": [
+   "Viola",
+   "musik"
+  ],
+  "violas": [
+   "Viola",
+   "musik"
+  ],
+  "violin": [
+   "Violine",
+   "musik"
+  ],
+  "violins": [
+   "Violine",
+   "musik"
+  ],
+  "violoncello": [
+   "Cello",
+   "musik"
+  ],
+  "violone": [
+   "Violone",
+   "musik"
+  ],
+  "vocal": [
+   "Gesang",
+   "musik"
+  ],
+  "vocalarrangement": [
+   "Gesangsarrangement",
+   "komposition"
+  ],
+  "vocalarrangements": [
+   "Gesangsarrangement",
+   "komposition"
+  ],
+  "vocalarranger": [
+   "Gesangsarrangement",
+   "komposition"
+  ],
+  "vocalist": [
+   "Gesang",
+   "musik"
+  ],
+  "vocals": [
+   "Gesang",
+   "musik"
+  ],
+  "vocoder": [
+   "Vocoder",
+   "musik"
+  ],
+  "voice": [
+   "Gesang",
+   "musik"
+  ],
+  "wardrobe": [
+   "Styling",
+   "gestaltung"
+  ],
+  "whistle": [
+   "Tin Whistle",
+   "musik"
+  ],
+  "whistling": [
+   "Pfeifen",
+   "musik"
+  ],
+  "windinstruments": [
+   "Bläser",
+   "musik"
+  ],
+  "winds": [
+   "Bläser",
+   "musik"
+  ],
+  "woodwind": [
+   "Bläser",
+   "musik"
+  ],
+  "woodwinds": [
+   "Bläser",
+   "musik"
+  ],
+  "words": [
+   "Text",
+   "komposition"
+  ],
+  "wordsandmusic": [
+   "Text und Musik",
+   "komposition"
+  ],
+  "wordsmusic": [
+   "Text und Musik",
+   "komposition"
+  ],
+  "writer": [
+   "Songwriting",
+   "komposition"
+  ],
+  "writers": [
+   "Songwriting",
+   "komposition"
+  ],
+  "written": [
+   "Songwriting",
+   "komposition"
+  ],
+  "writtenby": [
+   "Songwriting",
+   "komposition"
+  ],
+  "wurlitzer": [
+   "E-Piano",
+   "musik"
+  ],
+  "wurlitzerelectricpiano": [
+   "E-Piano",
+   "musik"
+  ],
+  "xylophone": [
+   "Xylofon",
+   "musik"
+  ]
+ }
+}

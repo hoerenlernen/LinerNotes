@@ -49,7 +49,11 @@ def _v5(con):
                 "WHERE schluessel LIKE 'erstlauf_fertig:%' AND schluessel NOT LIKE 'erstlauf_fertig:%:%'")
 
 
-MIGRATIONEN = [_v1, _v2, _v3, _v4, _v5]
+def _v6(con):
+    """Mitwirkende je Titel: Tabelle mitwirkung (schema.sql)."""
+
+
+MIGRATIONEN = [_v1, _v2, _v3, _v4, _v5, _v6]
 VERSION = len(MIGRATIONEN)
 
 

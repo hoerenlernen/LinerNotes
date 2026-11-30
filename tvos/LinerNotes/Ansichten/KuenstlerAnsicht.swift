@@ -7,7 +7,8 @@
 //  Kopf mit „Alles abspielen" (Studioalben nach Jahr zuerst), darunter je
 //  Albumtyp eine Reihe, dann Top-Songs und Ähnliche Künstler (Last.fm, nur
 //  was in der Bibliothek liegt), Erscheint auf, Als Komponist. Leere
-//  Abschnitte entfallen. „Radio" und „Verwandte Künstler" kommen mit
+//  Abschnitte entfallen. „Spielt auf" (Stufe D): Alben anderer Künstler,
+//  auf denen die Person laut Tags mitspielt. „Radio" und „Verwandte Künstler" kommen mit
 //  Phase 3 bzw. 2 – bis dahin keine Knöpfe ohne Funktion.
 //
 
@@ -30,6 +31,7 @@ struct KuenstlerAnsicht: View {
                     lastfm(s)
                     if !s.erscheintAuf.isEmpty { reihe("Erscheint auf", s.erscheintAuf, mitKuenstler: true) }
                     if !s.alsKomponist.isEmpty { reihe("Als Komponist", s.alsKomponist, mitKuenstler: true) }
+                    if let sp = s.spieltAuf, !sp.isEmpty { reihe("Spielt auf", sp, mitKuenstler: true) }
                 }
                 .padding(.horizontal, 96).padding(.vertical, 40)
             } else if geladen {
@@ -58,11 +60,18 @@ struct KuenstlerAnsicht: View {
                 Text(albenText(s))
                     .font(Schrift.text(26))
                     .foregroundStyle(Farben.leise)
-                if zustand.steuerungAn && (s.anzahlAlben ?? 0) > 0 {
-                    Button("Alles abspielen") { zustand.kuenstlerAlles(s.id) }
-                        .buttonStyle(PillenStil(haupt: true))
-                        .padding(.top, 10)
+                HStack(spacing: 18) {
+                    if zustand.steuerungAn && (s.anzahlAlben ?? 0) > 0 {
+                        Button("Alles abspielen") { zustand.kuenstlerAlles(s.id) }
+                            .buttonStyle(PillenStil(haupt: true))
+                    }
+                    // dieselbe ID: auch als Musiker auf fremden Alben
+                    if !(s.spieltAuf ?? []).isEmpty {
+                        NavigationLink(value: Ziel.musiker(s.id)) { Text("Als Musiker") }
+                            .buttonStyle(PillenStil())
+                    }
                 }
+                .padding(.top, 10)
             }
         }
         .focusSection()
@@ -163,6 +172,8 @@ struct AlbumKarte: View {
     let karte: Albumkarte
     var mitKuenstler = false
     var kante: CGFloat = 260
+    /// zusätzliche Angabe in der Unterzeile (Musikerseite: „3 Titel")
+    var zusatz: String? = nil
 
     var body: some View {
         NavigationLink(value: Ziel.album(karte.albumId)) {
@@ -220,6 +231,7 @@ struct AlbumKarte: View {
         var teile: [String] = []
         if mitKuenstler, let a = karte.artist { teile.append(a) }
         if let j = karte.jahr { teile.append(String(j)) }
+        if let z = zusatz { teile.append(z) }
         return teile.joined(separator: " · ")
     }
 }

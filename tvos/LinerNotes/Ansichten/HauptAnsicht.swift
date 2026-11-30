@@ -102,6 +102,8 @@ struct Stapel<Inhalt: View>: View {
         case "kuenstler": return [.kuenstler(id)]
         case "album":     return [.album(id)]
         case "werk":      return [.werk(id)]
+        case "musiker":   return [.musiker(id)]
+        case "mitwirkende": return [.album(id), .mitwirkende(albumId: id, trackId: nil, titel: "")]
         default:          return []
         }
     }
@@ -116,6 +118,9 @@ struct Stapel<Inhalt: View>: View {
                     case .werk(let id):      WerkAnsicht(werkId: id)
                     case .genre(let g):      GenreAnsicht(genre: g)
                     case .jahrzehnt(let j):  GenreAnsicht(jahrzehnt: j)
+                    case .musiker(let id):   MusikerAnsicht(musikerId: id)
+                    case .mitwirkende(let a, let t, let titel):
+                        MitwirkendeAnsicht(albumId: a, trackId: t, titel: titel)
                     }
                 }
         }

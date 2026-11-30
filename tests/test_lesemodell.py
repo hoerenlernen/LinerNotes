@@ -130,7 +130,9 @@ class Regeln(unittest.TestCase):
         self.b.aufbauen()
         self.assertEqual(self.b.rollen("Johann Sebastian Bach"), [("Bach", "komponist", "tag")])
         self.assertIn(("Song", "komponist", "tag"), self.b.rollen("Paul McCartney"))
-        self.assertNotIn("unbekannter autor", self.b.kuenstler())
+        # Seit Stufe D ist der Songwriter als Person (Mitwirkung) eingetragen,
+        # bekommt aber keine Albumrolle und damit keine Kuenstlerseite.
+        self.assertEqual(self.b.rollen("Unbekannter Autor"), [])
         self.assertEqual(self.b.rollen("Carole King"), [("Mine", "album", "tag")])
 
     def test_sortname(self):

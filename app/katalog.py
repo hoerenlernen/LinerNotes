@@ -15,6 +15,7 @@ Lesemodell auf (lesemodell.py: kuenstler, album_kuenstler).
 - Jahr: Originaljahr aus `originaldate`/`originalyear`, sonst Ausgabejahr.
 """
 import json
+import collections
 import re
 
 import lesemodell
@@ -181,7 +182,20 @@ def kuenstler(con, kuenstler_id):
             **kuenstler_extern.fuer_seite(con, kopf[0], kopf[1]),
             "werke": gruppen,
             "erscheint_auf": [k for k in rollen["gast"] if k["album_id"] not in eigene],
+            "spielt_auf": _spielt_auf(con, kopf[0], eigene | {k["album_id"] for k in rollen["gast"]}),
             "als_komponist": [k for k in rollen["komponist"] if k["album_id"] not in eigene]}
+
+
+def _spielt_auf(con, kid, ausser):
+    """Alben anderer Künstler, auf denen die Person als Musiker mitwirkt."""
+    ids = [r[0] for r in con.execute(
+        "SELECT DISTINCT t.album_id FROM mitwirkung m JOIN track t ON t.id = m.track_id "
+        "WHERE m.kuenstler_id = ? AND m.gruppe = 'musik'", (kid,)) if r[0] not in ausser]
+    if not ids:
+        return []
+    karten = _karten(con, con.execute(_KARTE + "WHERE a.id IN (%s)" % ",".join("?" * len(ids)), ids))
+    karten.sort(key=lambda k: (k.get("jahr") or 9999, (k.get("album") or "").casefold()))
+    return werke_zusammenfassen(con, karten)
 
 
 def _titel_schluessel(album):
@@ -209,13 +223,13 @@ def album(con, album_id):
     typ, quelle = albumtyp(titel, sampler=not eigene)
 
     tracks = []
-    for disc, nr, t, d, ttj, pfad in con.execute(
-            "SELECT disc, nr, titel, dauer_s, tags_json, pfad FROM track WHERE album_id = ? "
+    for tid, disc, nr, t, d, ttj, pfad in con.execute(
+            "SELECT id, disc, nr, titel, dauer_s, tags_json, pfad FROM track WHERE album_id = ? "
             "ORDER BY COALESCE(disc, 1), COALESCE(nr, 0), pfad", (aid,)):
         tt = _tags(ttj)
         # pfad (relativ zur Bibliothek) nur als Schluessel fuer die Merkliste,
         # wie bei der Trackliste des laufenden Albums.
-        eintrag = {"disc": disc or 1, "nr": nr, "titel": t, "dauer_s": d, "pfad": pfad}
+        eintrag = {"track_id": tid, "disc": disc or 1, "nr": nr, "titel": t, "dauer_s": d, "pfad": pfad}
         ta = (tt.get("artist") or [None])[0]
         if ta and lesemodell.schluessel(ta) != lesemodell.schluessel(artist):
             eintrag["artist"] = ta
@@ -223,6 +237,18 @@ def album(con, album_id):
 
     dr = con.execute("SELECT dr, dr_min, dr_max FROM dr_album WHERE album_id = ?",
                      (aid,)).fetchone()
+
+    # Mitwirkende: je Titel Musik + Komposition (Klassik: Dirigent, Orchester,
+    # Solisten zuerst), wer auf allen Titeln steht, einmal im Block darueber.
+    import mitwirkende
+    klassik = lesemodell.schluessel(genre or "") in {
+        lesemodell.schluessel(x) for x in lesemodell._liste("LINER_KOMPONIST_GENRES",
+                                                            lesemodell.KOMPONIST_GENRES_STANDARD)}
+    je_titel, auf_allen = mitwirkende.fuer_album(con, [t["track_id"] for t in tracks], klassik)
+    for t in tracks:
+        m = je_titel.get(t["track_id"])
+        if m and m["gesamt"]:
+            t["mitwirkende"] = m
 
     # Weitere Ausgaben: gleicher Albumkuenstler, gleicher Titel ohne Zusaetze
     # ("Remastered", "Deluxe" ...), gleiches Originaljahr - Fleetwood Mac 1968
@@ -257,7 +283,90 @@ def album(con, album_id):
             "typ": typ, "typ_quelle": quelle, "kuenstler": beteiligte,
             "discs": len({t["disc"] for t in tracks}) or 1, "tracks": tracks,
             "dr": {"dr": dr[0], "dr_min": dr[1], "dr_max": dr[2]} if dr else None,
+            "auf_allen_titeln": auf_allen,
             "ausgaben": ausgaben}
+
+
+def album_mitwirkende(con, album_id, track_id=None):
+    """Volle Liste nach Gruppe – für einen Titel oder das ganze Album."""
+    if track_id is not None:
+        ids = [r[0] for r in con.execute("SELECT id FROM track WHERE id = ? AND album_id = ?",
+                                          (track_id, album_id))]
+    else:
+        ids = [r[0] for r in con.execute("SELECT id FROM track WHERE album_id = ?", (album_id,))]
+    if not ids:
+        return None
+    import mitwirkende
+    return {"album_id": album_id, "track_id": track_id, "gruppen": mitwirkende.liste(con, ids)}
+
+
+def musiker(con, kid):
+    """Musikerseite: Rollen, Spielt auf, Oft zusammen mit. None ohne Mitwirkung."""
+    kopf = con.execute("SELECT id, name FROM kuenstler WHERE id = ?", (kid,)).fetchone()
+    if not kopf:
+        return None
+    zeilen = con.execute(
+        "SELECT m.track_id, t.album_id, m.rolle, m.gruppe FROM mitwirkung m "
+        "JOIN track t ON t.id = m.track_id WHERE m.kuenstler_id = ?", (kid,)).fetchall()
+    if not zeilen:
+        return None
+    import mitwirkende
+    rollen = collections.Counter()
+    titel_je_album = collections.defaultdict(set)
+    gruppen = collections.Counter()
+    for tid, aid, r, g in zeilen:
+        rollen[(r, g)] += 1
+        gruppen[g] += 1
+        titel_je_album[aid].add(tid)
+    haupt = [r for (r, g), _ in sorted(rollen.items(), key=lambda x: (
+        mitwirkende.GRUPPEN_RANG.get(x[0][1], 9), -x[1]))][:4]
+    eigene = {r[0] for r in con.execute(
+        "SELECT album_id FROM album_kuenstler WHERE kuenstler_id = ? AND rolle = 'album'", (kid,))}
+    fremd = [a for a in titel_je_album if a not in eigene]
+    karten = []
+    if fremd:
+        platz = ",".join("?" * len(fremd))
+        karten = _karten(con, con.execute(_KARTE + "WHERE a.id IN (%s)" % platz, fremd))
+        for k in karten:
+            k["titel_mit"] = len(titel_je_album[k["album_id"]])
+        karten.sort(key=lambda k: (k.get("jahr") or 9999, (k.get("album") or "").casefold()))
+    # oft zusammen mit: gemeinsame Titel in der Gruppe Musik
+    tids = list({z[0] for z in zeilen})
+    partner = collections.Counter()
+    rolle_von = {}
+    for i in range(0, len(tids), 900):
+        teil = tids[i:i + 900]
+        for pk, name, r, n in con.execute(
+                "SELECT m.kuenstler_id, k.name, m.rolle, count(DISTINCT m.track_id) FROM mitwirkung m "
+                "JOIN kuenstler k ON k.id = m.kuenstler_id WHERE m.gruppe = 'musik' AND m.kuenstler_id != ? "
+                "AND m.track_id IN (%s) GROUP BY m.kuenstler_id, m.rolle" % ",".join("?" * len(teil)),
+                [kid] + teil):
+            partner[(pk, name)] += n
+            if n > rolle_von.get(pk, ("", 0))[1]:
+                rolle_von[pk] = (r, n)
+    oft = [{"id": pk, "name": name, "rolle": rolle_von[pk][0], "gemeinsam": n}
+           for (pk, name), n in partner.most_common(12) if n >= 2]
+    return {"id": kopf[0], "name": kopf[1], "rollen": haupt,
+            "titel": len(tids), "alben": len(titel_je_album),
+            "eigene_alben": len(eigene), "kuenstlerseite": bool(eigene),
+            "spielt_auf": werke_zusammenfassen(con, karten) if karten else [],
+            "oft_zusammen_mit": oft,
+            "quellen": sorted({q.split(":", 1)[-1] for q, in con.execute(
+                "SELECT DISTINCT quelle FROM mitwirkung WHERE kuenstler_id = ?", (kid,))})}
+
+
+def musiker_titel(con, kid):
+    """Für „Alle Titel abspielen": Titel mit Musik-Rolle (sonst Komposition),
+    nach Albumjahr, Disc, Nummer -> [(album_id, disc, nr)]."""
+    for gruppe in ("musik", "komposition"):
+        z = con.execute(
+            "SELECT DISTINCT t.album_id, COALESCE(t.disc, 1), t.nr, a.jahr, a.album FROM mitwirkung m "
+            "JOIN track t ON t.id = m.track_id JOIN album a ON a.id = t.album_id "
+            "WHERE m.kuenstler_id = ? AND m.gruppe = ? "
+            "ORDER BY COALESCE(a.jahr, '9999'), a.album, 2, t.nr", (kid, gruppe)).fetchall()
+        if z:
+            return [(a, d, n) for a, d, n, _, _ in z]
+    return []
 
 
 def alben_fuer_alles(con, kuenstler_id):

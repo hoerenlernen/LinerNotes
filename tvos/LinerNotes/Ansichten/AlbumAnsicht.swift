@@ -8,10 +8,12 @@
 //  die Knöpfe; rechts die Titel. Auswahl eines Titels spielt das Album ab
 //  dort; langes Drücken: nur diesen Titel, als Nächstes, anhängen.
 //
-//  Mitwirkende je Titel (Entwurf) folgen mit Stufe D, sobald der Server
-//  sie liefert – bis dahin steht dort nur ein abweichender Interpret.
-//  „Albumtext" gibt es, solange dieses Album läuft (die Texte kommen mit
-//  dem Wiedergabezustand).
+//  Mitwirkende (Stufe D): je Titel eine Kurzzeile (Musik und Komposition,
+//  Klassik: Dirigent, Orchester, Solisten zuerst); hat der Titel den Fokus,
+//  stehen die Namen mit Rolle darunter. Nach rechts: „Mitwirkende" öffnet
+//  die volle Liste, dort führt jede Person zur Musikerseite. Wer auf allen
+//  Titeln steht, erscheint einmal über der Titelliste.
+//  „Albumtext" gibt es, wann immer das Album Text hat.
 //
 
 import SwiftUI
@@ -23,6 +25,7 @@ struct AlbumAnsicht: View {
     @State private var geladen = false
     @State private var texteOffen = false
     @State private var texte: Albumtexte?
+    @FocusState private var fokusTitel: String?
 
     var body: some View {
         Group {
@@ -33,6 +36,7 @@ struct AlbumAnsicht: View {
                         .focusSection()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
+                            if let alle = s.aufAllenTiteln, !alle.isEmpty { aufAllen(s, alle) }
                             titel(s)
                             if !s.ausgaben.isEmpty { ausgaben(s.ausgaben) }
                         }
@@ -58,6 +62,12 @@ struct AlbumAnsicht: View {
             // Prüfhaken (Simulator): `defaults write … texte_oeffnen 1`
             if UserDefaults.standard.bool(forKey: "texte_oeffnen"), !(texte?.eigene ?? []).isEmpty {
                 texteOffen = true
+            }
+            // Prüfhaken (Simulator): `defaults write … fokus_titel 2` fokussiert den 3. Titel
+            if let n = UserDefaults.standard.object(forKey: "fokus_titel") as? Int,
+               let t = seite?.tracks, n < t.count {
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                fokusTitel = t[n].id
             }
         }
         .fullScreenCover(isPresented: $texteOffen) {
@@ -157,18 +167,27 @@ struct AlbumAnsicht: View {
                                 .foregroundStyle(laeuft(s, t) ? Farben.akzent : Farben.titel)
                                 .lineLimit(1)
                             if laeuft(s, t) { LaeuftZeichen(spielt: zustand.jetzt.spieltAb) }
+                            Spacer(minLength: 12)
+                            Text(zeitText(t.dauerS))
+                                .font(Schrift.text(22).monospacedDigit())
+                                .foregroundStyle(Farben.leise)
                         }
                         if let a = t.artist {
                             Text(a).font(Schrift.text(21)).foregroundStyle(Farben.leise).lineLimit(1)
                         }
+                        if let m = t.mitwirkende, !m.kurz.isEmpty {
+                            if offen(t) {
+                                personen(m)
+                            } else {
+                                Text(kurzzeile(m)).font(Schrift.text(21))
+                                    .foregroundStyle(Farben.leise).lineLimit(1)
+                            }
+                        }
                     }
-                    Spacer(minLength: 12)
-                    Text(zeitText(t.dauerS))
-                        .font(Schrift.text(22).monospacedDigit())
-                        .foregroundStyle(Farben.leise)
                 }
             }
             .buttonStyle(ZeilenStil())
+            .focused($fokusTitel, equals: t.id)
             .contextMenu {
                 if zustand.steuerungAn, let nr = t.nr {
                     Button("Ab hier abspielen") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr) }
@@ -180,11 +199,89 @@ struct AlbumAnsicht: View {
                     Button(gemerkt(t) ? "Nicht mehr merken" : "Merken") { merken(pfad) }
                 }
             }
+            // nur an der Zeile mit Fokus: nach rechts zur vollen Liste
+            if offen(t), let m = t.mitwirkende, (m.gesamt ?? 0) > 0, let tid = t.trackId {
+                NavigationLink(value: Ziel.mitwirkende(albumId: s.albumId, trackId: tid, titel: t.titel ?? "")) {
+                    Text("Mitwirkende \(m.gesamt ?? 0) ›")
+                }
+                .buttonStyle(PillenStil(klein: true)).fixedSize()
+                .focused($fokusTitel, equals: "m-" + t.id)
+            }
             if let pfad = t.pfad {
                 HerzKnopf(an: gemerkt(t)) { merken(pfad) }
             }
             }
         }
+    }
+
+    private func offen(_ t: AlbumTrack) -> Bool {
+        fokusTitel == t.id || fokusTitel == "m-" + t.id
+    }
+
+    /// Kurzzeile: „Doyle Bramhall II (Gitarre) · Jack Walroth (Mundharmonika) +12"
+    private func kurzzeile(_ m: TitelMitwirkende) -> String {
+        var t = m.kurz.map { $0.rollen.isEmpty ? $0.name : "\($0.name) (\($0.rollen[0]))" }.joined(separator: " · ")
+        if let w = m.weitere, w > 0 { t += "  +\(w)" }
+        return t
+    }
+
+    /// Aufgeklappt (Fokus auf dem Titel): Namen mit Rolle, wie im Entwurf.
+    /// Namen in voller Länge; passen nicht alle, entfallen die hinteren
+    /// (die volle Liste liegt rechts).
+    private func personen(_ m: TitelMitwirkende) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array(stride(from: m.kurz.count, through: 1, by: -1)), id: \.self) { n in
+                HStack(spacing: 12) {
+                    ForEach(m.kurz.prefix(n)) { p in kachel(p) }
+                    let rest = (m.weitere ?? 0) + m.kurz.count - n
+                    if rest > 0 {
+                        Text("+\(rest)").font(Schrift.text(20, .semibold)).foregroundStyle(Farben.leise)
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    private func kachel(_ p: Person) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(p.name).font(Schrift.text(21, .semibold)).foregroundStyle(Farben.titel).lineLimit(1)
+            Text(p.rollenKurz).font(Schrift.text(17)).foregroundStyle(Farben.leise).lineLimit(1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Farben.blatt))
+    }
+
+    /// Wer auf allen Titeln steht – einmal, statt bei jedem Titel.
+    private func aufAllen(_ s: AlbumSeite, _ alle: [Person]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Auf allen Titeln").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                Spacer()
+            }
+            .padding(.leading, 24)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(alle) { p in
+                        NavigationLink(value: Ziel.musiker(p.id)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(Schrift.text(22, .semibold)).lineLimit(1)
+                                Text(p.rollenKurz).font(Schrift.text(18)).foregroundStyle(Farben.leise).lineLimit(1)
+                            }
+                        }
+                        .buttonStyle(PillenStil(klein: true))
+                    }
+                    NavigationLink(value: Ziel.mitwirkende(albumId: s.albumId, trackId: nil, titel: s.album ?? "")) {
+                        Text("Alle Mitwirkenden")
+                    }
+                    .buttonStyle(PillenStil(klein: true))
+                }
+                .padding(.vertical, 14).padding(.horizontal, 24)
+            }
+        }
+        .padding(.bottom, 18)
+        .focusSection()
     }
 
     /// Merkstatus: vom Server geladen, nach eigenem Umschalten lokal

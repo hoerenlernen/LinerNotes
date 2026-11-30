@@ -486,11 +486,14 @@ struct Albumkarte: Decodable, Identifiable, Hashable {
     var typ: String?
     var werkId: Int?
     var ausgaben: Int?
+    /// Musikerseite: auf wie vielen Titeln dieses Albums die Person mitwirkt.
+    var titelMit: Int?
 
     var id: Int { albumId }
 
     enum CodingKeys: String, CodingKey {
         case werkId = "werk_id"
+        case titelMit = "titel_mit"
         case ausgaben
         case album, artist, jahr, ausgabejahr, tracks, bits, samplerate, genre, typ
         case albumId = "album_id"
@@ -538,9 +541,11 @@ struct KuenstlerSeite: Decodable {
     var alsKomponist: [Albumkarte]
     var aehnlich: [AehnlicherKuenstler]?
     var topSongs: [TopSong]?
+    var spieltAuf: [Albumkarte]?
 
     enum CodingKeys: String, CodingKey {
         case id, name, werke, aehnlich
+        case spieltAuf = "spielt_auf"
         case anzahlAlben = "anzahl_alben"
         case erscheintAuf = "erscheint_auf"
         case alsKomponist = "als_komponist"
@@ -556,12 +561,80 @@ struct AlbumTrack: Decodable, Identifiable {
     var artist: String?
     var pfad: String?
     var gemerkt: Bool?
+    var trackId: Int?
+    var mitwirkende: TitelMitwirkende?
 
     var id: String { "\(disc)-\(nr ?? 0)-\(titel ?? "")" }
 
     enum CodingKeys: String, CodingKey {
-        case disc, nr, titel, artist, pfad, gemerkt
+        case disc, nr, titel, artist, pfad, gemerkt, mitwirkende
         case dauerS = "dauer_s"
+        case trackId = "track_id"
+    }
+}
+
+// MARK: - Mitwirkende (Stufe D)
+
+/// Eine Person mit ihren Rollen (deutsch) auf einem Titel oder Album.
+struct Person: Decodable, Identifiable, Hashable {
+    var id: Int
+    var name: String
+    var rollen: [String]
+    var gruppe: String?
+    var quellen: [String]?
+
+    /// "Gitarre, Gesang" – höchstens zwei Rollen für die Kurzanzeige.
+    var rollenKurz: String { rollen.prefix(2).joined(separator: ", ") }
+}
+
+struct TitelMitwirkende: Decodable, Hashable {
+    var kurz: [Person]
+    var weitere: Int?
+    var gesamt: Int?
+}
+
+/// GET /api/album/{id}/mitwirkende[?track_id=]
+struct MitwirkendenListe: Decodable {
+    struct Gruppe: Decodable, Identifiable {
+        var gruppe: String
+        var personen: [Person]
+        var id: String { gruppe }
+        var titel: String {
+            switch gruppe {
+            case "musik": return "Musik"
+            case "komposition": return "Komposition und Text"
+            case "produktion": return "Produktion"
+            case "technik": return "Aufnahme und Technik"
+            case "gestaltung": return "Gestaltung"
+            default: return "Weitere"
+            }
+        }
+    }
+    var gruppen: [Gruppe]
+}
+
+/// GET /api/musiker/{id}
+struct MusikerSeite: Decodable {
+    struct Partner: Decodable, Identifiable, Hashable {
+        var id: Int
+        var name: String
+        var rolle: String?
+        var gemeinsam: Int?
+    }
+    var id: Int
+    var name: String
+    var rollen: [String]
+    var titel: Int
+    var alben: Int
+    var kuenstlerseite: Bool?
+    var spieltAuf: [Albumkarte]
+    var oftZusammenMit: [Partner]
+    var quellen: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, rollen, titel, alben, kuenstlerseite, quellen
+        case spieltAuf = "spielt_auf"
+        case oftZusammenMit = "oft_zusammen_mit"
     }
 }
 
@@ -593,10 +666,12 @@ struct AlbumSeite: Decodable {
     var tracks: [AlbumTrack]
     var dr: AlbumDR?
     var ausgaben: [Albumkarte]
+    var aufAllenTiteln: [Person]?
 
     enum CodingKeys: String, CodingKey {
         case album, artist, jahr, genre, label, bits, samplerate, typ, kuenstler
         case discs, tracks, dr, ausgaben
+        case aufAllenTiteln = "auf_allen_titeln"
         case albumId = "album_id"
         case dauerS = "dauer_s"
         case anzahlTracks = "anzahl_tracks"
@@ -621,6 +696,9 @@ enum Ziel: Hashable {
     case werk(Int)
     case genre(String)
     case jahrzehnt(Int)
+    case musiker(Int)
+    /// volle Liste: Titel (trackId) oder ganzes Album (nil)
+    case mitwirkende(albumId: Int, trackId: Int?, titel: String)
 }
 
 // MARK: - Übersichten (Stufe C)

@@ -370,6 +370,10 @@ final class Zustand: ObservableObject {
         abspielBefehl(["werk_id": werkId, "modus": modus.rawValue], modus: modus, einzeln: false)
     }
 
+    func spielen(musikerId: Int, modus: Modus = .ersetzen) {
+        abspielBefehl(["musiker_id": musikerId, "modus": modus.rawValue], modus: modus, einzeln: false)
+    }
+
     func kuenstlerAlles(_ id: Int) {
         abspielBefehl(["kuenstler_id": id, "art": "alles", "modus": "ersetzen"],
                       modus: .ersetzen, einzeln: false)
@@ -438,6 +442,15 @@ final class Zustand: ObservableObject {
         try? await client.hole("api/kuenstler", KuenstlerListe.self,
                                abfrage: [URLQueryItem(name: "seite", value: String(seite)),
                                          URLQueryItem(name: "groesse", value: "200")])
+    }
+
+    func musikerLaden(_ id: Int) async -> MusikerSeite? {
+        try? await client.hole("api/musiker/\(id)", MusikerSeite.self)
+    }
+
+    func mitwirkendeLaden(albumId: Int, trackId: Int?) async -> MitwirkendenListe? {
+        try? await client.hole("api/album/\(albumId)/mitwirkende", MitwirkendenListe.self,
+                               abfrage: trackId.map { [URLQueryItem(name: "track_id", value: String($0))] } ?? [])
     }
 
     func werkLaden(_ id: Int) async -> WerkSeite? {

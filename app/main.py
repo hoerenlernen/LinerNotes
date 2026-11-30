@@ -1574,6 +1574,24 @@ def _albumtexte(con, album_id):
             "eigene": notes_mod.textbloecke(tags, z[0], z[1])}
 
 
+@app.get("/api/album/{album_id}/mitwirkende")
+async def api_album_mitwirkende(album_id: int, track_id: int = None):
+    """Volle Liste der Mitwirkenden nach Gruppe, für einen Titel (track_id)
+    oder das ganze Album. Herkunft je Person in "quellen" (Tag-Feld)."""
+    erg = await asyncio.to_thread(_katalog_lesen, katalog_mod.album_mitwirkende, album_id, track_id)
+    if erg is None:
+        return JSONResponse({"ok": False, "grund": "Nicht gefunden."}, status_code=404)
+    return JSONResponse(erg)
+
+
+@app.get("/api/musiker/{musiker_id}")
+async def api_musiker(musiker_id: int):
+    seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.musiker, musiker_id)
+    if seite is None:
+        return JSONResponse({"ok": False, "grund": "Keine Mitwirkung bekannt."}, status_code=404)
+    return JSONResponse(seite)
+
+
 @app.get("/api/album/{album_id}/texte")
 async def api_album_texte(album_id: int):
     """Textblöcke eines Albums (wie auf Es läuft), für "Albumtext" auf der
@@ -1683,10 +1701,38 @@ def _ausgabe_posten(con, album_id):
     return posten, gesamt
 
 
-def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False, werk_id=None):
+MUSIKER_HOECHSTENS = 500
+
+
+def _musiker_posten(con, musiker_id):
+    """Alle Titel einer Person (Musik, sonst Komposition), je Album einmal aufgelöst."""
+    titel = katalog_mod.musiker_titel(con, musiker_id)
+    if not titel:
+        return [], None, "Keine Titel mit dieser Person."
+    posten, fehlend, cache = [], 0, {}
+    for aid, disc, nr in titel[:MUSIKER_HOECHSTENS]:
+        if aid not in cache:
+            cache[aid] = aufl_mod.album_aufloesen(bibliothek, con, aid, MINIM_WURZEL)
+        p = aufl_mod.ab_position(cache[aid], disc, nr) if nr is not None else None
+        if p:
+            posten.append(p[0])
+        else:
+            fehlend += 1
+    teile = []
+    if fehlend and posten:
+        teile.append("%d Titel nicht abspielbar" % fehlend)
+    if len(titel) > MUSIKER_HOECHSTENS:
+        teile.append("die ersten %d von %d Titeln" % (MUSIKER_HOECHSTENS, len(titel)))
+    return posten, ", ".join(teile) or None, None
+
+
+def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False, werk_id=None,
+                    musiker_id=None):
     """Im Thread: Posten fuer /api/abspielen. -> (posten, hinweis, grund)."""
     con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
     try:
+        if musiker_id is not None:
+            return _musiker_posten(con, musiker_id)
         if werk_id is not None:
             album_id = werke_mod.haupt_album(con, werk_id)
             if album_id is None:
@@ -1733,6 +1779,7 @@ async def api_abspielen(request: Request):
     {"album_id": 12, "modus": "ersetzen"|"anhaengen", "ab": {"disc": 1, "nr": 3}}
     {"werk_id": 5, "modus": ...}                         Hauptausgabe des Werks
     {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
+    {"musiker_id": 9, "modus": ...}                      alle Titel, auf denen die Person spielt
     modus: ersetzen (Standard) | anhaengen (hinten) | als_naechstes (nach dem laufenden Titel)
     "einzeln": true zusammen mit "ab" spielt nur diesen einen Titel (Top-Songs).
     """
@@ -1753,6 +1800,7 @@ async def api_abspielen(request: Request):
     album_id = ganzzahl(daten.get("album_id"))
     kuenstler_id = ganzzahl(daten.get("kuenstler_id"))
     werk_id = ganzzahl(daten.get("werk_id"))
+    musiker_id = ganzzahl(daten.get("musiker_id"))
     ab = daten.get("ab") if isinstance(daten.get("ab"), dict) else None
     if ab is not None and (ganzzahl(ab.get("nr")) is None
                            or (ab.get("disc") is not None and ganzzahl(ab.get("disc")) is None)):
@@ -1761,16 +1809,16 @@ async def api_abspielen(request: Request):
     einzeln = daten.get("einzeln") is True
     if einzeln and ab is None:
         return JSONResponse({"ok": False, "grund": "einzeln braucht ab."}, status_code=400)
-    if sum(x is not None for x in (album_id, kuenstler_id, werk_id)) != 1:
-        return JSONResponse({"ok": False, "grund": "Genau eins von album_id, werk_id oder "
-                             "kuenstler_id angeben."}, status_code=400)
-    if werk_id is not None and ab is not None:
+    if sum(x is not None for x in (album_id, kuenstler_id, werk_id, musiker_id)) != 1:
+        return JSONResponse({"ok": False, "grund": "Genau eins von album_id, werk_id, "
+                             "kuenstler_id oder musiker_id angeben."}, status_code=400)
+    if (werk_id is not None or musiker_id is not None) and ab is not None:
         return JSONResponse({"ok": False, "grund": "ab gilt nur mit album_id."}, status_code=400)
     if kuenstler_id is not None and daten.get("art", "alles") != "alles":
         return JSONResponse({"ok": False, "grund": "Unbekannte Art."}, status_code=400)
     try:
         posten, hinweis, grund = await asyncio.to_thread(
-            _abspiel_posten, album_id, kuenstler_id, ab, einzeln, werk_id)
+            _abspiel_posten, album_id, kuenstler_id, ab, einzeln, werk_id, musiker_id)
     except Exception as e:
         log.warning("Auflösung fehlgeschlagen: %s", e)
         posten, hinweis, grund = [], None, "Auflösung fehlgeschlagen."
