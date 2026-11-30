@@ -1,6 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Goran Ristic and contributors
-"""Scrobbeln an Last.fm - fuer alles, was der Linn spielt.
+"""Scrobbeln an Last.fm und ListenBrainz - fuer alles, was der Linn spielt.
+
+Ziele: LINER_SCROBBELN_AN=lastfm,listenbrainz (beliebig viele, leer = aus;
+nicht gesetzt = lastfm wie bisher). Jede Wiedergabe steht EINMAL in der
+Tabelle `scrobble`, je Ziel gibt es eine Zeile in `scrobble_versand` mit
+eigenem Stand und eigenen Wiederholungen: faellt ListenBrainz aus, wartet
+nur dieser Teil, Last.fm geht weiter. Ein Ziel ohne Zugang sammelt nur -
+sobald der Zugang da ist, wird nachgesendet.
+
+Gezaehlt (Hoerzahlen) wird NICHT hier, sondern aus genau einer Quelle
+(LINER_HOERDATEN, siehe hoeren.py) - sonst stuende jede Wiedergabe doppelt.
 
 Warum dieser Dienst das tut und nicht Navidrome: Navidrome scrobbelt nur,
 was durch seine eigenen Clients laeuft (Feishin, play:sub, Amperfy). Der
@@ -31,8 +41,10 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -68,7 +80,25 @@ CREATE TABLE IF NOT EXISTS scrobble (
 );
 CREATE INDEX IF NOT EXISTS i_scrobble_offen
   ON scrobble(gesendet, zeitstempel);
+CREATE TABLE IF NOT EXISTS scrobble_versand (
+  scrobble_id  INTEGER NOT NULL,
+  ziel         TEXT NOT NULL,
+  erledigt     INTEGER NOT NULL DEFAULT 0,
+  versuche     INTEGER NOT NULL DEFAULT 0,
+  fehler       TEXT,
+  gesendet_um  INTEGER,
+  PRIMARY KEY (scrobble_id, ziel)
+);
+CREATE INDEX IF NOT EXISTS i_versand_offen ON scrobble_versand(ziel, erledigt);
 """
+
+# Spalten, die nach der ersten Fassung dazukamen (MBIDs fuer ListenBrainz).
+SPALTEN_SPAETER = (("release_mbid", "TEXT"), ("artist_mbids", "TEXT"))
+
+LB_BASIS = "https://api.listenbrainz.org"
+LB_STAPEL = 100              # ListenBrainz nimmt bis 1000 je Anfrage
+MAX_VERSUCHE = 12
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 # --------------------------------------------------------------------------
@@ -166,6 +196,143 @@ def stapel_senden(zugang, eintraege):
 
 
 # --------------------------------------------------------------------------
+# ListenBrainz-Protokoll (Submit-API, Token im Kopf)
+# --------------------------------------------------------------------------
+
+class LBFehler(Exception):
+    """Antwort von ListenBrainz mit HTTP-Status (400 = Eintrag ungueltig)."""
+
+    def __init__(self, status, text):
+        super().__init__("HTTP %s: %s" % (status, text[:160]))
+        self.status = status
+
+
+def _uuid(x):
+    x = (x or "").strip().lower()
+    return x if _UUID.match(x) else None
+
+
+def lb_listen(e, mit_zeit=True):
+    """Ein Eintrag der Warteschlange als ListenBrainz-Listen. MBIDs nur,
+    wenn sie wie MBIDs aussehen - ein ungueltiger Wert laesst ListenBrainz
+    die ganze Anfrage ablehnen."""
+    info = {"submission_client": "Liner Notes", "media_player": "Linn"}
+    if e.get("dauer_s"):
+        info["duration_ms"] = int(e["dauer_s"]) * 1000
+    if e.get("tracknummer"):
+        info["tracknumber"] = int(e["tracknummer"])
+    if _uuid(e.get("mbid")):
+        info["recording_mbid"] = _uuid(e["mbid"])
+    if _uuid(e.get("release_mbid")):
+        info["release_mbid"] = _uuid(e["release_mbid"])
+    kuenstler = [m for m in (_uuid(x) for x in (e.get("artist_mbids") or "").split(",")) if m]
+    if kuenstler:
+        info["artist_mbids"] = kuenstler
+    meta = {"artist_name": e["artist"], "track_name": e["titel"], "additional_info": info}
+    if e.get("album"):
+        meta["release_name"] = e["album"]
+    aus = {"track_metadata": meta}
+    if mit_zeit:
+        aus["listened_at"] = int(e["zeitstempel"])
+    return aus
+
+
+def lb_senden(token, art, listens, basis=LB_BASIS, timeout=25):
+    """art: single | import | playing_now. Wirft LBFehler bei HTTP-Fehlern."""
+    daten = json.dumps({"listen_type": art, "payload": listens}).encode("utf-8")
+    anfrage = urllib.request.Request(
+        basis.rstrip("/") + "/1/submit-listens", data=daten, method="POST",
+        headers={"Authorization": "Token " + token, "Content-Type": "application/json",
+                 "User-Agent": "liner-notes/1.0 (+lokal)"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=timeout) as antwort:
+            return json.loads(antwort.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as f:
+        try:
+            text = f.read().decode("utf-8", "replace")
+        except Exception:
+            text = ""
+        raise LBFehler(f.code, text) from None
+
+
+# --------------------------------------------------------------------------
+# Ziele
+# --------------------------------------------------------------------------
+
+class LastfmZiel:
+    name = "lastfm"
+    stapel = STAPEL
+
+    def __init__(self, zugang=None):
+        self.zugang = zugang or Zugang()
+
+    @property
+    def bereit(self):
+        return self.zugang.vollstaendig
+
+    def jetzt(self, j):
+        jetzt_melden(self.zugang, j["artist"], j["titel"], j.get("album"), j.get("dauer_s"))
+
+    def senden(self, eintraege):
+        """-> (angenommen, abgelehnt, gruende)"""
+        return stapel_senden(self.zugang, eintraege)
+
+
+class ListenbrainzZiel:
+    name = "listenbrainz"
+    stapel = LB_STAPEL
+
+    def __init__(self, token=None, basis=None):
+        self.token = (token if token is not None else os.environ.get("LISTENBRAINZ_TOKEN", "")).strip()
+        self.basis = basis or os.environ.get("LISTENBRAINZ_URL", LB_BASIS)
+
+    @property
+    def bereit(self):
+        return bool(self.token)
+
+    def jetzt(self, j):
+        lb_senden(self.token, "playing_now", [lb_listen(
+            {"artist": j["artist"], "titel": j["titel"], "album": j.get("album"),
+             "dauer_s": j.get("dauer_s")}, mit_zeit=False)], self.basis)
+
+    def senden(self, eintraege):
+        """Ganzer Stapel; lehnt ListenBrainz ihn als ungueltig ab (400),
+        einzeln nachsenden, damit ein kaputter Eintrag nicht alle aufhaelt."""
+        art = "single" if len(eintraege) == 1 else "import"
+        try:
+            lb_senden(self.token, art, [lb_listen(e) for e in eintraege], self.basis)
+            return len(eintraege), 0, []
+        except LBFehler as f:
+            if f.status != 400:
+                raise
+            if len(eintraege) == 1:
+                return 0, 1, ["%s: %s" % (eintraege[0]["titel"], f)]
+        ok, nein, gruende = 0, 0, []
+        for e in eintraege:
+            a, i, g = self.senden([e])
+            ok, nein, gruende = ok + a, nein + i, gruende + g
+        return ok, nein, gruende
+
+
+ZIELE = {"lastfm": LastfmZiel, "listenbrainz": ListenbrainzZiel}
+
+
+def ziele_aus_umgebung():
+    """LINER_SCROBBELN_AN lesen. Nicht gesetzt = lastfm (bisheriges
+    Verhalten), leer = aus. Unbekannte Namen werden gemeldet, nicht geraten."""
+    roh = os.environ.get("LINER_SCROBBELN_AN")
+    if roh is None:
+        roh = "lastfm"
+    aus = []
+    for n in [x.strip().lower() for x in roh.split(",") if x.strip()]:
+        if n in ZIELE and n not in [z.name for z in aus]:
+            aus.append(ZIELE[n]())
+        elif n not in ZIELE:
+            log.warning("LINER_SCROBBELN_AN: unbekanntes Ziel %r (bekannt: %s)", n, ", ".join(ZIELE))
+    return aus
+
+
+# --------------------------------------------------------------------------
 # Beobachtung des laufenden Titels
 # --------------------------------------------------------------------------
 
@@ -177,12 +344,28 @@ class Scrobbler:
     `abschicken()`, das in einem eigenen Thread laufen darf.
     """
 
-    def __init__(self, db_pfad, zugang=None):
+    def __init__(self, db_pfad, zugang=None, ziele=None):
         self.db_pfad = db_pfad
-        self.zugang = zugang or Zugang()
+        if ziele is None:
+            ziele = ziele_aus_umgebung()
+            if zugang is not None:
+                ziele = [LastfmZiel(zugang) if z.name == "lastfm" else z for z in ziele]
+        self.ziele = list(ziele)
         self.aktuell = None
         self.jetzt_offen = None      # was noch als „läuft gerade" zu melden ist
         self.anlegen()
+
+    @property
+    def zugang(self):
+        """Last.fm-Zugang (fuer Werkzeuge, die nur Last.fm kennen)."""
+        for z in self.ziele:
+            if z.name == "lastfm":
+                return z.zugang
+        return Zugang("", "", "")
+
+    @property
+    def bereit(self):
+        return any(z.bereit for z in self.ziele)
 
     # -- Datenbank ---------------------------------------------------------
 
@@ -195,21 +378,41 @@ class Scrobbler:
         try:
             with self._con() as con:
                 con.executescript(SCHEMA)
+                da = {r[1] for r in con.execute("PRAGMA table_info(scrobble)")}
+                for spalte, typ in SPALTEN_SPAETER:
+                    if spalte not in da:
+                        con.execute("ALTER TABLE scrobble ADD COLUMN %s %s" % (spalte, typ))
+                # Uebergang: was vor der Versandtabelle fuer Last.fm offen war,
+                # bleibt fuer Last.fm offen. Gesendetes bekommt keine neuen Ziele -
+                # die Vergangenheit kommt per Import, nicht per Nachsenden.
+                if any(z.name == "lastfm" for z in self.ziele):
+                    con.execute(
+                        "INSERT OR IGNORE INTO scrobble_versand (scrobble_id, ziel, versuche, fehler)"
+                        " SELECT id, 'lastfm', versuche, fehler FROM scrobble WHERE gesendet=0")
         except Exception as e:
             log.warning("Scrobble-Tabelle nicht anlegbar: %s", e)
 
-    def _einreihen(self, eintrag):
+    def _einreihen(self, eintrag, ziele=None):
+        """Eine Wiedergabe einreihen - fuer jedes Ziel (oder nur `ziele`)."""
+        namen = [z.name for z in self.ziele if ziele is None or z.name in ziele]
         try:
             with self._con() as con:
-                con.execute(
+                cur = con.execute(
                     "INSERT OR IGNORE INTO scrobble (artist, titel, album,"
-                    " albumkuenstler, dauer_s, tracknummer, mbid, zeitstempel,"
-                    " quelle) VALUES (?,?,?,?,?,?,?,?,?)",
+                    " albumkuenstler, dauer_s, tracknummer, mbid, release_mbid,"
+                    " artist_mbids, zeitstempel, quelle) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (eintrag["artist"], eintrag["titel"], eintrag.get("album"),
                      eintrag.get("albumkuenstler"), eintrag.get("dauer_s"),
-                     eintrag.get("tracknummer"), eintrag.get("mbid"),
+                     eintrag.get("tracknummer"), eintrag.get("mbid") or None,
+                     eintrag.get("release_mbid") or None,
+                     ",".join(eintrag.get("artist_mbids") or []) or None,
                      int(eintrag["zeitstempel"]), eintrag.get("quelle") or "linn"))
-            log.info("Scrobble eingereiht: %s - %s", eintrag["artist"], eintrag["titel"])
+                if cur.rowcount:
+                    con.executemany(
+                        "INSERT OR IGNORE INTO scrobble_versand (scrobble_id, ziel) VALUES (?,?)",
+                        [(cur.lastrowid, n) for n in namen])
+            log.info("Scrobble eingereiht: %s - %s (%s)", eintrag["artist"], eintrag["titel"],
+                     ", ".join(namen) or "kein Ziel")
             return True
         except Exception as e:
             log.warning("Scrobble nicht einreihbar: %s", e)
@@ -294,83 +497,114 @@ class Scrobbler:
             "albumkuenstler": daten.get("artist"),
             "dauer_s": int(dauer),
             "tracknummer": self._tracknummer(daten),
-            "mbid": (daten.get("mb_zuordnung") or {}).get("recording_mbid")
-                    if isinstance(daten.get("mb_zuordnung"), dict) else None,
+            "mbid": (daten.get("mbids") or {}).get("recording") or None,
+            "release_mbid": (daten.get("mbids") or {}).get("release") or None,
+            "artist_mbids": (daten.get("mbids") or {}).get("artists") or [],
             "zeitstempel": int(lauf["beginn"]),
             "quelle": (daten.get("quelle") or {}).get("typ") or "linn",
         })
 
     # -- Senden ------------------------------------------------------------
 
-    def offen(self):
+    def offen(self, ziel=None):
         try:
             with self._con() as con:
-                return con.execute(
-                    "SELECT count(*) FROM scrobble WHERE gesendet=0").fetchone()[0]
+                if ziel:
+                    return con.execute("SELECT count(*) FROM scrobble_versand"
+                                       " WHERE erledigt=0 AND ziel=?", (ziel,)).fetchone()[0]
+                return con.execute("SELECT count(DISTINCT scrobble_id) FROM scrobble_versand"
+                                   " WHERE erledigt=0").fetchone()[0]
         except Exception:
             return 0
 
+    def status(self):
+        """Fuer die Einstellungen: je Ziel bereit, offen, zuletzt gesendet."""
+        aus = []
+        try:
+            with self._con() as con:
+                for z in self.ziele:
+                    offen, zuletzt = con.execute(
+                        "SELECT sum(erledigt=0), max(gesendet_um) FROM scrobble_versand"
+                        " WHERE ziel=?", (z.name,)).fetchone()
+                    fehler = con.execute(
+                        "SELECT fehler FROM scrobble_versand WHERE ziel=? AND erledigt=0"
+                        " AND fehler IS NOT NULL ORDER BY rowid DESC LIMIT 1", (z.name,)).fetchone()
+                    aus.append({"ziel": z.name, "bereit": z.bereit, "offen": offen or 0,
+                                "zuletzt_gesendet": zuletzt, "fehler": fehler[0] if fehler else None})
+        except Exception as e:
+            log.debug("Scrobble-Status: %s", e)
+        return aus
+
     def abschicken(self, hoechstens=STAPEL * 4):
-        """Warteschlange leeren. Laeuft im Thread, darf blockieren.
+        """Warteschlange je Ziel leeren. Laeuft im Thread, darf blockieren.
 
-        Rueckgabe: (angenommen, ignoriert, uebrig)
+        Rueckgabe: (angenommen, abgelehnt, uebrig) ueber alle Ziele.
         """
-        if not self.zugang.vollstaendig:
-            return 0, 0, self.offen()
-
         # „Läuft gerade" zuerst - das ist zeitkritisch, ein Scrobble nicht.
         if self.jetzt_offen:
             j, self.jetzt_offen = self.jetzt_offen, None
-            try:
-                jetzt_melden(self.zugang, j["artist"], j["titel"],
-                             j.get("album"), j.get("dauer_s"))
-            except Exception as e:
-                log.debug("Meldung „laeuft gerade“ nicht abgesetzt: %s", e)
+            for z in self.ziele:
+                if z.bereit:
+                    try:
+                        z.jetzt(j)
+                    except Exception as e:
+                        log.debug("Meldung „laeuft gerade“ an %s nicht abgesetzt: %s", z.name, e)
 
         angenommen = ignoriert = 0
-        while hoechstens > 0:
-            with self._con() as con:
-                zeilen = con.execute(
-                    "SELECT id, artist, titel, album, albumkuenstler, dauer_s,"
-                    " tracknummer, mbid, zeitstempel FROM scrobble"
-                    " WHERE gesendet=0 AND versuche < 12"
-                    " ORDER BY zeitstempel LIMIT ?", (min(STAPEL, hoechstens),)
-                ).fetchall()
-            if not zeilen:
-                break
-            hoechstens -= len(zeilen)
-            felder = ("id", "artist", "titel", "album", "albumkuenstler",
-                      "dauer_s", "tracknummer", "mbid", "zeitstempel")
-            eintraege = [dict(zip(felder, z)) for z in zeilen]
-            ids = [e["id"] for e in eintraege]
-            try:
-                a, i, gruende = stapel_senden(self.zugang, eintraege)
-            except Exception as e:
-                # Netz weg oder Last.fm launisch: Versuch zaehlen, spaeter
-                # erneut. Nach zwoelf Versuchen ruht der Eintrag - dann
-                # stimmt etwas grundsaetzlich nicht, und stures Wiederholen
-                # hilft nicht.
-                with self._con() as con:
-                    con.execute(
-                        "UPDATE scrobble SET versuche = versuche + 1, fehler = ?"
-                        " WHERE id IN (%s)" % ",".join("?" * len(ids)),
-                        [str(e)[:200]] + ids)
-                log.warning("Scrobble-Stapel fehlgeschlagen (%d Titel): %s",
-                            len(ids), e)
-                break
-
-            angenommen += a
-            ignoriert += i
-            for g in gruende:
-                log.info("Last.fm hat abgelehnt - %s", g)
-            # Angenommen wie ignoriert gelten als erledigt: ein Titel, den
-            # Last.fm nicht will, will es auch beim zehnten Mal nicht.
-            with self._con() as con:
-                con.execute(
-                    "UPDATE scrobble SET gesendet=1 WHERE id IN (%s)"
-                    % ",".join("?" * len(ids)), ids)
-
+        for z in self.ziele:
+            if z.bereit:
+                a, i = self._ziel_leeren(z, hoechstens)
+                angenommen, ignoriert = angenommen + a, ignoriert + i
         if angenommen or ignoriert:
             log.info("Scrobbles gesendet: %d angenommen, %d abgelehnt, %d offen",
                      angenommen, ignoriert, self.offen())
         return angenommen, ignoriert, self.offen()
+
+    def _ziel_leeren(self, ziel, hoechstens):
+        angenommen = ignoriert = 0
+        felder = ("id", "artist", "titel", "album", "albumkuenstler", "dauer_s",
+                  "tracknummer", "mbid", "release_mbid", "artist_mbids", "zeitstempel")
+        while hoechstens > 0:
+            with self._con() as con:
+                zeilen = con.execute(
+                    "SELECT s.id, s.artist, s.titel, s.album, s.albumkuenstler, s.dauer_s,"
+                    " s.tracknummer, s.mbid, s.release_mbid, s.artist_mbids, s.zeitstempel"
+                    " FROM scrobble_versand v JOIN scrobble s ON s.id = v.scrobble_id"
+                    " WHERE v.ziel=? AND v.erledigt=0 AND v.versuche < ?"
+                    " ORDER BY s.zeitstempel LIMIT ?",
+                    (ziel.name, MAX_VERSUCHE, min(ziel.stapel, hoechstens))).fetchall()
+            if not zeilen:
+                break
+            hoechstens -= len(zeilen)
+            eintraege = [dict(zip(felder, z)) for z in zeilen]
+            ids = [e["id"] for e in eintraege]
+            platz = ",".join("?" * len(ids))
+            try:
+                a, i, gruende = ziel.senden(eintraege)
+            except Exception as e:
+                # Netz weg, Token falsch, Gegenstelle launisch: Versuch zaehlen,
+                # spaeter erneut. Nach zwoelf Versuchen ruht der Eintrag - dann
+                # stimmt etwas grundsaetzlich nicht, und stures Wiederholen hilft nicht.
+                with self._con() as con:
+                    con.execute("UPDATE scrobble_versand SET versuche = versuche + 1, fehler = ?"
+                                " WHERE ziel=? AND scrobble_id IN (%s)" % platz,
+                                [str(e)[:200], ziel.name] + ids)
+                    if ziel.name == "lastfm":
+                        con.execute("UPDATE scrobble SET versuche = versuche + 1, fehler = ?"
+                                    " WHERE id IN (%s)" % platz, [str(e)[:200]] + ids)
+                log.warning("Scrobble-Stapel an %s fehlgeschlagen (%d Titel): %s",
+                            ziel.name, len(ids), e)
+                break
+            angenommen += a
+            ignoriert += i
+            for g in gruende:
+                log.info("%s hat abgelehnt - %s", ziel.name, g)
+            # Angenommen wie abgelehnt gelten als erledigt: ein Titel, den die
+            # Gegenstelle nicht will, will sie auch beim zehnten Mal nicht.
+            with self._con() as con:
+                con.execute("UPDATE scrobble_versand SET erledigt=1, gesendet_um=?"
+                            " WHERE ziel=? AND scrobble_id IN (%s)" % platz,
+                            [int(time.time()), ziel.name] + ids)
+                if ziel.name == "lastfm":
+                    con.execute("UPDATE scrobble SET gesendet=1 WHERE id IN (%s)" % platz, ids)
+        return angenommen, ignoriert

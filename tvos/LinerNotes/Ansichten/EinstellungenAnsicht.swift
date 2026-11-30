@@ -12,6 +12,8 @@ struct EinstellungenAnsicht: View {
     @State private var adresse = Einstellungen.serverAdresse
     @State private var version: Versionsantwort?
     @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
+    @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
+    @State private var hoerdaten: Hoerdaten?
 
     var body: some View {
         ScrollView {
@@ -57,6 +59,8 @@ struct EinstellungenAnsicht: View {
                         .foregroundStyle(Farben.leise)
                 }
 
+                hoerdatenAbschnitt
+
                 VStack(alignment: .leading, spacing: 10) {
                     Text("VERBINDUNG")
                         .font(.system(size: 22, weight: .medium))
@@ -82,5 +86,72 @@ struct EinstellungenAnsicht: View {
 
     private func versionLaden() async {
         version = try? await zustand.client.hole("api/version", Versionsantwort.self)
+        hoerdaten = try? await zustand.client.hole("api/hoerdaten", Hoerdaten.self)
+    }
+
+    /// Nur Anzeige: Konten und Token stehen in liner.env auf dem Server.
+    private var hoerdatenAbschnitt: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("HÖRDATEN")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Farben.still)
+            if let h = hoerdaten {
+                Text(hoerverlaufZeile(h))
+                    .font(.system(size: 28)).foregroundStyle(Farben.text)
+                Text(scrobbelZeile(h))
+                    .font(.system(size: 24)).foregroundStyle(Farben.leise)
+            } else {
+                Text("Vom Server nicht gemeldet.")
+                    .font(.system(size: 24)).foregroundStyle(Farben.leise)
+            }
+            HStack(spacing: 16) {
+                Button(haeufigZeigen ? "„Am häufigsten gehört“: an" : "„Am häufigsten gehört“: aus") {
+                    haeufigZeigen.toggle()
+                }
+                .buttonStyle(PillenStil(haupt: haeufigZeigen))
+            }
+            Text("Konten und Zugänge werden in liner.env auf dem Server eingetragen.")
+                .font(.system(size: 22)).foregroundStyle(Farben.leise)
+        }
+    }
+
+    private static func dienst(_ s: String) -> String {
+        switch s {
+        case "lastfm": return "Last.fm"
+        case "listenbrainz": return "ListenBrainz"
+        case "lokal": return "nur dieser Server"
+        default: return s
+        }
+    }
+
+    private static func datum(_ t: Double?) -> String? {
+        guard let t else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = "d. MMM, HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+
+    private func hoerverlaufZeile(_ h: Hoerdaten) -> String {
+        var teile = ["Hörverlauf: \(Self.dienst(h.quelle))"]
+        let gezaehlt = (h.konten ?? []).filter { $0.gezaehlt == true }
+        if let a = Self.datum(gezaehlt.compactMap(\.abgeglichen).max() ?? h.zugeordnetAm) {
+            teile.append("zuletzt abgeglichen \(a)")
+        }
+        if let q = h.quote {
+            teile.append("\(q.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))) % zugeordnet")
+        }
+        return teile.joined(separator: " · ")
+    }
+
+    private func scrobbelZeile(_ h: Hoerdaten) -> String {
+        let ziele = h.scrobbelnAn ?? []
+        if ziele.isEmpty { return "Scrobbeln: aus" }
+        return "Scrobbeln an: " + ziele.map { z in
+            var t = Self.dienst(z.ziel)
+            if z.bereit != true { t += " (ohne Zugang, sammelt)" }
+            else if (z.offen ?? 0) > 0 { t += " (\(z.offen!) offen)" }
+            return t
+        }.joined(separator: ", ")
     }
 }

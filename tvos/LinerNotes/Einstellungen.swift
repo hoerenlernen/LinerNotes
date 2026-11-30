@@ -34,6 +34,9 @@ enum Einstellungen {
     /// nach Tageszeit), "hell" oder "dunkel". Gelesen per @AppStorage.
     static let darstellungSchluessel = "liner.darstellung"
 
+    /// „Am häufigsten gehört" als Sortierung anbieten (Standard: ja).
+    static let haeufigSchluessel = "liner.haeufigZeigen"
+
     static func farbschema(_ wert: String) -> ColorScheme? {
         switch wert {
         case "hell":   return .light

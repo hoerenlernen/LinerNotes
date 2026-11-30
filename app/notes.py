@@ -1064,6 +1064,11 @@ class Aufloeser:
         tags, dateiinfo = ({}, None)
         if pfad:
             tags, dateiinfo = _tags_lesen(pfad)
+        # Aufnahme-MBIDs nur aus der Datei selbst, nie aus dem Album-Rueckfall
+        # (dort stuende die Aufnahme irgendeines anderen Titels).
+        mbids = {"recording": _erster(tags, "musicbrainz_trackid"),
+                 "release": _erster(tags, "musicbrainz_albumid"),
+                 "artists": list(tags.get("musicbrainz_artistid") or [])} if tags else None
 
         with self._con() as con:
             album_row = self.album_aus_pfad(con, pfad) if pfad else None
@@ -1190,6 +1195,7 @@ class Aufloeser:
             "fakten": fakten,
             "schlagworte": schlagworte,
             "mitwirkende": klassik_mitwirkende(tags),
+            "mbids": mbids,
             "mb_zuordnung": {"passt": mb_passt, "grund": mb_grund,
                              "titel": mb.get("titel")} if mb else None,
             "eigene": eigene,

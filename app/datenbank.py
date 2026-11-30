@@ -31,7 +31,25 @@ def _v4(con):
     """Hoerhistorie: Tabellen hoeren, hoeren_stand, werk_hoeren (schema.sql)."""
 
 
-MIGRATIONEN = [_v1, _v2, _v3, _v4]
+def _v5(con):
+    """Hoerhistorie aus mehreren Quellen: Konto in den Schluessel
+    ("lastfm:<benutzer>"), Spalte mbid. Bestehende Last.fm-Zeilen bleiben."""
+    spalten = {r[1]: r[5] for r in con.execute("PRAGMA table_info(hoeren)")}
+    if spalten.get("konto") and "mbid" in spalten:
+        return                                   # frisch angelegt, schon neu
+    con.execute("ALTER TABLE hoeren RENAME TO hoeren_alt")
+    # ausdruecklich statt executescript: das wuerde mitten in der Migration committen
+    con.execute("CREATE TABLE hoeren (konto TEXT NOT NULL, zeit INTEGER NOT NULL, artist TEXT NOT NULL, "
+                "album TEXT, titel TEXT NOT NULL, mbid TEXT, PRIMARY KEY (konto, zeit, artist, titel)) "
+                "WITHOUT ROWID")
+    con.execute("INSERT OR IGNORE INTO hoeren(konto, zeit, artist, album, titel) "
+                "SELECT 'lastfm:' || coalesce(konto, ''), zeit, artist, album, titel FROM hoeren_alt")
+    con.execute("DROP TABLE hoeren_alt")
+    con.execute("UPDATE hoeren_stand SET schluessel = 'erstlauf_fertig:lastfm:' || substr(schluessel, 17) "
+                "WHERE schluessel LIKE 'erstlauf_fertig:%' AND schluessel NOT LIKE 'erstlauf_fertig:%:%'")
+
+
+MIGRATIONEN = [_v1, _v2, _v3, _v4, _v5]
 VERSION = len(MIGRATIONEN)
 
 

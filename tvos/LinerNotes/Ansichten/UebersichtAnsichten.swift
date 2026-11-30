@@ -208,6 +208,7 @@ struct AlbenAnsicht: View {
     }
 
     @State private var sortierung: Sortierung = .interpretAuf
+    @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
     @State private var fokus = Fokus()
     @State private var eintraege: [Werkkarte] = []
     @State private var gesamt = 0
@@ -254,7 +255,7 @@ struct AlbenAnsicht: View {
             HStack(spacing: 18) {
                 fokusMenue
                 Menu {
-                    ForEach(Sortierung.allCases) { s in
+                    ForEach(Sortierung.allCases.filter { haeufigZeigen || $0 != .haeufig }) { s in
                         Button { sortierung = s } label: {
                             if s == sortierung { Label(s.name, systemImage: "checkmark") } else { Text(s.name) }
                         }

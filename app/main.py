@@ -57,6 +57,7 @@ import einreihen as einreihen_mod
 import katalog as katalog_mod
 import werke as werke_mod
 import uebersicht as uebersicht_mod
+import hoeren as hoeren_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -542,14 +543,18 @@ async def start():
     roon.starten()
     await anstossen("start")
     asyncio.create_task(rueckfall())
-    if SCROBBELN:
-        if scrobbler.zugang.vollstaendig:
-            asyncio.create_task(scrobble_takt())
-            log.info("Scrobbeln aktiv (%d Eintraege offen)", scrobbler.offen())
-        else:
-            log.warning("Scrobbeln angefordert, aber Zugang unvollstaendig - "
-                        "LASTFM_SCROBBLE_KEY, LASTFM_SCROBBLE_SECRET und "
-                        "LASTFM_SESSION_KEY pruefen")
+    if SCROBBELN and scrobbler.ziele:
+        # Auch ohne Zugang laufen lassen: dann wird nur gesammelt und
+        # nachgesendet, sobald der Zugang eingetragen ist.
+        asyncio.create_task(scrobble_takt())
+        for z in scrobbler.ziele:
+            if z.bereit:
+                log.info("Scrobbeln an %s aktiv (%d offen)", z.name, scrobbler.offen(z.name))
+            else:
+                log.warning("Scrobbeln an %s angefordert, aber ohne Zugang - es wird nur "
+                            "gesammelt (%s)", z.name,
+                            "LASTFM_SCROBBLE_KEY/_SECRET, LASTFM_SESSION_KEY" if z.name == "lastfm"
+                            else "LISTENBRAINZ_TOKEN")
 
 
 @app.on_event("shutdown")
@@ -1626,6 +1631,18 @@ async def api_jahrzehnte(genre: str = ""):
 async def api_entdecken():
     erg = await asyncio.to_thread(_katalog_lesen, uebersicht_mod.entdecken)
     return JSONResponse(erg or {})
+
+
+@app.get("/api/hoerdaten")
+async def api_hoerdaten():
+    """Nur lesend, für die Einstellungen: woher die Hörzahlen kommen und
+    wohin gescrobbelt wird. Konten und Token werden NICHT ausgegeben, nur
+    Dienst und Benutzername."""
+    erg = await asyncio.to_thread(_katalog_lesen, hoeren_mod.status) or {
+        "quelle": hoeren_mod.quelle_aus_umgebung(), "konten": []}
+    ziele = await asyncio.to_thread(scrobbler.status) if SCROBBELN else []
+    erg["scrobbeln_an"] = ziele
+    return JSONResponse(erg)
 
 
 @app.get("/api/kuenstler")

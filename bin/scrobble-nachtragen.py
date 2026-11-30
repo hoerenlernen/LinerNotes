@@ -118,7 +118,7 @@ def main():
             "zeitstempel": stempel, "quelle": "nachtrag",
         }
         if args.schreiben:
-            if s._einreihen(eintrag):
+            if s._einreihen(eintrag, ziele=("lastfm",)):
                 eingereiht += 1
         else:
             eingereiht += 1

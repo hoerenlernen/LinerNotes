@@ -108,15 +108,17 @@ CREATE TABLE IF NOT EXISTS album_werk (
 CREATE INDEX IF NOT EXISTS i_album_werk_w ON album_werk(werk_id);
 CREATE INDEX IF NOT EXISTS i_album_werk_a ON album_werk(ausgabe);
 
--- Hoerhistorie von Last.fm (hoeren.py): einzige Quelle fuer "am haeufigsten
--- gehoert". Luecke 26.03.-18.09.2026 (Scrobbeln stand still).
+-- Hoerhistorie (hoeren.py) aus Last.fm und/oder ListenBrainz. Gezaehlt wird
+-- aus genau EINER Quelle (LINER_HOERDATEN), nie zusammen - beide enthalten
+-- dieselben Wiedergaben. Luecke 26.03.-18.09.2026 (Scrobbeln stand still).
 CREATE TABLE IF NOT EXISTS hoeren (
-  zeit   INTEGER NOT NULL,           -- Unix-Zeit des Scrobbles
+  konto  TEXT NOT NULL,              -- "lastfm:<benutzer>" | "listenbrainz:<benutzer>"
+  zeit   INTEGER NOT NULL,           -- Unix-Zeit der Wiedergabe
   artist TEXT NOT NULL,
   album  TEXT,
   titel  TEXT NOT NULL,
-  konto  TEXT,                       -- Last.fm-Benutzer (mehrere Konten moeglich)
-  PRIMARY KEY (zeit, artist, titel)
+  mbid   TEXT,                       -- Aufnahme-MBID, wenn die Quelle eine kennt
+  PRIMARY KEY (konto, zeit, artist, titel)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS hoeren_stand (
   schluessel TEXT PRIMARY KEY,

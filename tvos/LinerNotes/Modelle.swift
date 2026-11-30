@@ -432,6 +432,37 @@ struct Versionsantwort: Decodable {
     var navidrome: Bool?
 }
 
+/// GET /api/hoerdaten – nur lesend: Quelle der Hörzahlen, Scrobbel-Ziele.
+struct Hoerdaten: Decodable {
+    struct Konto: Decodable, Hashable {
+        var konto: String
+        var wiedergaben: Int?
+        var gezaehlt: Bool?
+        var abgeglichen: Double?
+    }
+    struct Ziel: Decodable, Hashable {
+        var ziel: String
+        var bereit: Bool?
+        var offen: Int?
+        var zuletztGesendet: Double?
+        var fehler: String?
+        enum CodingKeys: String, CodingKey {
+            case ziel, bereit, offen, fehler
+            case zuletztGesendet = "zuletzt_gesendet"
+        }
+    }
+    var quelle: String
+    var konten: [Konto]?
+    var quote: Double?
+    var zugeordnetAm: Double?
+    var scrobbelnAn: [Ziel]?
+    enum CodingKeys: String, CodingKey {
+        case quelle, konten, quote
+        case zugeordnetAm = "zugeordnet_am"
+        case scrobbelnAn = "scrobbeln_an"
+    }
+}
+
 // MARK: - Katalog (Künstler- und Albumseite)
 
 struct KuenstlerVerweis: Decodable, Hashable, Identifiable {

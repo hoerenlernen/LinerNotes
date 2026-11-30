@@ -73,11 +73,11 @@ class Hoeren(Basis):
                                                     "date": {"uts": str(z)}} for z in daten]}}, None
         a = Abrufer({(None, None, 1): [300, 299], (None, None, 2): [298, 297]})
         self.assertEqual(hoeren.abrufen(self.con, a, "u", hoechstens_seiten=1, melden=lambda *x: None), 2)
-        self.assertIsNone(hoeren._stand(self.con, "erstlauf_fertig:u"))        # abgebrochen
+        self.assertIsNone(hoeren._stand(self.con, "erstlauf_fertig:lastfm:u"))  # abgebrochen
         b = Abrufer({("298", None, 1): [297, 296]})
         hoeren.abrufen(self.con, b, "u", melden=lambda *x: None)              # setzt beim Aeltesten fort
         self.assertEqual(b.aufrufe[0]["to"], "298")
-        self.assertEqual(hoeren._stand(self.con, "erstlauf_fertig:u"), "1")
+        self.assertEqual(hoeren._stand(self.con, "erstlauf_fertig:lastfm:u"), "1")
         c = Abrufer({(None, "301", 1): [400]})
         self.assertEqual(hoeren.abrufen(self.con, c, "u", melden=lambda *x: None), 1)
         self.assertEqual(c.aufrufe[0]["from"], "301")
@@ -94,12 +94,73 @@ class Hoeren(Basis):
                 (4, "Black Sabbath", "Greatest Hits", "Unbekannt"),           # nicht zuordenbar
                 (5, "Willie Nelson", "Stash", "Move It"),                     # Gast
                 (6, "Niemand", "X", "Y")]
-        self.con.executemany("INSERT INTO hoeren(zeit, artist, album, titel) VALUES (?,?,?,?)", rows)
+        self.con.executemany("INSERT INTO hoeren(konto, zeit, artist, album, titel) VALUES ('lastfm:u',?,?,?,?)", rows)
         with self.con:
-            r = hoeren.zuordnen(self.con)
+            r = hoeren.zuordnen(self.con, "lastfm")
         self.assertEqual((r["scrobbles"], r["zugeordnet"]), (6, 4))
         w = werke.werk_von_album(self.con, p)[0]
         self.assertEqual(self.con.execute("SELECT anzahl, zuletzt FROM werk_hoeren WHERE werk_id=?", (w,)).fetchone(), (2, 2))
+
+    def test_lb_abruf_rueckwaerts_dann_nur_neues(self):
+        class Holen:
+            def __init__(self, zeiten):
+                self.zeiten, self.aufrufe = sorted(zeiten, reverse=True), []
+
+            def __call__(self, pfad, **p):
+                self.aufrufe.append(p)
+                bis = int(p.get("max_ts") or 10 ** 12)
+                teil = [z for z in self.zeiten if z < bis][:2]
+                return {"payload": {"listens": [
+                    {"listened_at": z, "track_metadata": {
+                        "artist_name": "A", "track_name": "T%d" % z, "release_name": "B",
+                        "mbid_mapping": {"recording_mbid": "m%d" % z}}} for z in teil]}}
+        h = Holen([100, 200, 300, 400, 500])
+        self.assertEqual(hoeren.lb_abrufen(self.con, h, "u", hoechstens_seiten=1, melden=lambda *x: None), 2)
+        self.assertIsNone(hoeren._stand(self.con, "erstlauf_fertig:listenbrainz:u"))
+        self.assertEqual(hoeren.lb_abrufen(self.con, h, "u", melden=lambda *x: None), 3)   # ab 400 weiter
+        self.assertEqual(h.aufrufe[1]["max_ts"], "400")
+        self.assertEqual(hoeren._stand(self.con, "erstlauf_fertig:listenbrainz:u"), "1")
+        h.zeiten = [700, 600] + h.zeiten
+        self.assertEqual(hoeren.lb_abrufen(self.con, h, "u", melden=lambda *x: None), 2)   # nur Neues
+        self.assertEqual(self.con.execute("SELECT mbid FROM hoeren WHERE zeit=700").fetchone()[0], "m700")
+
+    def test_nur_eine_quelle_zaehlt_mbid_zuerst(self):
+        aid = self.album("BS - Paranoid", "Black Sabbath", "Paranoid", tracks=(("Paranoid", None),))
+        self.con.execute("UPDATE track SET tags_json=? WHERE album_id=?",
+                         (json.dumps({"musicbrainz_trackid": ["ABC-1"]}), aid))
+        self.bauen()
+        rows = [("lastfm:u", 1, "Black Sabbath", "Paranoid", "Paranoid", None),
+                ("listenbrainz:u", 1, "Black Sabbath", "Paranoid", "Paranoid", None),
+                ("listenbrainz:u", 2, "Ozzy (falsch geschrieben)", "", "Irgendwas", "abc-1")]
+        self.con.executemany("INSERT INTO hoeren(konto, zeit, artist, album, titel, mbid) VALUES (?,?,?,?,?,?)", rows)
+        w = werke.werk_von_album(self.con, aid)[0]
+        with self.con:
+            r = hoeren.zuordnen(self.con, "lastfm")
+        self.assertEqual((r["scrobbles"], r["zugeordnet"]), (1, 1))      # nicht doppelt
+        with self.con:
+            r = hoeren.zuordnen(self.con, "listenbrainz")
+        self.assertEqual((r["zugeordnet"], r["ueber_mbid"]), (2, 1))
+        self.assertEqual(self.con.execute("SELECT anzahl FROM werk_hoeren WHERE werk_id=?", (w,)).fetchone()[0], 2)
+        with patch.dict(os.environ, {"LINER_HOERDATEN": "listenbrainz"}):
+            st = hoeren.status(self.con)
+        self.assertEqual((st["quelle"], st["quote"]), ("listenbrainz", 100.0))
+        self.assertEqual([k["gezaehlt"] for k in st["konten"]], [False, True])
+        with patch.dict(os.environ, {"LINER_HOERDATEN": "lastfm"}):
+            self.assertIsNone(hoeren.status(self.con)["quote"])            # Quote gehoert zu anderer Quelle
+
+    def test_migration_v5_behaelt_lastfm_zeilen(self):
+        p = os.path.join(self.tmp.name, "alt.db")
+        con = sqlite3.connect(p)
+        con.executescript("CREATE TABLE hoeren (zeit INTEGER NOT NULL, artist TEXT NOT NULL, album TEXT,"
+                          " titel TEXT NOT NULL, konto TEXT, PRIMARY KEY (zeit, artist, titel)) WITHOUT ROWID;"
+                          "CREATE TABLE hoeren_stand (schluessel TEXT PRIMARY KEY, wert TEXT);"
+                          "INSERT INTO hoeren VALUES (1,'A','B','T','gr');"
+                          "INSERT INTO hoeren_stand VALUES ('erstlauf_fertig:gr','1');"
+                          "PRAGMA user_version=4;")
+        datenbank.migrieren(con)
+        self.assertEqual(con.execute("SELECT konto, zeit FROM hoeren").fetchall(), [("lastfm:gr", 1)])
+        self.assertEqual(hoeren._stand(con, "erstlauf_fertig:lastfm:gr"), "1")
+        con.close()
 
 
 class Uebersicht(Basis):
