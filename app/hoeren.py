@@ -223,10 +223,10 @@ def _werke_je_aufnahme(con):
     return aus
 
 
-def zuordnen(con, quelle=None):
-    """werk_hoeren aus der gewählten Quelle neu berechnen. Gibt Statistik zurück."""
-    quelle = quelle or quelle_aus_umgebung()
-    # Künstler -> Werke (Album- und Gastrolle)
+def _zuordner(con):
+    """-> (zu, dauer): zu(artist, album, titel, mbid) liefert das Werk oder None
+    (erst Aufnahme-MBID, dann Künstler + Albumtitel, dann Künstler + Songtitel –
+    jeweils nur eindeutig); dauer(werk, titel) die Länge des Titels in s."""
     werke_von = {}
     for kid, wid in con.execute(
             "SELECT DISTINCT ak.kuenstler_id, aw.werk_id FROM album_kuenstler ak "
@@ -241,47 +241,59 @@ def zuordnen(con, quelle=None):
     for wid, album in con.execute(
             "SELECT aw.werk_id, a.album FROM album_werk aw JOIN album a ON a.id = aw.album_id"):
         titel_von.setdefault(wid, set()).add(werke.titel_schluessel(album))
-    stuecke_von = {}         # werk -> Titel-Schlüssel der Tracks
-    for wid, titel in con.execute(
-            "SELECT aw.werk_id, t.titel FROM album_werk aw JOIN track t ON t.album_id = aw.album_id"):
-        stuecke_von.setdefault(wid, set()).add(kuenstler_extern.titel_schluessel(titel))
-
+    stuecke_von, laenge = {}, {}   # werk -> Titel-Schlüssel der Tracks; (werk, schlüssel) -> Dauer
+    for wid, titel, dauer in con.execute(
+            "SELECT aw.werk_id, t.titel, t.dauer_s FROM album_werk aw JOIN track t ON t.album_id = aw.album_id"):
+        ts = kuenstler_extern.titel_schluessel(titel)
+        stuecke_von.setdefault(wid, set()).add(ts)
+        if dauer and (wid, ts) not in laenge:
+            laenge[(wid, ts)] = dauer
     je_aufnahme = _werke_je_aufnahme(con)
-
-    zaehler, zuletzt = {}, {}
-    gesamt = zugeordnet = ueber_mbid = 0
     cache = {}
-    for artist, album, titel, mbid, n, juengste in _wiedergaben(con, quelle):
-        gesamt += n
+
+    def zu(artist, album, titel, mbid):
         w = je_aufnahme.get((mbid or "").lower()) or ()
         if len(w) == 1:
-            w = next(iter(w))
-            zaehler[w] = zaehler.get(w, 0) + n
-            zuletzt[w] = max(zuletzt.get(w, 0), juengste)
-            zugeordnet += n
-            ueber_mbid += n
-            continue
-        k = cache.get(artist)
-        if k is None and artist not in cache:
+            return next(iter(w)), True
+        if artist not in cache:
             k = streng.get(lesemodell.schluessel(artist))
             if k is None:
                 kand = locker.get(kuenstler_extern.lose(artist)) or []
                 k = kand[0] if len(kand) == 1 else None
             cache[artist] = k
+        k = cache[artist]
         if k is None:
-            continue
+            return None, False
         kandidaten = werke_von.get(k, set())
         ak = werke.titel_schluessel(album) if album else ""
         treffer = [w for w in kandidaten if ak and ak in titel_von.get(w, ())]
         if len(treffer) != 1:
             ts = kuenstler_extern.titel_schluessel(titel)
             treffer = [w for w in kandidaten if ts and ts in stuecke_von.get(w, ())]
-        if len(treffer) != 1:
+        return (treffer[0], False) if len(treffer) == 1 else (None, False)
+
+    def dauer(wid, titel):
+        return laenge.get((wid, kuenstler_extern.titel_schluessel(titel)))
+    return zu, dauer
+
+
+def zuordnen(con, quelle=None, jetzt=None):
+    """werk_hoeren aus der gewählten Quelle neu berechnen, dazu „Deine Woche“.
+    Gibt Statistik zurück."""
+    quelle = quelle or quelle_aus_umgebung()
+    zu, dauer = _zuordner(con)
+    zaehler, zuletzt = {}, {}
+    gesamt = zugeordnet = ueber_mbid = 0
+    for artist, album, titel, mbid, n, juengste in _wiedergaben(con, quelle):
+        gesamt += n
+        w, per_mbid = zu(artist, album, titel, mbid)
+        if w is None:
             continue
-        w = treffer[0]
         zaehler[w] = zaehler.get(w, 0) + n
         zuletzt[w] = max(zuletzt.get(w, 0), juengste)
         zugeordnet += n
+        if per_mbid:
+            ueber_mbid += n
     con.execute("DELETE FROM werk_hoeren")
     con.executemany("INSERT INTO werk_hoeren(werk_id, anzahl, zuletzt) VALUES (?,?,?)",
                     [(w, n, zuletzt[w]) for w, n in zaehler.items()])
@@ -289,7 +301,77 @@ def zuordnen(con, quelle=None):
          "werke": len(zaehler), "quote": round(100.0 * zugeordnet / gesamt, 1) if gesamt else 0.0,
          "stand": int(time.time())}
     _stand(con, "zuordnung", json.dumps(r))
+    _stand(con, "woche", json.dumps(woche(con, quelle, zu, dauer, jetzt)))
     return r
+
+
+WOCHE_TAGE = 7
+OHNE_LAENGE_S = 240          # Titel ohne bekannte Länge (nicht zugeordnet): 4 Minuten
+
+
+def _einzelne(con, quelle, ab):
+    """Einzelne Wiedergaben seit `ab`: (artist, album, titel, mbid, dauer_s oder None)."""
+    if quelle == "lokal":
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE name='scrobble'").fetchone():
+            return []
+        return con.execute("SELECT artist, coalesce(album, ''), titel, mbid, dauer_s FROM scrobble "
+                           "WHERE zeitstempel >= ?", (ab,)).fetchall()
+    return con.execute("SELECT artist, album, titel, mbid, NULL FROM hoeren WHERE konto LIKE ? AND zeit >= ?",
+                       (quelle + ":%", ab)).fetchall()
+
+
+def woche(con, quelle, zu=None, dauer=None, jetzt=None, tage=WOCHE_TAGE, anzahl=4):
+    """Top-Künstler und Top-Alben (Werke) nach Hördauer der letzten `tage` Tage.
+    Künstler = Albumkünstler des Werks (Hauptausgabe); nicht Zugeordnetes zählt
+    nicht mit (Künstler ohne Album in der Bibliothek hätten keine Seite)."""
+    jetzt = int(jetzt or time.time())
+    if zu is None:
+        zu, dauer = _zuordner(con)
+    je_werk = {}
+    gehoert = 0
+    for artist, album, titel, mbid, d in _einzelne(con, quelle, jetzt - tage * 86400):
+        w, _ = zu(artist, album, titel, mbid)
+        sek = d or (dauer(w, titel) if w else None) or OHNE_LAENGE_S
+        gehoert += sek
+        if w is not None:
+            je_werk[w] = je_werk.get(w, 0) + sek
+    alben, je_k, namen = [], {}, {}
+    if je_werk:
+        platz = ",".join("?" * len(je_werk))
+        info = {}
+        for wid, haupt, titel, album, artist in con.execute(
+                "SELECT w.id, w.haupt_album_id, w.titel, a.album, a.artist FROM werk w "
+                "JOIN album a ON a.id = w.haupt_album_id WHERE w.id IN (%s)" % platz, list(je_werk)):
+            info[wid] = (haupt, werke.ohne_disc(album or "") or titel, artist)
+        kuenstler = {}
+        for aid, kid, name in con.execute(
+                "SELECT ak.album_id, k.id, k.name FROM album_kuenstler ak JOIN kuenstler k ON k.id = ak.kuenstler_id "
+                "WHERE ak.rolle = 'album' AND ak.album_id IN (%s) ORDER BY ak.album_id, k.id"
+                % ",".join("?" * len(info)), [h for h, _, _ in info.values()]):
+            kuenstler.setdefault(aid, []).append((kid, name))
+        for wid, sek in je_werk.items():
+            if wid not in info:
+                continue
+            haupt, album, artist = info[wid]
+            alben.append({"werk_id": wid, "album_id": haupt, "album": album, "artist": artist,
+                          "sekunden": int(sek)})
+            for kid, name in kuenstler.get(haupt, [])[:1]:
+                je_k[kid] = je_k.get(kid, 0) + sek
+                namen[kid] = name
+    alben.sort(key=lambda x: -x["sekunden"])
+    top_k = sorted(je_k.items(), key=lambda x: -x[1])[:anzahl]
+    return {"tage": tage, "bis": jetzt, "quelle": quelle, "sekunden": int(gehoert),
+            "kuenstler": [{"id": k, "name": namen[k], "sekunden": int(s)} for k, s in top_k],
+            "alben": alben[:anzahl]}
+
+
+def woche_lesen(con):
+    """„Deine Woche“ aus dem letzten Abgleich, nur wenn er zur Quelle passt."""
+    try:
+        w = json.loads(_stand(con, "woche") or "{}")
+    except ValueError:
+        return None
+    return w if w.get("quelle") == quelle_aus_umgebung() else None
 
 
 def status(con):

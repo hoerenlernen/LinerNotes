@@ -145,6 +145,22 @@ class ApiTests(unittest.TestCase):
         r = self.client.post("/api/playlist", json={"name": "x"}, headers={"Origin": "https://evil.example"})
         self.assertEqual(r.status_code, 403)
 
+    def test_gemerkt_endpunkte(self):
+        import datenbank
+        datenbank.vorbereiten(self.tmp.name + "/liner.db")
+        with patch.object(self.api, "spaeter", self.api.gemerkt_mod.Spaeter(self.tmp.name + "/spaeter.db")):
+            r = self.client.post("/api/spaeter", json={"art": "album", "id": 7})
+            self.assertEqual(r.json()["an"], True)
+            self.assertEqual(self.client.post("/api/spaeter", json={"art": "x", "id": 7}).status_code, 400)
+            self.assertEqual(self.client.get("/api/merkstatus").json()["spaeter"]["album"], [7])
+            g = self.client.get("/api/gemerkt").json()
+            self.assertEqual(set(g), {"favoriten", "spaeter", "navidrome"})
+            e = self.client.get("/api/entdecken").json()
+            self.assertIn("spaeter", e)
+        self.assertIn("titel", self.client.get("/api/bibliothek/zahlen").json())
+        r = self.client.post("/api/stern", json={"art": "album", "id": 1}, headers={"Origin": "https://evil.example"})
+        self.assertEqual(r.status_code, 403)
+
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:
             r=self.client.post("/api/steuerung/play",headers={"Origin":"https://evil.example"})

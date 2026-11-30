@@ -80,6 +80,10 @@ def _bauen(con, einzeln):
             if w:
                 gemerkt.add(w)
     dr = dict(con.execute("SELECT album_id, dr FROM dr_album"))
+    neu_von = {}                       # Werk/Album -> jüngstes „hinzugefügt“ einer seiner Ausgaben
+    for aid, h in con.execute("SELECT id, hinzugefuegt FROM album WHERE hinzugefuegt IS NOT NULL"):
+        schl = aid if einzeln else werk_von.get(aid, (None,))[0] or ("a", aid)
+        neu_von[schl] = max(neu_von.get(schl, 0), h)
 
     karten = []
     for aid, album, artist, jahr, genre, tj, n, bits, rate in con.execute(
@@ -105,6 +109,7 @@ def _bauen(con, einzeln):
             "dr": dr.get(aid), "bits": bits, "samplerate": rate, "tracks": n,
             "gehoert": anzahl or 0, "zuletzt_gehoert": zuletzt,
             "gemerkt": w in gemerkt,
+            "_neu": neu_von.get(aid if einzeln else (w if w is not None else ("a", aid))),
             "_interpret": _sortkey(k[2] if k else (artist or "")),
             "_titel": _sortkey(titel)})
     return karten
@@ -238,7 +243,9 @@ def entdecken(con, jetzt=None):
                     and jetzt - k["zuletzt_gehoert"] > 365 * 86400], key=lambda k: -k["gehoert"])[:12]
     zufall = list(alle)
     random.Random(int(time.strftime("%Y%m%d"))).shuffle(zufall)
+    neu = sorted([k for k in alle if k.get("_neu")], key=lambda k: -k["_neu"])[:12]
     return {"weiterhoeren": [_oeffentlich(k) for k in weiter],
+            "neu_hinzugefuegt": [_oeffentlich(k) for k in neu],
             "lange_nicht_gehoert": [_oeffentlich(k) for k in lange],
             "genres": genres(con)[:12], "jahrzehnte": jahrzehnte(con),
             "zufaellig": [_oeffentlich(k) for k in zufall[:12]]}

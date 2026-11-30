@@ -60,6 +60,7 @@ import uebersicht as uebersicht_mod
 import hoeren as hoeren_mod
 import suche as suche_mod
 import playlisten as playlisten_mod
+import gemerkt as gemerkt_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -144,6 +145,8 @@ bibliothek = bib_mod.Bibliothek(
 NAVI_SPIEGELN = os.environ.get("NAVIDROME_SPIEGELN", "1") != "0"
 navi = nd_mod.Navidrome()
 playlisten = playlisten_mod.Playlisten(navi, lambda: notes_mod.DB, DATENDIR)
+sterne = gemerkt_mod.Sterne(navi, lambda: notes_mod.DB)
+spaeter = gemerkt_mod.Spaeter(os.path.join(DATENDIR, "spaeter.db"))
 
 merkliste = fav_mod.Favoriten(
     os.environ.get("LINER_DB", os.path.join(DATENDIR, "liner.db")),
@@ -1835,8 +1838,112 @@ async def api_jahrzehnte(genre: str = ""):
 
 @app.get("/api/entdecken")
 async def api_entdecken():
-    erg = await asyncio.to_thread(_katalog_lesen, uebersicht_mod.entdecken)
+    """Startseite: Zuletzt gehört, Neu hinzugefügt, Später hören, Deine Woche,
+    Genres, Jahrzehnte (Playlisten holt die App über /api/playlisten)."""
+    def lesen(con):
+        erg = uebersicht_mod.entdecken(con)
+        erg["woche"] = hoeren_mod.woche_lesen(con)
+        try:
+            liste = spaeter.liste()[:12]
+        except Exception as e:
+            log.warning("Später hören nicht lesbar: %s", e)
+            liste = []
+        erg["spaeter"] = gemerkt_mod.spaeter_anzeige(con, liste)
+        return erg
+    erg = await asyncio.to_thread(_katalog_lesen, lesen)
     return JSONResponse(erg or {})
+
+
+# ---------------------------------------------------------------- Gemerkt (Stufe G)
+# Favoriten = Navidrome-Sterne (Titel über die Merkliste, Alben/Künstler
+# direkt), „Später hören“ = eigene Liste in data/spaeter.db (gemerkt.py).
+
+def _sterne_an():
+    return NAVI_SPIEGELN and navi.eingerichtet
+
+
+@app.get("/api/gemerkt")
+async def api_gemerkt():
+    def lesen():
+        sterne_da = {"album": {}, "kuenstler": {}}
+        if _sterne_an():
+            try:
+                sterne_da = sterne.markiert()
+                # nur in Navidrome markierte Titel in die Merkliste holen
+                bekannt = {e["pfad"] for e in merkliste.liste() if e.get("pfad")}
+                for p in sterne.titel_pfade():
+                    if p not in bekannt:
+                        merkliste.setzen_pfad(p)
+            except Exception as e:
+                log.warning("Navidrome-Sterne nicht lesbar: %s", e)
+        eintraege = merkliste.liste()
+        _katalog_lesen(katalog_mod.merkliste_ergaenzen, eintraege)
+        alben = sorted(sterne_da["album"], key=lambda a: sterne_da["album"][a], reverse=True)
+        kuenstler = sorted(sterne_da["kuenstler"], key=lambda k: sterne_da["kuenstler"][k], reverse=True)
+
+        def katalog(con):
+            return {"favoriten": {"titel": eintraege, "alben": gemerkt_mod.karten_alben(con, alben),
+                                  "kuenstler": gemerkt_mod.karten_kuenstler(con, kuenstler)},
+                    "spaeter": gemerkt_mod.spaeter_anzeige(con, spaeter.liste()),
+                    "navidrome": _sterne_an()}
+        return _katalog_lesen(katalog) or {}
+    return JSONResponse(await asyncio.to_thread(lesen))
+
+
+@app.get("/api/merkstatus")
+async def api_merkstatus():
+    """Kurz, für die Beschriftung der Kontextmenüs (Favorit / Später hören)."""
+    def lesen():
+        fav = {"album": [], "kuenstler": []}
+        if _sterne_an():
+            try:
+                m = sterne.markiert()
+                fav = {"album": list(m["album"]), "kuenstler": list(m["kuenstler"])}
+            except Exception as e:
+                log.warning("Navidrome-Sterne nicht lesbar: %s", e)
+        fav["titel"] = [e["pfad"] for e in merkliste.liste() if e.get("pfad")]
+        sp = {"titel": [], "album": [], "kuenstler": []}
+        for art, ref, _ in spaeter.liste():
+            sp[art].append(ref if art == "titel" else int(ref))
+        return {"favorit": fav, "spaeter": sp}
+    return JSONResponse(await asyncio.to_thread(lesen))
+
+
+@app.post("/api/stern")
+async def api_stern(request: Request):
+    """Favorit für Album oder Künstler: {"art": "album"|"kuenstler", "id": 12, "an": true}.
+    Titel laufen über /api/favorit (Merkliste, nach Navidrome gespiegelt)."""
+    if not _sterne_an():
+        return JSONResponse({"ok": False, "grund": "Navidrome ist nicht eingerichtet."}, status_code=404)
+    d = await _pl_daten(request)
+    if not isinstance(d.get("id"), int):
+        return JSONResponse({"ok": False, "grund": "id fehlt."}, status_code=400)
+    try:
+        return JSONResponse(await asyncio.to_thread(sterne.setzen, d.get("art"), d["id"], d.get("an") is not False))
+    except gemerkt_mod.Fehler as f:
+        return JSONResponse({"ok": False, "grund": f.grund}, status_code=f.status)
+    except Exception as e:
+        return JSONResponse({"ok": False, "grund": "Navidrome: %s" % e}, status_code=502)
+
+
+@app.post("/api/spaeter")
+async def api_spaeter(request: Request):
+    """„Später hören“: {"art": "titel", "pfad": "..."} oder {"art": "album"|"kuenstler", "id": 12}, "an": true|false."""
+    d = await _pl_daten(request)
+    art = d.get("art")
+    if art == "titel":
+        ref = merkliste.relativ(d.get("pfad")) if isinstance(d.get("pfad"), str) else None
+    else:
+        ref = d.get("id") if isinstance(d.get("id"), int) else None
+    try:
+        return JSONResponse(await asyncio.to_thread(spaeter.setzen, art, ref, d.get("an") is not False))
+    except gemerkt_mod.Fehler as f:
+        return JSONResponse({"ok": False, "grund": f.grund}, status_code=f.status)
+
+
+@app.get("/api/bibliothek/zahlen")
+async def api_bibliothek_zahlen():
+    return JSONResponse(await asyncio.to_thread(_katalog_lesen, gemerkt_mod.zahlen) or {})
 
 
 @app.get("/api/hoerdaten")
