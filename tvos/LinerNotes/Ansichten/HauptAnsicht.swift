@@ -34,7 +34,11 @@ struct HauptAnsicht: View {
             Farben.grund.ignoresSafeArea()
 
             TabView(selection: $reiter) {
-                Stapel { JetztAnsicht() }
+                // Läuft ein anderes Album, zurück zur Wiedergabe-Ansicht: sonst
+                // bleibt eine früher über „Zum Album“ geöffnete Albumseite oben
+                // liegen und „Es läuft“ zeigt das alte Album ohne Knöpfe
+                // (TV-Test 30.11.: Zauberflöte über Wilson Pickett).
+                Stapel(zuruecksetzen: zustand.jetzt.albumId) { JetztAnsicht() }
                     .tabItem { Text("Es läuft") }.tag(0)
                 Stapel { EntdeckenAnsicht() }
                     .tabItem { Text("Entdecken") }.tag(1)
@@ -101,6 +105,8 @@ struct HauptAnsicht: View {
 /// erste Reiter, nur über die UserDefaults, im Betrieb leer):
 /// `xcrun simctl spawn <udid> defaults write org.linernotes.app ziel kuenstler:1075`
 struct Stapel<Inhalt: View>: View {
+    /// Ändert sich dieser Wert, springt der Stapel an den Anfang zurück.
+    var zuruecksetzen: Int? = nil
     @ViewBuilder var inhalt: () -> Inhalt
     @State private var pfad: [Ziel] = Stapel.startziel()
 
@@ -145,6 +151,9 @@ struct Stapel<Inhalt: View>: View {
                     case .playlist(let id):  PlaylistAnsicht(playlistId: id)
                     }
                 }
+        }
+        .onChange(of: zuruecksetzen) { alt, neu in
+            if alt != nil, neu != alt, !pfad.isEmpty { pfad = [] }
         }
     }
 }
