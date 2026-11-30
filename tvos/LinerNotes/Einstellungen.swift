@@ -37,6 +37,9 @@ enum Einstellungen {
     /// „Am häufigsten gehört" als Sortierung anbieten (Standard: ja).
     static let haeufigSchluessel = "liner.haeufigZeigen"
 
+    /// Nach „Abspielen“: "jetzt" (Standard, zu „Es läuft“ wechseln) oder "bleiben".
+    static let nachAbspielenSchluessel = "liner.nachAbspielen"
+
     static func farbschema(_ wert: String) -> ColorScheme? {
         switch wert {
         case "hell":   return .light

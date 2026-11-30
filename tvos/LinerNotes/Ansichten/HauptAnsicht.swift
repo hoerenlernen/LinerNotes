@@ -20,7 +20,6 @@ import SwiftUI
 
 struct HauptAnsicht: View {
     @EnvironmentObject var zustand: Zustand
-    @State private var reiter = HauptAnsicht.startReiter
 
     /// Startreiter, für Prüfläufe über die UserDefaults setzbar:
     /// `xcrun simctl spawn <udid> defaults write org.linernotes.app reiter -int 2`
@@ -33,12 +32,12 @@ struct HauptAnsicht: View {
         ZStack {
             Farben.grund.ignoresSafeArea()
 
-            TabView(selection: $reiter) {
+            TabView(selection: $zustand.reiter) {
                 // Läuft ein anderes Album, zurück zur Wiedergabe-Ansicht: sonst
                 // bleibt eine früher über „Zum Album“ geöffnete Albumseite oben
                 // liegen und „Es läuft“ zeigt das alte Album ohne Knöpfe
                 // (TV-Test 30.11.: Zauberflöte über Wilson Pickett).
-                Stapel(zuruecksetzen: zustand.jetzt.albumId) { JetztAnsicht() }
+                Stapel(zuruecksetzen: [zustand.jetzt.albumId ?? 0, zustand.gestartet]) { JetztAnsicht() }
                     .tabItem { Text("Es läuft") }.tag(0)
                 Stapel { EntdeckenAnsicht() }
                     .tabItem { Text("Entdecken") }.tag(1)
@@ -106,7 +105,7 @@ struct HauptAnsicht: View {
 /// `xcrun simctl spawn <udid> defaults write org.linernotes.app ziel kuenstler:1075`
 struct Stapel<Inhalt: View>: View {
     /// Ändert sich dieser Wert, springt der Stapel an den Anfang zurück.
-    var zuruecksetzen: Int? = nil
+    var zuruecksetzen: [Int] = []
     @ViewBuilder var inhalt: () -> Inhalt
     @State private var pfad: [Ziel] = Stapel.startziel()
 
@@ -153,7 +152,7 @@ struct Stapel<Inhalt: View>: View {
                 }
         }
         .onChange(of: zuruecksetzen) { alt, neu in
-            if alt != nil, neu != alt, !pfad.isEmpty { pfad = [] }
+            if !alt.isEmpty, neu != alt, !pfad.isEmpty { pfad = [] }
         }
     }
 }

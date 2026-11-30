@@ -39,6 +39,20 @@ final class Zustand: ObservableObject {
     @Published var ergebnis: SuchErgebnis?
     /// „Zu Playlist hinzufügen…": gesetzt öffnet HauptAnsicht die Auswahl.
     @Published var hinzuAuftrag: HinzuAuftrag?
+    /// Gewählter Reiter (HauptAnsicht) – damit ein Wiedergabestart zu
+    /// „Es läuft“ wechseln kann.
+    @Published var reiter = HauptAnsicht.startReiter
+    /// Zählt Wiedergabestarts; der Stapel von „Es läuft“ springt dann an den Anfang.
+    @Published var gestartet = 0
+
+    /// Nach einem Start (Ersetzen, nicht Anhängen/Als Nächstes) „Es läuft“
+    /// zeigen – außer „Nach Abspielen: Hier bleiben“ ist gewählt.
+    func zeigeEsLaeuft() {
+        gestartet += 1
+        if UserDefaults.standard.string(forKey: Einstellungen.nachAbspielenSchluessel) != "bleiben" {
+            reiter = 0
+        }
+    }
     /// Fortlaufend interpolierte Position – der Server meldet nicht jede Sekunde.
     @Published var position: Double = 0
     /// Abdunkeln nach langer Pause (OLED-Schutz).
@@ -278,7 +292,7 @@ final class Zustand: ObservableObject {
                 let antwort = try await client.sende("api/favoriten/abspielen",
                                                      koerper: ["ersetzen": true, "zufaellig": zufaellig])
                 if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
-                else { zeige("\(antwort.anzahl ?? 0) Titel eingereiht") }
+                else { zeige("\(antwort.anzahl ?? 0) Titel eingereiht"); zeigeEsLaeuft() }
             } catch let f as ApiFehler {
                 zeige(f.errorDescription ?? "Nicht eingereiht.")
             } catch {
@@ -370,9 +384,10 @@ final class Zustand: ObservableObject {
                                                      koerper: koerper)
                 if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
                 else {
-                    // Kein Sprung zu „Es läuft" (F12): man bleibt, wo man
-                    // stöbert; ein kurzer Hinweis genügt.
+                    // Neuer Start: „Es läuft“ zeigen (User 30.11., ersetzt F12);
+                    // Anhängen bleibt auf der Seite.
                     zeige(ersetzen ? "Album wird gespielt" : "Angehängt")
+                    if ersetzen { zeigeEsLaeuft() }
                     await verlaufLaden()
                     if ersetzen { await nachfassen() }
                 }
@@ -427,7 +442,7 @@ final class Zustand: ObservableObject {
                 if a.ok == false { zeige(a.grund ?? "Nicht eingereiht."); return }
                 let was = einzeln ? "Titel" : "\(a.anzahl ?? 0) Titel"
                 switch modus {
-                case .ersetzen:     zeige(einzeln ? "Wird gespielt" : "\(was) werden gespielt")
+                case .ersetzen:     zeige(einzeln ? "Wird gespielt" : "\(was) werden gespielt"); zeigeEsLaeuft()
                 case .anhaengen:    zeige("\(was) angehängt")
                 case .alsNaechstes: zeige("\(was) als Nächstes")
                 }

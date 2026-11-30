@@ -13,6 +13,7 @@ struct EinstellungenAnsicht: View {
     @State private var version: Versionsantwort?
     @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
     @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
+    @AppStorage(Einstellungen.nachAbspielenSchluessel) private var nachAbspielen = "jetzt"
     @State private var hoerdaten: Hoerdaten?
 
     var body: some View {
@@ -55,6 +56,21 @@ struct EinstellungenAnsicht: View {
                         }
                     }
                     Text("System folgt der Einstellung des Apple TV, auch „Automatisch“ nach Tageszeit.")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Farben.leise)
+                }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("NACH „ABSPIELEN“")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(Farben.still)
+                    HStack(spacing: 16) {
+                        ForEach([("jetzt", "Zu „Es läuft“"), ("bleiben", "Hier bleiben")], id: \.0) { wert, name in
+                            Button(name) { nachAbspielen = wert }
+                                .buttonStyle(PillenStil(haupt: nachAbspielen == wert))
+                        }
+                    }
+                    Text("Startet ein Album oder Titel, zeigt die App „Es läuft“. Anhängen bleibt auf der Seite.")
                         .font(.system(size: 22))
                         .foregroundStyle(Farben.leise)
                 }
