@@ -153,6 +153,13 @@ struct MerklisteAnsicht: View {
             Button("Als Nächstes") { spielen(e, .alsNaechstes) }
         }
         Button("Anhängen") { spielen(e, .anhaengen) }
+        Button("Zu Playlist hinzufügen…") {
+            if let a = e.albumId, let nr = e.nr {
+                zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, stelle: (a, e.disc ?? 1, nr)))
+            } else {
+                zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, pfad: e.pfad))
+            }
+        }
         Button("Nicht mehr merken", role: .destructive) { zustand.merkenUmschalten(pfad: e.pfad) }
     }
 

@@ -119,6 +119,11 @@ struct AlbumAnsicht: View {
         if bereich.contains(0), zustand.steuerungAn {
             Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
                 .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
+                .contextMenu {
+                    Button("Album zu Playlist hinzufügen…") {
+                        zustand.zuPlaylist(HinzuAuftrag(titel: s.album ?? "", unter: s.artist, albumId: s.albumId))
+                    }
+                }
         }
         if bereich.contains(1), zustand.steuerungAn {
             Button("Anhängen") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
@@ -197,6 +202,14 @@ struct AlbumAnsicht: View {
                 }
                 if let pfad = t.pfad {
                     Button(gemerkt(t) ? "Nicht mehr merken" : "Merken") { merken(pfad) }
+                }
+                if let tid = t.trackId {
+                    Button("Zu Playlist hinzufügen…") {
+                        zustand.zuPlaylist(HinzuAuftrag(titel: t.titel ?? "", unter: s.artist, trackIds: [tid]))
+                    }
+                }
+                Button("Album zu Playlist hinzufügen…") {
+                    zustand.zuPlaylist(HinzuAuftrag(titel: s.album ?? "", unter: s.artist, albumId: s.albumId))
                 }
             }
             // nur an der Zeile mit Fokus: nach rechts zur vollen Liste

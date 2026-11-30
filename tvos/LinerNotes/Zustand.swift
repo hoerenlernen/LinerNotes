@@ -37,6 +37,8 @@ final class Zustand: ObservableObject {
     /// Gegliederte Suche (Stufe E). nil = alte Suche (Server ohne Index
     /// oder LINER_SUCHE=minim), dann gelten suchtreffer/suchhinweis.
     @Published var ergebnis: SuchErgebnis?
+    /// „Zu Playlist hinzufügen…": gesetzt öffnet HauptAnsicht die Auswahl.
+    @Published var hinzuAuftrag: HinzuAuftrag?
     /// Fortlaufend interpolierte Position – der Server meldet nicht jede Sekunde.
     @Published var position: Double = 0
     /// Abdunkeln nach langer Pause (OLED-Schutz).
@@ -458,6 +460,64 @@ final class Zustand: ObservableObject {
                        URLQueryItem(name: "startwert", value: String(zufallsStart))]
         abfrage += filter
         return try? await client.hole("api/alben", AlbenAntwort.self, abfrage: abfrage)
+    }
+
+    // MARK: - Playlisten (Stufe F)
+
+    func playlistenLaden(fuer auftrag: HinzuAuftrag? = nil) async -> [PlaylistKopf]? {
+        let a = try? await client.hole("api/playlisten", PlaylistListe.self, abfrage: auftrag?.abfrage ?? [])
+        return a?.playlisten
+    }
+
+    func playlistLaden(_ id: String) async -> PlaylistSeite? {
+        try? await client.hole("api/playlist/\(id)", PlaylistSeite.self)
+    }
+
+    /// Schreibender Aufruf; Fehler (z. B. 409 „inzwischen geändert") als Meldung.
+    @discardableResult
+    func playlistBefehl(_ pfad: String, _ koerper: [String: Any]) async -> PlaylistAntwort? {
+        do {
+            return try await client.sende(pfad, koerper: koerper, als: PlaylistAntwort.self)
+        } catch let f as ApiFehler {
+            zeige(f.errorDescription ?? "Playlist nicht geändert.")
+        } catch {
+            zeige("Playlist nicht geändert.")
+        }
+        return nil
+    }
+
+    func zuPlaylist(_ auftrag: HinzuAuftrag) { hinzuAuftrag = auftrag }
+
+    func hinzufuegen(_ auftrag: HinzuAuftrag, zu p: PlaylistKopf) async -> Bool {
+        var k = auftrag.koerper
+        k["stand"] = p.stand
+        guard let a = await playlistBefehl("api/playlist/\(p.id)/titel", k) else { return false }
+        let n = a.hinzugefuegt ?? 0
+        if n == 0 && (a.schonDrin ?? 0) > 0 {
+            zeige("Steht schon in „\(p.name)“")
+        } else {
+            var t = n == 1 ? "Zu „\(p.name)“ hinzugefügt" : "\(n) Titel zu „\(p.name)“ hinzugefügt"
+            if let f = a.fehlend, f > 0 { t += " · \(f) noch nicht in Navidrome" }
+            zeige(t)
+        }
+        return true
+    }
+
+    func neuePlaylist(_ name: String, mit auftrag: HinzuAuftrag?) async -> PlaylistAntwort? {
+        var k = auftrag?.koerper ?? [:]
+        k["name"] = name
+        guard let a = await playlistBefehl("api/playlist", k) else { return nil }
+        zeige("Playlist „\(a.name ?? name)“ angelegt")
+        return a
+    }
+
+    func spielen(playlistId: String, ab: Int = 0, einzeln: Bool = false, zufaellig: Bool = false,
+                 modus: Modus = .ersetzen) {
+        var k: [String: Any] = ["playlist_id": playlistId, "modus": modus.rawValue]
+        if ab > 0 || einzeln { k["ab"] = ab }
+        if einzeln { k["einzeln"] = true }
+        if zufaellig { k["zufaellig"] = true }
+        abspielBefehl(k, modus: modus, einzeln: einzeln)
     }
 
     func entdeckenLaden() async -> EntdeckenAntwort? {

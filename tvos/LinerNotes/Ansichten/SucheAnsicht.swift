@@ -286,6 +286,9 @@ struct SuchTitelZeile: View {
                     Button("Als Nächstes") { spielen(.alsNaechstes) }
                     Button("Anhängen") { spielen(.anhaengen) }
                 }
+                Button("Zu Playlist hinzufügen…") {
+                    zustand.zuPlaylist(HinzuAuftrag(titel: t.titel, unter: t.artist, trackIds: [t.trackId]))
+                }
                 Button("Zum Album") { nachAlbum = t.albumId }
                 if let k = t.kuenstlerId { Button("Zum Künstler") { nachKuenstler = k } }
             }

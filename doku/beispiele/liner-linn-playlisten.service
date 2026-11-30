@@ -1,0 +1,12 @@
+# Navidrome-Playlisten -> m3u8 für Linn/MinimServer (bin/linn-playlisten.py).
+# Benutzer-Unit (loginctl enable-linger), läuft als der Besitzer der Musik –
+# nicht im Liner-Dienst, der den Musikordner nur lesen darf.
+[Unit]
+Description=Liner Notes: Playlisten für Linn abgleichen
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/liner
+EnvironmentFile=%h/.config/liner/liner.env
+Environment=LINER_MUSIC_ROOT=/pfad/zur/musik
+ExecStart=%h/projects/liner/.venv/bin/python %h/projects/liner/bin/linn-playlisten.py

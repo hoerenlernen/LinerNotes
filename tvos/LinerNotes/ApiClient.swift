@@ -95,6 +95,18 @@ actor ApiClient {
         return gelesen
     }
 
+    /// POST mit eigener Antwortform (Playlisten: Anzahl, Name, Sicherung).
+    func sende<T: Decodable>(_ pfad: String, koerper: [String: Any], als typ: T.Type) async throws -> T {
+        var anfrage = URLRequest(url: adresse(pfad))
+        anfrage.httpMethod = "POST"
+        anfrage.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        anfrage.httpBody = try JSONSerialization.data(withJSONObject: koerper, options: [])
+        anfrage.timeoutInterval = 15
+        let (daten, antwort) = try await sitzung.data(for: anfrage)
+        try pruefe(antwort, daten)
+        return try JSONDecoder().decode(T.self, from: daten)
+    }
+
     private func pruefe(_ antwort: URLResponse, _ daten: Data) throws {
         guard let http = antwort as? HTTPURLResponse else { throw ApiFehler.keineAntwort }
         guard (200..<300).contains(http.statusCode) else {

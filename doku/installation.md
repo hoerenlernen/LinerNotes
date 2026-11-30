@@ -98,6 +98,24 @@ Wer auf einem Titel spielt, singt, komponiert oder produziert hat, liest der Ser
 - Bekannte Grenze: Gleichnamige verschiedene Personen werden zu einer, solange es keinen Abgleich über MusicBrainz-IDs gibt.
 - Abschalten: `LINER_MITWIRKENDE=0` (die Tabelle bleibt leer, die Anzeige entfällt).
 
+### Playlisten
+
+Playlisten liegen ausschließlich in Navidrome; die App liest und ändert sie über dessen Subsonic-API (`NAVIDROME_URL`, `NAVIDROME_USER`, `NAVIDROME_PASS`) und liest die Reihenfolge lesend aus `navidrome.db` (`NAVIDROME_DB`). Gezeigt werden die Listen des eigenen Kontos, keine Smart-Playlisten.
+
+- In der App: Reihe „Deine Playlisten“ in Entdecken, „Alle“ führt zur Übersicht (Eigene · Von Jarv). Playlist-Seite mit Abspielen, Zufällig, Anhängen, Umbenennen, Löschen; je Titel Kontextmenü (nach oben/unten, an den Anfang, entfernen, zum Album). „Zu Playlist hinzufügen…“ im Kontextmenü von Album, Suche, Es läuft und Gemerkt; Listen, die den Titel schon enthalten, sind markiert.
+- „Von Jarv“ heißt automatisch ausgewählt: Kommentar „Jarv: wie …“ oder mit Anlass, oder Name „Ab <Song> <Datum>“. Von Jarv angelegte Listen mit vorgegebenen Titeln („… / liste / …“) zählen als eigene.
+- Änderungen nennen den zuletzt gesehenen Stand; wurde die Liste inzwischen anderswo geändert, lehnt der Server ab (409) statt zu überschreiben. Vor dem Löschen sichert er den Inhalt als JSON in `data/geloeschte-playlisten/`.
+- Abschalten: `LINER_PLAYLISTEN=0`.
+
+**Kopien für Linn/MinimServer.** Der Linn sieht Playlisten nur als m3u8 im Musikordner, den der Liner-Dienst nicht beschreiben darf. Das übernimmt `bin/linn-playlisten.py` als Benutzer-Unit (Beispiele in `doku/beispiele/liner-linn-playlisten.{service,path,timer}`): die Path-Unit startet den Abgleich sofort, wenn Liner nach einer Änderung `data/playlisten-geaendert` schreibt, der Timer alle 5 Minuten für Änderungen aus anderen Apps. Geschrieben wird nur Geändertes; gelöscht werden nur Dateien, die das Werkzeug selbst angelegt hat. Danach MinimServer-Rescan über `LINER_MINIM_RESCAN`.
+
+```
+cp doku/beispiele/liner-linn-playlisten.* ~/.config/systemd/user/   # Pfade darin anpassen
+systemctl --user daemon-reload
+systemctl --user enable --now liner-linn-playlisten.path liner-linn-playlisten.timer
+.venv/bin/python bin/linn-playlisten.py --probe                      # zeigt, was sich ändern würde
+```
+
 ### Suche
 
 Die Suche der App liest einen Volltextindex in `liner.db` (SQLite FTS5), den jeder Indexlauf am Ende neu aufbaut (bei rund 4000 Alben wenige Sekunden). Ergebnisse kommen gegliedert: Künstler, Alben (je Werk einmal, nicht jede Ausgabe), Titel (aus der Hauptausgabe), Mitwirkende (Personen ohne eigene Alben, mit Rollen) und Genres; leere Gruppen entfallen.

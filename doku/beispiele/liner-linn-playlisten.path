@@ -1,0 +1,10 @@
+# Sofort nach einer Änderung in der App: Liner schreibt den Merker.
+[Unit]
+Description=Liner Notes: Playlist-Merker beobachten
+
+[Path]
+PathModified=%h/projects/liner/data/playlisten-geaendert
+Unit=liner-linn-playlisten.service
+
+[Install]
+WantedBy=default.target

@@ -210,6 +210,9 @@ struct AlbumKarte: View {
                 Button("Als Nächstes") { spielen(.alsNaechstes) }
                 Button("Anhängen") { spielen(.anhaengen) }
             }
+            Button("Zu Playlist hinzufügen…") {
+                zustand.zuPlaylist(HinzuAuftrag(titel: karte.album ?? "", unter: karte.artist, albumId: karte.albumId))
+            }
             if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
                 Button("Ausgaben ansehen") { ausgabenZeigen = w }
             }

@@ -137,6 +137,14 @@ class ApiTests(unittest.TestCase):
         with patch.dict(os.environ, {"LINER_SUCHE": "minim"}):
             self.assertFalse(self.client.get("/api/suche", params={"q": "dylan"}).json()["verfuegbar"])
 
+    def test_playlisten_ohne_navidrome(self):
+        from unittest.mock import PropertyMock
+        with patch.object(type(self.api.playlisten), "an", new_callable=PropertyMock, return_value=False):
+            self.assertEqual(self.client.get("/api/playlisten").status_code, 404)
+            self.assertEqual(self.client.post("/api/playlist", json={"name": "x"}).status_code, 404)
+        r = self.client.post("/api/playlist", json={"name": "x"}, headers={"Origin": "https://evil.example"})
+        self.assertEqual(r.status_code, 403)
+
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:
             r=self.client.post("/api/steuerung/play",headers={"Origin":"https://evil.example"})

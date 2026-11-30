@@ -1,0 +1,11 @@
+# Alle 5 Minuten: Änderungen aus Jarv oder von Navidrome-Apps (Handy).
+[Unit]
+Description=Liner Notes: Playlisten regelmäßig abgleichen
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=liner-linn-playlisten.service
+
+[Install]
+WantedBy=timers.target

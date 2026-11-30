@@ -59,6 +59,7 @@ import werke as werke_mod
 import uebersicht as uebersicht_mod
 import hoeren as hoeren_mod
 import suche as suche_mod
+import playlisten as playlisten_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -142,6 +143,7 @@ bibliothek = bib_mod.Bibliothek(
 # Titel auch in Feishin, play:sub und Amperfy.
 NAVI_SPIEGELN = os.environ.get("NAVIDROME_SPIEGELN", "1") != "0"
 navi = nd_mod.Navidrome()
+playlisten = playlisten_mod.Playlisten(navi, lambda: notes_mod.DB, DATENDIR)
 
 merkliste = fav_mod.Favoriten(
     os.environ.get("LINER_DB", os.path.join(DATENDIR, "liner.db")),
@@ -1616,6 +1618,160 @@ async def api_suche_gruppe(gruppe: str, q: str = "", ab: int = 0, anzahl: int = 
     return JSONResponse(erg)
 
 
+# ---------------------------------------------------------------- Playlisten (Stufe F)
+# Navidrome ist die einzige Speicherstelle (playlisten.py). Schreibende
+# Aufrufe laufen über POST, die Herkunftsprüfung oben gilt.
+
+def _pl_bereit():
+    if playlisten is None or not playlisten.an:
+        return JSONResponse({"ok": False, "grund": "Playlisten sind nicht eingerichtet "
+                             "(NAVIDROME_USER/NAVIDROME_PASS, LINER_PLAYLISTEN)."}, status_code=404)
+    return None
+
+
+async def _pl_ausfuehren(funktion, *argumente, **benannt):
+    try:
+        return JSONResponse(await asyncio.to_thread(funktion, *argumente, **benannt))
+    except playlisten_mod.Fehler as f:
+        return JSONResponse({"ok": False, "grund": f.grund}, status_code=f.status)
+    except Exception as e:
+        log.warning("Playlist-Aufruf fehlgeschlagen: %s", e)
+        return JSONResponse({"ok": False, "grund": "Navidrome nicht erreichbar: %s" % e}, status_code=502)
+
+
+async def _pl_daten(request):
+    try:
+        d = await request.json()
+    except Exception:
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def _id_liste(wert):
+    if not isinstance(wert, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in wert):
+        return None
+    return wert[:1000]
+
+
+def _titel_auswahl(d):
+    """Was hinzugefügt werden soll -> (track_ids, album_id). Clients schicken
+    track_ids, album_id, stellen [{album_id, disc, nr}] (Merkliste) oder
+    pfad (Es läuft); Pfade nur innerhalb der Bibliothek."""
+    ids = _id_liste(d.get("track_ids")) or []
+    album_id = d.get("album_id") if isinstance(d.get("album_id"), int) else None
+    stellen = d.get("stellen") if isinstance(d.get("stellen"), list) else []
+    pfad = merkliste.relativ(d.get("pfad")) if isinstance(d.get("pfad"), str) else None
+
+    def lesen(con):
+        aus = list(ids)
+        for st in stellen[:1000]:
+            if not isinstance(st, dict) or not isinstance(st.get("album_id"), int) or not isinstance(st.get("nr"), int):
+                continue
+            r = con.execute("SELECT id FROM track WHERE album_id = ? AND nr = ? AND coalesce(disc, 1) = ? "
+                            "LIMIT 1", (st["album_id"], st["nr"], st.get("disc") or 1)).fetchone()
+            if r:
+                aus.append(r[0])
+        if pfad:
+            r = con.execute("SELECT id FROM track WHERE pfad = ? LIMIT 1", (pfad,)).fetchone()
+            if r:
+                aus.append(r[0])
+        return aus
+    if stellen or pfad:
+        ids = _katalog_lesen(lesen) or []
+    return ids, album_id
+
+
+@app.get("/api/playlisten")
+async def api_playlisten(track_ids: str = "", album_id: int = 0, pfad: str = "", stelle: str = ""):
+    """Eigene Navidrome-Playlisten (eigen/jarv). Mit track_ids (Komma),
+    album_id, pfad oder stelle (album_id:disc:nr) steht je Liste `enthaelt`
+    – für „schon enthalten“."""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    ids = [int(x) for x in track_ids.split(",") if x.strip().isdigit()][:1000]
+    teile = stelle.split(":")
+    if not ids and (pfad or (len(teile) == 3 and all(t.isdigit() for t in teile))):
+        auswahl = {"pfad": pfad} if pfad else {"stellen": [{"album_id": int(teile[0]), "disc": int(teile[1]),
+                                                             "nr": int(teile[2])}]}
+        ids = (await asyncio.to_thread(_titel_auswahl, auswahl))[0]
+    if album_id and not ids:
+        ids = await asyncio.to_thread(_katalog_lesen, lambda con: [r[0] for r in con.execute(
+            "SELECT id FROM track WHERE album_id = ?", (album_id,))]) or []
+    def lesen():
+        return {"playlisten": playlisten.liste(ids or None), "gefragt": len(ids)}
+    return await _pl_ausfuehren(lesen)
+
+
+@app.get("/api/playlist/{pid}")
+async def api_playlist(pid: str):
+    return _pl_bereit() or await _pl_ausfuehren(playlisten.detail, pid)
+
+
+@app.post("/api/playlist")
+async def api_playlist_neu(request: Request):
+    """{"name": "...", "track_ids": [..]} oder {"name": "...", "album_id": 12}"""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    ids, album_id = await asyncio.to_thread(_titel_auswahl, d)
+    return await _pl_ausfuehren(playlisten.neu, d.get("name"), ids or None, album_id)
+
+
+@app.post("/api/playlist/{pid}/titel")
+async def api_playlist_titel(pid: str, request: Request):
+    """Hinzufügen: track_ids | album_id | stellen | pfad (siehe _titel_auswahl), dazu "stand"."""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    ids, album_id = await asyncio.to_thread(_titel_auswahl, d)
+    if not ids and album_id is None:
+        return JSONResponse({"ok": False, "grund": "track_ids oder album_id angeben."}, status_code=400)
+    return await _pl_ausfuehren(playlisten.hinzufuegen, pid, d.get("stand"), ids, album_id)
+
+
+@app.post("/api/playlist/{pid}/entfernen")
+async def api_playlist_entfernen(pid: str, request: Request):
+    """{"index": 3, "track_id": 4711, "stand": "..."}"""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    tid = d.get("track_id") if isinstance(d.get("track_id"), int) else None
+    return await _pl_ausfuehren(playlisten.entfernen, pid, d.get("index"), tid, d.get("stand"))
+
+
+@app.post("/api/playlist/{pid}/verschieben")
+async def api_playlist_verschieben(pid: str, request: Request):
+    """{"von": 5, "nach": 0, "stand": "..."} (nach oben/unten/an den Anfang)"""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    return await _pl_ausfuehren(playlisten.verschieben, pid, d.get("von"), d.get("nach"), d.get("stand"))
+
+
+@app.post("/api/playlist/{pid}/umbenennen")
+async def api_playlist_umbenennen(pid: str, request: Request):
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    return await _pl_ausfuehren(playlisten.umbenennen, pid, d.get("name"), d.get("stand"))
+
+
+@app.post("/api/playlist/{pid}/loeschen")
+async def api_playlist_loeschen(pid: str, request: Request):
+    """Löscht in Navidrome; der Inhalt wird vorher als JSON gesichert."""
+    nein = _pl_bereit()
+    if nein:
+        return nein
+    d = await _pl_daten(request)
+    return await _pl_ausfuehren(playlisten.loeschen, pid, d.get("stand"))
+
+
 @app.get("/api/musiker/{musiker_id}")
 async def api_musiker(musiker_id: int):
     seite = await asyncio.to_thread(_katalog_lesen, katalog_mod.musiker, musiker_id)
@@ -1736,11 +1892,10 @@ def _ausgabe_posten(con, album_id):
 MUSIKER_HOECHSTENS = 500
 
 
-def _musiker_posten(con, musiker_id):
-    """Alle Titel einer Person (Musik, sonst Komposition), je Album einmal aufgelöst."""
-    titel = katalog_mod.musiker_titel(con, musiker_id)
+def _titel_posten(con, titel, leer="Keine Titel."):
+    """[(album_id, disc, nr)] -> Posten, je Album einmal aufgelöst (Musiker, Playlisten)."""
     if not titel:
-        return [], None, "Keine Titel mit dieser Person."
+        return [], None, leer
     posten, fehlend, cache = [], 0, {}
     for aid, disc, nr in titel[:MUSIKER_HOECHSTENS]:
         if aid not in cache:
@@ -1758,13 +1913,26 @@ def _musiker_posten(con, musiker_id):
     return posten, ", ".join(teile) or None, None
 
 
+def _musiker_posten(con, musiker_id):
+    """Alle Titel einer Person (Musik, sonst Komposition)."""
+    return _titel_posten(con, katalog_mod.musiker_titel(con, musiker_id), "Keine Titel mit dieser Person.")
+
+
 def _abspiel_posten(album_id=None, kuenstler_id=None, ab=None, einzeln=False, werk_id=None,
-                    musiker_id=None):
+                    musiker_id=None, playlist=None):
     """Im Thread: Posten fuer /api/abspielen. -> (posten, hinweis, grund)."""
     con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
     try:
         if musiker_id is not None:
             return _musiker_posten(con, musiker_id)
+        if playlist is not None:
+            try:
+                titel, _ = playlisten.titel_zum_abspielen(
+                    playlist["id"], playlist.get("ab") or 0, playlist.get("zufaellig") is True,
+                    playlist.get("einzeln") is True)
+            except playlisten_mod.Fehler as f:
+                return [], None, f.grund
+            return _titel_posten(con, titel, "Die Playlist ist leer.")
         if werk_id is not None:
             album_id = werke_mod.haupt_album(con, werk_id)
             if album_id is None:
@@ -1812,6 +1980,7 @@ async def api_abspielen(request: Request):
     {"werk_id": 5, "modus": ...}                         Hauptausgabe des Werks
     {"kuenstler_id": 7, "art": "alles", "modus": ...}   Studioalben nach Jahr zuerst
     {"musiker_id": 9, "modus": ...}                      alle Titel, auf denen die Person spielt
+    {"playlist_id": "abc", "ab": 3, "zufaellig": true, "einzeln": false}   Navidrome-Playlist (ab = Stelle)
     modus: ersetzen (Standard) | anhaengen (hinten) | als_naechstes (nach dem laufenden Titel)
     "einzeln": true zusammen mit "ab" spielt nur diesen einen Titel (Top-Songs).
     """
@@ -1833,6 +2002,28 @@ async def api_abspielen(request: Request):
     kuenstler_id = ganzzahl(daten.get("kuenstler_id"))
     werk_id = ganzzahl(daten.get("werk_id"))
     musiker_id = ganzzahl(daten.get("musiker_id"))
+    playlist_id = daten.get("playlist_id") if isinstance(daten.get("playlist_id"), str) else None
+    if playlist_id is not None:
+        if playlisten is None or not playlisten.an:
+            return JSONResponse({"ok": False, "grund": "Playlisten sind nicht eingerichtet."}, status_code=404)
+        if any(x is not None for x in (album_id, kuenstler_id, werk_id, musiker_id)):
+            return JSONResponse({"ok": False, "grund": "playlist_id allein angeben."}, status_code=400)
+        stelle = ganzzahl(daten.get("ab")) or 0
+        wahl = {"id": playlist_id, "ab": stelle, "zufaellig": daten.get("zufaellig") is True,
+                "einzeln": daten.get("einzeln") is True}
+        try:
+            posten, hinweis, grund = await asyncio.to_thread(
+                _abspiel_posten, None, None, None, False, None, None, wahl)
+        except Exception as e:
+            log.warning("Auflösung fehlgeschlagen: %s", e)
+            posten, hinweis, grund = [], None, "Auflösung fehlgeschlagen."
+        if not posten:
+            return JSONResponse({"ok": False, "grund": grund or "In der Bibliothek nicht auflösbar."},
+                                status_code=404)
+        ergebnis = await asyncio.to_thread(einreiher.starten, posten, modus == "ersetzen", hinweis,
+                                           modus == "als_naechstes")
+        await _nachfassen()
+        return JSONResponse(ergebnis, status_code=200 if ergebnis.get("ok") else 409)
     ab = daten.get("ab") if isinstance(daten.get("ab"), dict) else None
     if ab is not None and (ganzzahl(ab.get("nr")) is None
                            or (ab.get("disc") is not None and ganzzahl(ab.get("disc")) is None)):

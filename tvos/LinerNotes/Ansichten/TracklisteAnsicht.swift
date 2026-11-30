@@ -72,6 +72,9 @@ struct TracklisteAnsicht: View {
                 Button((inhalt.favoriten ?? []).contains(pfad) ? "Nicht mehr merken" : "Merken") {
                     zustand.merkenUmschalten(pfad: pfad)
                 }
+                Button("Zu Playlist hinzufügen…") {
+                    zustand.zuPlaylist(HinzuAuftrag(titel: t.titel ?? t.beschriftung, unter: inhalt.artist, pfad: pfad))
+                }
             }
         }
         .id(t.pfad ?? t.id)

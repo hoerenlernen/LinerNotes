@@ -760,6 +760,115 @@ struct SuchGruppe<T: Decodable>: Decodable {
     var gesamt: Int?
 }
 
+// MARK: - Playlisten (Stufe F, gespeichert in Navidrome)
+
+struct PlaylistKopf: Decodable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var kommentar: String?
+    var dauerS: Double?
+    var titel: Int?
+    var stand: String?
+    var art: String?
+    var coverIds: [Int]?
+    var enthaelt: Int?
+
+    var vonJarv: Bool { art == "jarv" }
+    enum CodingKeys: String, CodingKey {
+        case id, name, kommentar, titel, stand, art, enthaelt
+        case dauerS = "dauer_s"
+        case coverIds = "cover_ids"
+    }
+}
+
+struct PlaylistListe: Decodable {
+    var playlisten: [PlaylistKopf]?
+    var gefragt: Int?
+}
+
+struct PlaylistEintrag: Decodable, Identifiable, Hashable {
+    var index: Int
+    var songId: String?
+    var titel: String?
+    var artist: String?
+    var album: String?
+    var dauerS: Double?
+    var fehlt: Bool?
+    var trackId: Int?
+    var albumId: Int?
+    var disc: Int?
+    var nr: Int?
+    var id: Int { index }
+    enum CodingKeys: String, CodingKey {
+        case index, titel, artist, album, fehlt, disc, nr
+        case songId = "song_id"
+        case dauerS = "dauer_s"
+        case trackId = "track_id"
+        case albumId = "album_id"
+    }
+}
+
+struct PlaylistSeite: Decodable {
+    var id: String
+    var name: String
+    var kommentar: String?
+    var dauerS: Double?
+    var titel: Int?
+    var stand: String?
+    var art: String?
+    var coverIds: [Int]?
+    var eintraege: [PlaylistEintrag]?
+    enum CodingKeys: String, CodingKey {
+        case id, name, kommentar, titel, stand, art, eintraege
+        case dauerS = "dauer_s"
+        case coverIds = "cover_ids"
+    }
+}
+
+struct PlaylistAntwort: Decodable {
+    var ok: Bool?
+    var grund: String?
+    var id: String?
+    var name: String?
+    var hinzugefuegt: Int?
+    var schonDrin: Int?
+    var fehlend: Int?
+    var gesichert: String?
+    enum CodingKeys: String, CodingKey {
+        case ok, grund, id, name, hinzugefuegt, fehlend, gesichert
+        case schonDrin = "schon_drin"
+    }
+}
+
+/// Was „Zu Playlist hinzufügen…" hinzufügen soll – ein Titel (per Track-ID,
+/// Stelle im Album oder Dateipfad) oder ein ganzes Album.
+struct HinzuAuftrag: Identifiable {
+    let id = UUID()
+    var titel: String
+    var unter: String?
+    var trackIds: [Int] = []
+    var albumId: Int? = nil
+    var stelle: (albumId: Int, disc: Int, nr: Int)? = nil
+    var pfad: String? = nil
+
+    var koerper: [String: Any] {
+        if !trackIds.isEmpty { return ["track_ids": trackIds] }
+        if let s = stelle { return ["stellen": [["album_id": s.albumId, "disc": s.disc, "nr": s.nr]]] }
+        if let p = pfad { return ["pfad": p] }
+        if let a = albumId { return ["album_id": a] }
+        return [:]
+    }
+    var abfrage: [URLQueryItem] {
+        if !trackIds.isEmpty { return [URLQueryItem(name: "track_ids", value: trackIds.map(String.init).joined(separator: ","))] }
+        if let s = stelle { return [URLQueryItem(name: "stelle", value: "\(s.albumId):\(s.disc):\(s.nr)")] }
+        if let p = pfad { return [URLQueryItem(name: "pfad", value: p)] }
+        if let a = albumId { return [URLQueryItem(name: "album_id", value: String(a))] }
+        return []
+    }
+    /// Anzahl der Titel, wenn bekannt (Album: unbekannt -> nil)
+    var anzahl: Int? { albumId != nil && trackIds.isEmpty && stelle == nil && pfad == nil ? nil : 1 }
+}
+
 enum Ziel: Hashable {
     case kuenstler(Int)
     case album(Int)
@@ -771,6 +880,8 @@ enum Ziel: Hashable {
     case mitwirkende(albumId: Int, trackId: Int?, titel: String)
     /// Suche: eine Gruppe vollständig
     case suchgruppe(gruppe: String, text: String)
+    case playlisten
+    case playlist(String)
 }
 
 // MARK: - Übersichten (Stufe C)

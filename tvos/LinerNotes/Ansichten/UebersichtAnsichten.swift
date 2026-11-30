@@ -377,6 +377,7 @@ struct EntdeckenAnsicht: View {
                         .focusSection()
                     }
                     WerkReihe(titel: "Weiterhören", karten: d.weiterhoeren)
+                    PlaylistenReihe()
                     if !d.jahrzehnte.isEmpty {
                         VStack(alignment: .leading, spacing: 22) {
                             Abschnitt(titel: "Jahrzehnte")

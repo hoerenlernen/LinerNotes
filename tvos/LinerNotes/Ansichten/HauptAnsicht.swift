@@ -79,6 +79,18 @@ struct HauptAnsicht: View {
             }
         }
         .onPlayPauseCommand { zustand.umschalten() }
+        .sheet(item: $zustand.hinzuAuftrag) { a in
+            PlaylistHinzuAnsicht(auftrag: a).environmentObject(zustand)
+        }
+        .onAppear {
+            // Prüfhook (Simulator): `defaults write org.linernotes.app hinzu album:2517`
+            if let h = UserDefaults.standard.string(forKey: "hinzu"), h.hasPrefix("album:"),
+               let id = Int(h.dropFirst(6)) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    zustand.zuPlaylist(HinzuAuftrag(titel: "Ganzes Album", unter: nil, albumId: id))
+                }
+            }
+        }
         .animation(.easeInOut(duration: 0.25), value: zustand.meldung)
     }
 }
@@ -97,6 +109,8 @@ struct Stapel<Inhalt: View>: View {
         let teile = roh.split(separator: ":", maxSplits: 1)
         guard teile.count == 2 else { return [] }
         if teile[0] == "genre" { return [.genre(String(teile[1]))] }
+        if teile[0] == "playlisten" { return [.playlisten] }
+        if teile[0] == "playlist" { return [.playlisten, .playlist(String(teile[1]))] }
         if teile[0] == "suchgruppe" {            // suchgruppe:titel|soul
             let g = teile[1].split(separator: "|", maxSplits: 1)
             return g.count == 2 ? [.suchgruppe(gruppe: String(g[0]), text: String(g[1]))] : []
@@ -127,6 +141,8 @@ struct Stapel<Inhalt: View>: View {
                         MitwirkendeAnsicht(albumId: a, trackId: t, titel: titel)
                     case .suchgruppe(let g, let text):
                         SuchGruppeAnsicht(gruppe: g, text: text)
+                    case .playlisten:        PlaylistenAnsicht()
+                    case .playlist(let id):  PlaylistAnsicht(playlistId: id)
                     }
                 }
         }

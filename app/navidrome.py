@@ -86,10 +86,19 @@ class Navidrome:
         return {"u": self.benutzer, "t": token, "s": salt,
                 "v": "1.16.1", "c": "liner-notes", "f": "json"}
 
-    def _ruf(self, pfad, **args):
+    def _ruf(self, pfad, _post=False, **args):
+        """Subsonic-Aufruf. Listenwerte werden als wiederholte Parameter
+        geschickt (songId=a&songId=b). `_post`: Felder im Rumpf statt in der
+        URL - für lange Titellisten (Playlisten)."""
         felder = self._auth()
         felder.update({k: v for k, v in args.items() if v is not None})
-        ziel = "%s/rest/%s?%s" % (self.url, pfad, urllib.parse.urlencode(felder))
+        kodiert = urllib.parse.urlencode(felder, doseq=True)
+        if _post:
+            ziel = urllib.request.Request(
+                "%s/rest/%s" % (self.url, pfad), data=kodiert.encode("utf-8"),
+                headers={"Content-Type": "application/x-www-form-urlencoded"})
+        else:
+            ziel = "%s/rest/%s?%s" % (self.url, pfad, kodiert)
         with self._sperre:
             with urllib.request.urlopen(ziel, timeout=self.timeout) as f:
                 rohdaten = f.read().decode("utf-8", "replace")
