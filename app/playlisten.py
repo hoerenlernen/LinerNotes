@@ -166,7 +166,7 @@ class Playlisten:
         eintraege = []
         for index, (_, sid, pfad, titel, artist, album, dauer, fehlt) in enumerate(zeilen):
             t = zu.get(pfad)
-            e = {"index": index, "song_id": sid, "titel": titel, "artist": artist, "album": album,
+            e = {"index": index, "song_id": sid, "pfad": pfad, "titel": titel, "artist": artist, "album": album,
                  "dauer_s": dauer, "fehlt": bool(fehlt) or t is None}
             if t:
                 e.update(track_id=t[0], album_id=t[1], disc=t[2] or 1, nr=t[3])

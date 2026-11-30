@@ -49,6 +49,8 @@ final class Zustand: ObservableObject {
     /// navigationDestination(item:) in Zeilen – das wird in Lazy-Containern
     /// ignoriert und brachte Warnungen im Dutzend.
     @Published var navigiere: Ziel?
+    /// Favoriten und „Später hören" – für die Kontextmenüs.
+    @Published var merkstatus = MerkStatus()
     func zeige(_ ziel: Ziel) { navigiere = ziel }
 
     /// Nach einem Start (Ersetzen, nicht Anhängen/Als Nächstes) „Es läuft“
@@ -166,7 +168,8 @@ final class Zustand: ObservableObject {
         async let b: Void = steuerstandLaden()
         async let c: Void = merklisteLaden()
         async let d: Void = verlaufLaden()
-        _ = await (a, b, c, d)
+        async let e: Void = merkstatusLaden()
+        _ = await (a, b, c, d, e)
     }
 
     func jetztLaden() async {
@@ -284,6 +287,7 @@ final class Zustand: ObservableObject {
                 } else {
                     await merklisteLaden()
                     await jetztLaden()
+                    await merkstatusLaden()
                 }
             } catch {
                 zeige("Nicht gespeichert.")
@@ -481,6 +485,83 @@ final class Zustand: ObservableObject {
                        URLQueryItem(name: "startwert", value: String(zufallsStart))]
         abfrage += filter
         return try? await client.hole("api/alben", AlbenAntwort.self, abfrage: abfrage)
+    }
+
+    // MARK: - Favorit und Später hören (Stufe G)
+
+    func merkstatusLaden() async {
+        if let s = try? await client.hole("api/merkstatus", MerkStatus.self) { merkstatus = s }
+    }
+
+    func gemerktLaden() async -> GemerktAntwort? {
+        try? await client.hole("api/gemerkt", GemerktAntwort.self)
+    }
+
+    func zahlenLaden() async -> BibliothekZahlen? {
+        try? await client.hole("api/bibliothek/zahlen", BibliothekZahlen.self)
+    }
+
+    /// Pfade kommen je nach Quelle absolut oder relativ zur Bibliothek.
+    private func gleicherPfad(_ a: String, _ b: String) -> Bool {
+        a == b || a.hasSuffix("/" + b) || b.hasSuffix("/" + a)
+    }
+
+    func istFavorit(_ art: MerkArt) -> Bool {
+        switch art {
+        case .titel(let p):     return merkstatus.favorit.titel.contains { gleicherPfad($0, p) }
+        case .album(let a):     return merkstatus.favorit.album.contains(a)
+        case .kuenstler(let k): return merkstatus.favorit.kuenstler.contains(k)
+        }
+    }
+
+    func istSpaeter(_ art: MerkArt) -> Bool {
+        switch art {
+        case .titel(let p):     return merkstatus.spaeter.titel.contains { gleicherPfad($0, p) }
+        case .album(let a):     return merkstatus.spaeter.album.contains(a)
+        case .kuenstler(let k): return merkstatus.spaeter.kuenstler.contains(k)
+        }
+    }
+
+    func favoritUmschalten(_ art: MerkArt) {
+        let an = !istFavorit(art)
+        Task {
+            switch art {
+            case .titel(let p):
+                merkenUmschalten(pfad: p)
+            case .album(let a):
+                await merkBefehl("api/stern", ["art": "album", "id": a, "an": an])
+            case .kuenstler(let k):
+                await merkBefehl("api/stern", ["art": "kuenstler", "id": k, "an": an])
+            }
+            zeige(an ? "Als Favorit markiert" : "Kein Favorit mehr")
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            await merkstatusLaden()
+        }
+    }
+
+    func spaeterUmschalten(_ art: MerkArt) {
+        let an = !istSpaeter(art)
+        var k: [String: Any] = ["an": an]
+        switch art {
+        case .titel(let p):     k["art"] = "titel"; k["pfad"] = p
+        case .album(let a):     k["art"] = "album"; k["id"] = a
+        case .kuenstler(let x): k["art"] = "kuenstler"; k["id"] = x
+        }
+        Task {
+            await merkBefehl("api/spaeter", k)
+            zeige(an ? "Für später vorgemerkt" : "Nicht mehr vorgemerkt")
+            await merkstatusLaden()
+        }
+    }
+
+    private func merkBefehl(_ pfad: String, _ koerper: [String: Any]) async {
+        do {
+            _ = try await client.sende(pfad, koerper: koerper)
+        } catch let f as ApiFehler {
+            zeige(f.errorDescription ?? "Nicht gespeichert.")
+        } catch {
+            zeige("Nicht gespeichert.")
+        }
     }
 
     // MARK: - Playlisten (Stufe F)

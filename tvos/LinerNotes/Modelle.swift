@@ -743,9 +743,10 @@ struct SuchTitel: Decodable, Identifiable, Hashable {
     var album: String?
     var dauerS: Double?
     var kuenstlerId: Int?
+    var pfad: String?
     var id: Int { trackId }
     enum CodingKeys: String, CodingKey {
-        case titel, artist, album, disc, nr
+        case titel, artist, album, disc, nr, pfad
         case trackId = "track_id"
         case albumId = "album_id"
         case dauerS = "dauer_s"
@@ -789,6 +790,7 @@ struct PlaylistListe: Decodable {
 struct PlaylistEintrag: Decodable, Identifiable, Hashable {
     var index: Int
     var songId: String?
+    var pfad: String?
     var titel: String?
     var artist: String?
     var album: String?
@@ -800,7 +802,7 @@ struct PlaylistEintrag: Decodable, Identifiable, Hashable {
     var nr: Int?
     var id: Int { index }
     enum CodingKeys: String, CodingKey {
-        case index, titel, artist, album, fehlt, disc, nr
+        case index, titel, artist, album, fehlt, disc, nr, pfad
         case songId = "song_id"
         case dauerS = "dauer_s"
         case trackId = "track_id"
@@ -956,15 +958,113 @@ struct Kachel: Decodable, Identifiable, Hashable {
 
 struct EntdeckenAntwort: Decodable {
     var weiterhoeren: [Werkkarte]
-    var langeNichtGehoert: [Werkkarte]
+    var neuHinzugefuegt: [Werkkarte]?
     var genres: [Kachel]
     var jahrzehnte: [Kachel]
-    var zufaellig: [Werkkarte]
+    var woche: Woche?
+    var spaeter: MerkTeil?
 
     enum CodingKeys: String, CodingKey {
-        case weiterhoeren, genres, jahrzehnte, zufaellig
-        case langeNichtGehoert = "lange_nicht_gehoert"
+        case weiterhoeren, genres, jahrzehnte, woche, spaeter
+        case neuHinzugefuegt = "neu_hinzugefuegt"
     }
+}
+
+// MARK: - Stufe G: Deine Woche, Gemerkt, Später hören
+
+/// „Deine Woche": Top-Künstler und -Alben nach Hördauer (7 Tage).
+struct Woche: Decodable {
+    struct Eintrag: Decodable, Identifiable, Hashable {
+        var id: Int?
+        var name: String?
+        var werkId: Int?
+        var albumId: Int?
+        var album: String?
+        var artist: String?
+        var sekunden: Int
+        var schluessel: String { "\(id ?? 0)-\(werkId ?? 0)" }
+        enum CodingKeys: String, CodingKey {
+            case id, name, album, artist, sekunden
+            case werkId = "werk_id"
+            case albumId = "album_id"
+        }
+    }
+    var tage: Int?
+    var sekunden: Int?
+    var quelle: String?
+    var kuenstler: [Eintrag]
+    var alben: [Eintrag]
+}
+
+struct MerkKuenstler: Decodable, Identifiable, Hashable {
+    var id: Int
+    var name: String
+    var coverId: Int?
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case coverId = "cover_id"
+    }
+}
+
+/// Titel aus „Später hören" (über den Dateipfad gemerkt).
+struct MerkTitel: Decodable, Identifiable, Hashable {
+    var pfad: String
+    var titel: String?
+    var albumId: Int?
+    var disc: Int?
+    var nr: Int?
+    var dauerS: Double?
+    var album: String?
+    var artist: String?
+    var id: String { pfad }
+    enum CodingKeys: String, CodingKey {
+        case pfad, titel, disc, nr, album, artist
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+    }
+}
+
+/// Eine Liste in Gemerkt: Titel, Alben, Künstler.
+struct MerkTeil: Decodable {
+    var titel: [MerkTitel]?
+    var alben: [Albumkarte]?
+    var kuenstler: [MerkKuenstler]?
+    var leer: Bool { (titel ?? []).isEmpty && (alben ?? []).isEmpty && (kuenstler ?? []).isEmpty }
+}
+
+struct FavoritenTeil: Decodable {
+    var titel: [Merkeintrag]?
+    var alben: [Albumkarte]?
+    var kuenstler: [MerkKuenstler]?
+}
+
+struct GemerktAntwort: Decodable {
+    var favoriten: FavoritenTeil?
+    var spaeter: MerkTeil?
+    var navidrome: Bool?
+}
+
+/// Für die Beschriftung der Kontextmenüs.
+struct MerkStatus: Decodable {
+    struct Favorit: Decodable { var album: [Int] = []; var kuenstler: [Int] = []; var titel: [String] = [] }
+    struct Spaeter: Decodable { var titel: [String] = []; var album: [Int] = []; var kuenstler: [Int] = [] }
+    var favorit = Favorit()
+    var spaeter = Spaeter()
+}
+
+struct BibliothekZahlen: Decodable {
+    var kuenstler: Int?
+    var alben: Int?
+    var werke: Int?
+    var titel: Int?
+    var mitwirkende: Int?
+}
+
+/// Ziel von „Favorit" / „Später hören".
+enum MerkArt: Equatable {
+    case titel(pfad: String)
+    case album(Int)
+    case kuenstler(Int)
 }
 
 struct KuenstlerZeile: Decodable, Identifiable, Hashable {

@@ -163,8 +163,8 @@ def aufbauen(con):
     # Titel nur aus der Hauptausgabe (mit ihren Disc-Teilen)
     ausgabe_von = dict(con.execute("SELECT album_id, ausgabe FROM album_werk"))
     haupt_ausgaben = {ausgabe_von.get(h, h) for h in haupt_ausgabe.values()}
-    for tid, aid, disc, nr, titel, dauer, tj in con.execute(
-            "SELECT id, album_id, disc, nr, titel, dauer_s, tags_json FROM track"):
+    for tid, aid, disc, nr, titel, dauer, tj, pfad in con.execute(
+            "SELECT id, album_id, disc, nr, titel, dauer_s, tags_json, pfad FROM track"):
         if aid in werk_von and ausgabe_von.get(aid, aid) not in haupt_ausgaben:
             continue
         a = alben.get(aid)
@@ -174,7 +174,8 @@ def aufbauen(con):
         album = werke_mod.ohne_disc(a[1] or "") or a[1] or ""
         ks = album_k.get(aid, [])
         d = {"track_id": tid, "album_id": aid, "disc": disc or 1, "nr": nr, "titel": titel,
-             "artist": artist, "album": album, "dauer_s": dauer, "kuenstler_id": ks[0] if ks else None}
+             "artist": artist, "album": album, "dauer_s": dauer, "kuenstler_id": ks[0] if ks else None,
+             "pfad": pfad}
         zeilen.append(("titel", tid, titel, "%s %s" % (artist, album), hoeren.get(werk_von.get(aid), 0), d))
 
     # Genres

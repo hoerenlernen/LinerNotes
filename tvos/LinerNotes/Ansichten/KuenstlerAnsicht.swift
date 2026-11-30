@@ -70,6 +70,13 @@ struct KuenstlerAnsicht: View {
                         NavigationLink(value: Ziel.musiker(s.id)) { Text("Als Musiker") }
                             .buttonStyle(PillenStil())
                     }
+                    Button { zustand.favoritUmschalten(.kuenstler(s.id)) } label: {
+                        Image(systemName: zustand.istFavorit(.kuenstler(s.id)) ? "heart.fill" : "heart")
+                            .font(.system(size: 28))
+                    }
+                    .buttonStyle(ZeichenStil(kante: 72))
+                    .accessibilityLabel("Favorit")
+                    .contextMenu { MerkMenue(art: .kuenstler(s.id)) }
                 }
                 .padding(.top, 10)
             }
@@ -210,6 +217,7 @@ struct AlbumKarte: View {
                 Button("Als Nächstes") { spielen(.alsNaechstes) }
                 Button("Anhängen") { spielen(.anhaengen) }
             }
+            MerkMenue(art: .album(karte.albumId))
             Button("Zu Playlist hinzufügen…") {
                 zustand.zuPlaylist(HinzuAuftrag(titel: karte.album ?? "", unter: karte.artist, albumId: karte.albumId))
             }

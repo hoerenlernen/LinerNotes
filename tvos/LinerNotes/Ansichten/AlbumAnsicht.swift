@@ -120,6 +120,7 @@ struct AlbumAnsicht: View {
             Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
                 .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
                 .contextMenu {
+                    MerkMenue(art: .album(s.albumId))
                     Button("Album zu Playlist hinzufügen…") {
                         zustand.zuPlaylist(HinzuAuftrag(titel: s.album ?? "", unter: s.artist, albumId: s.albumId))
                     }
@@ -201,7 +202,7 @@ struct AlbumAnsicht: View {
                     Button("Anhängen") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .anhaengen) }
                 }
                 if let pfad = t.pfad {
-                    Button(gemerkt(t) ? "Nicht mehr merken" : "Merken") { merken(pfad) }
+                    MerkMenue(art: .titel(pfad: pfad))
                 }
                 if let tid = t.trackId {
                     Button("Zu Playlist hinzufügen…") {

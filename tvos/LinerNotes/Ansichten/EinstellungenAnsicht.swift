@@ -11,124 +11,170 @@ struct EinstellungenAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @State private var adresse = Einstellungen.serverAdresse
     @State private var version: Versionsantwort?
+    @State private var hoerdaten: Hoerdaten?
+    @State private var zahlen: BibliothekZahlen?
     @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
     @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
     @AppStorage(Einstellungen.nachAbspielenSchluessel) private var nachAbspielen = "jetzt"
-    @State private var hoerdaten: Hoerdaten?
 
+    /// Entwurf „Einstellungen": nur Darstellung, „Nach Abspielen" und der
+    /// Schalter „Am häufigsten gehört" sind änderbar; alles andere zeigt den
+    /// Stand des Servers. Konten und Schlüssel werden auf dem Server
+    /// eingerichtet. Ausnahme: ohne Verbindung lässt sich die Adresse
+    /// eintragen, sonst käme man von einer falschen Adresse nicht mehr weg.
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
-                Text("Einstellungen")
-                    .font(.system(size: 46, weight: .bold, design: .serif))
-                    .foregroundStyle(Farben.text)
+            VStack(alignment: .leading, spacing: 40) {
+                Text("Einstellungen").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("SERVERADRESSE")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Farben.still)
-                    TextField("http://server:5060", text: $adresse)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 30))
-                        .padding(18)
-                        .background(Farben.blatt)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    Button("Übernehmen") {
-                        if let url = URL(string: adresse.trimmingCharacters(in: .whitespaces)),
-                           url.scheme != nil {
-                            zustand.basis = url
-                            Task { await versionLaden() }
-                        } else {
-                            zustand.zeige("Die Adresse ist ungültig.")
-                        }
+                gruppe("Darstellung") {
+                    zeile("Erscheinungsbild", "System folgt der Apple-TV-Einstellung, auch „Automatisch“ nach Tageszeit",
+                          ["system": "System", "hell": "Hell", "dunkel": "Dunkel"][darstellung, default: "System"] + " ›") {
+                        darstellung = ["system": "hell", "hell": "dunkel", "dunkel": "system"][darstellung, default: "system"]
                     }
-                    .font(.system(size: 26))
+                    zeile("Nach „Abspielen“", nachAbspielen == "bleiben" ? "Bleibt auf der Seite, auf der du gerade bist"
+                                                                        : "Wechselt zu „Es läuft“; Anhängen bleibt auf der Seite",
+                          (nachAbspielen == "bleiben" ? "Hier bleiben" : "Zu „Es läuft“") + " ›") {
+                        nachAbspielen = nachAbspielen == "bleiben" ? "jetzt" : "bleiben"
+                    }
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("DARSTELLUNG")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Farben.still)
-                    HStack(spacing: 16) {
-                        ForEach([("system", "System"), ("hell", "Hell"), ("dunkel", "Dunkel")], id: \.0) { wert, name in
-                            Button(name) { darstellung = wert }
-                                .buttonStyle(PillenStil(haupt: darstellung == wert))
-                        }
-                    }
-                    Text("System folgt der Einstellung des Apple TV, auch „Automatisch“ nach Tageszeit.")
-                        .font(.system(size: 22))
-                        .foregroundStyle(Farben.leise)
+                gruppe("Server") {
+                    zeile("Adresse", "LinerNotes-Server im Heimnetz", host)
+                    if !zustand.verbunden { adressFeld }
+                    zeile("Verbindung", verbindungsText, zustand.verbunden ? "verbunden" : "getrennt",
+                          wertFarbe: zustand.verbunden ? Farben.gruen : Farben.orange)
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("NACH „ABSPIELEN“")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Farben.still)
-                    HStack(spacing: 16) {
-                        ForEach([("jetzt", "Zu „Es läuft“"), ("bleiben", "Hier bleiben")], id: \.0) { wert, name in
-                            Button(name) { nachAbspielen = wert }
-                                .buttonStyle(PillenStil(haupt: nachAbspielen == wert))
-                        }
-                    }
-                    Text("Startet ein Album oder Titel, zeigt die App „Es läuft“. Anhängen bleibt auf der Seite.")
-                        .font(.system(size: 22))
-                        .foregroundStyle(Farben.leise)
+                gruppe("Hördaten") {
+                    zeile("Hörzahlen aus", hoerzahlenHilfe, hoerdaten.map { Self.dienst($0.quelle) } ?? "–")
+                    zeile("Scrobbeln an", "Linn-Wiedergaben aus LinerNotes", scrobbelZiele)
+                    zeile("„Am häufigsten gehört“ anzeigen", "Blendet Sortierung und „Deine Woche“ aus, wenn aus",
+                          (haeufigZeigen ? "An" : "Aus") + " ›") { haeufigZeigen.toggle() }
                 }
 
-                hoerdatenAbschnitt
+                gruppe("Hinweis") {
+                    zeile("Konten und Schlüssel",
+                          "Werden auf dem Server eingerichtet (liner.env oder Weboberfläche), nicht am Fernseher", "")
+                }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("VERBINDUNG")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Farben.still)
-                    Text(zustand.verbunden ? "verbunden" : "getrennt – neuer Versuch läuft")
-                        .font(.system(size: 28))
-                        .foregroundStyle(zustand.verbunden ? Farben.gruen : Farben.orange)
-                    if let v = version {
-                        Text("API-Version \(v.api ?? 0) · Steuerung \(v.steuerung == true ? "an" : "aus") · Navidrome \(v.navidrome == true ? "an" : "aus")")
-                            .font(.system(size: 24))
-                            .foregroundStyle(Farben.leise)
-                        if (v.api ?? 0) != 1 {
-                            Hinweisleiste(text: "Diese App erwartet API-Version 1. Der Server meldet \(v.api ?? 0) – Anzeige möglicherweise unvollständig.")
-                        }
-                    }
+                gruppe("Über") {
+                    zeile("Bibliothek", bibliothekText, "")
+                    zeile("Version", "App \(appVersion) · Server-API \(version?.api.map(String.init) ?? "–")", "")
                 }
             }
-            .padding(.horizontal, 80).padding(.vertical, 50)
+            .padding(.horizontal, 96).padding(.vertical, 30)
         }
         .background(Farben.grund)
-        .task { await versionLaden() }
+        .task { await laden() }
     }
 
-    private func versionLaden() async {
+    private func laden() async {
         version = try? await zustand.client.hole("api/version", Versionsantwort.self)
         hoerdaten = try? await zustand.client.hole("api/hoerdaten", Hoerdaten.self)
+        zahlen = await zustand.zahlenLaden()
     }
 
-    /// Nur Anzeige: Konten und Token stehen in liner.env auf dem Server.
-    private var hoerdatenAbschnitt: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("HÖRDATEN")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Farben.still)
-            if let h = hoerdaten {
-                Text(hoerverlaufZeile(h))
-                    .font(.system(size: 28)).foregroundStyle(Farben.text)
-                Text(scrobbelZeile(h))
-                    .font(.system(size: 24)).foregroundStyle(Farben.leise)
-            } else {
-                Text("Vom Server nicht gemeldet.")
-                    .font(.system(size: 24)).foregroundStyle(Farben.leise)
-            }
-            HStack(spacing: 16) {
-                Button(haeufigZeigen ? "„Am häufigsten gehört“: an" : "„Am häufigsten gehört“: aus") {
-                    haeufigZeigen.toggle()
-                }
-                .buttonStyle(PillenStil(haupt: haeufigZeigen))
-            }
-            Text("Konten und Zugänge werden in liner.env auf dem Server eingetragen.")
-                .font(.system(size: 22)).foregroundStyle(Farben.leise)
+    // MARK: Bausteine
+
+    private func gruppe<Inhalt: View>(_ titel: String, @ViewBuilder _ inhalt: () -> Inhalt) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(titel).font(Schrift.titel(36)).foregroundStyle(Farben.titel)
+            VStack(alignment: .leading, spacing: 4) { inhalt() }
         }
+        .focusSection()
+    }
+
+    /// Eine Zeile: Name, Hilfe, Wert rechts. Mit `aktion` änderbar, sonst nur
+    /// fokussierbar (damit die Seite mit der Fernbedienung scrollt).
+    private func zeile(_ name: String, _ hilfe: String, _ wert: String, wertFarbe: Color? = nil,
+                       aktion: (() -> Void)? = nil) -> some View {
+        Button { aktion?() } label: {
+            HStack(alignment: .center, spacing: 30) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(name).font(Schrift.text(28, .semibold)).foregroundStyle(Farben.titel)
+                    if !hilfe.isEmpty {
+                        Text(hilfe).font(Schrift.text(21)).foregroundStyle(Farben.leise)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 20)
+                if !wert.isEmpty {
+                    Text(wert).font(Schrift.text(26, .semibold))
+                        .foregroundStyle(wertFarbe ?? (aktion == nil ? Farben.leise : Farben.akzent))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(ZeilenStil())
+    }
+
+    private var adressFeld: some View {
+        HStack(spacing: 16) {
+            TextField("http://server:5060", text: $adresse)
+                .font(Schrift.text(28))
+            Button("Übernehmen") {
+                if let url = URL(string: adresse.trimmingCharacters(in: .whitespaces)), url.scheme != nil {
+                    zustand.basis = url
+                    Task { await laden() }
+                } else {
+                    zustand.zeige("Die Adresse ist ungültig.")
+                }
+            }
+            .buttonStyle(PillenStil(klein: true))
+        }
+        .padding(.horizontal, 24)
+    }
+
+    // MARK: Texte
+
+    private var host: String {
+        let u = URL(string: Einstellungen.serverAdresse)
+        return u?.host ?? Einstellungen.serverAdresse
+    }
+
+    private var verbindungsText: String {
+        guard let v = version else { return zustand.verbunden ? "API-Version unbekannt" : "neuer Versuch läuft" }
+        var t = "API-Version \(v.api ?? 0) · Steuerung \(v.steuerung == true ? "an" : "aus") · Navidrome \(v.navidrome == true ? "an" : "aus")"
+        if (v.api ?? 0) != 1 { t += " · App erwartet API 1" }
+        return t
+    }
+
+    private var hoerzahlenHilfe: String {
+        guard let h = hoerdaten else { return "Grundlage für „Am häufigsten gehört“ und „Deine Woche“" }
+        var teile = ["Grundlage für „Am häufigsten gehört“ und „Deine Woche“"]
+        let gezaehlt = (h.konten ?? []).filter { $0.gezaehlt == true }
+        if let a = Self.datum(gezaehlt.compactMap(\.abgeglichen).max() ?? h.zugeordnetAm) {
+            teile.append("zuletzt abgeglichen \(a)")
+        }
+        if let q = h.quote {
+            teile.append("\(q.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))) % zugeordnet")
+        }
+        return teile.joined(separator: " · ")
+    }
+
+    private var scrobbelZiele: String {
+        guard let h = hoerdaten else { return "–" }
+        let ziele = h.scrobbelnAn ?? []
+        if ziele.isEmpty { return "aus" }
+        return ziele.map { z in
+            var t = Self.dienst(z.ziel)
+            if z.bereit != true { t += " (sammelt)" }
+            return t
+        }.joined(separator: ", ")
+    }
+
+    private var bibliothekText: String {
+        guard let z = zahlen, let alben = z.alben else { return "vom Server nicht gemeldet" }
+        let f: (Int?) -> String = { ($0 ?? 0).formatted(.number.locale(Locale(identifier: "de_DE"))) }
+        return "\(f(z.kuenstler)) Künstler · \(f(alben)) Alben in \(f(z.werke)) Werken · \(f(z.titel)) Titel"
+            + ((z.mitwirkende ?? 0) > 0 ? " · \(f(z.mitwirkende)) Mitwirkende" : "")
+    }
+
+    private var appVersion: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "\(v) (\(b))"
     }
 
     private static func dienst(_ s: String) -> String {
@@ -148,26 +194,4 @@ struct EinstellungenAnsicht: View {
         return f.string(from: Date(timeIntervalSince1970: t))
     }
 
-    private func hoerverlaufZeile(_ h: Hoerdaten) -> String {
-        var teile = ["Hörverlauf: \(Self.dienst(h.quelle))"]
-        let gezaehlt = (h.konten ?? []).filter { $0.gezaehlt == true }
-        if let a = Self.datum(gezaehlt.compactMap(\.abgeglichen).max() ?? h.zugeordnetAm) {
-            teile.append("zuletzt abgeglichen \(a)")
-        }
-        if let q = h.quote {
-            teile.append("\(q.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))) % zugeordnet")
-        }
-        return teile.joined(separator: " · ")
-    }
-
-    private func scrobbelZeile(_ h: Hoerdaten) -> String {
-        let ziele = h.scrobbelnAn ?? []
-        if ziele.isEmpty { return "Scrobbeln: aus" }
-        return "Scrobbeln an: " + ziele.map { z in
-            var t = Self.dienst(z.ziel)
-            if z.bereit != true { t += " (ohne Zugang, sammelt)" }
-            else if (z.offen ?? 0) > 0 { t += " (\(z.offen!) offen)" }
-            return t
-        }.joined(separator: ", ")
-    }
 }

@@ -25,7 +25,8 @@ struct HauptAnsicht: View {
     /// `xcrun simctl spawn <udid> defaults write org.linernotes.app reiter -int 2`
     static var startReiter: Int {
         let n = UserDefaults.standard.integer(forKey: "reiter")
-        return (0...6).contains(n) ? n : 0
+        // Startseite ist Entdecken (Entwurf „Main"); 0 = nicht gesetzt.
+        return (1...6).contains(n) ? n : (UserDefaults.standard.object(forKey: "reiter") != nil ? 0 : 1)
     }
 
     var body: some View {

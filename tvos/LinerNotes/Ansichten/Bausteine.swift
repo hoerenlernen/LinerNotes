@@ -416,3 +416,17 @@ struct TitelZeile: View {
         }
     }
 }
+
+// MARK: - Favorit / Später hören (Stufe G)
+
+/// Zwei Einträge für jedes Kontextmenü: „Favorit" (Navidrome-Stern) und
+/// „Später hören" (eigene Liste). Beschriftung folgt dem aktuellen Stand.
+struct MerkMenue: View {
+    @EnvironmentObject var zustand: Zustand
+    let art: MerkArt
+
+    var body: some View {
+        Button(zustand.istFavorit(art) ? "Kein Favorit mehr" : "Favorit") { zustand.favoritUmschalten(art) }
+        Button(zustand.istSpaeter(art) ? "Nicht mehr später hören" : "Später hören") { zustand.spaeterUmschalten(art) }
+    }
+}

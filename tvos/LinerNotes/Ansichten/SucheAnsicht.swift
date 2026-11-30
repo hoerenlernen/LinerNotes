@@ -254,6 +254,9 @@ struct PersonPille: View {
             .background(Capsule().fill(Farben.blatt))
         }
         .buttonStyle(KartenStil())
+        .contextMenu {
+            if case .kuenstler(let k) = ziel { MerkMenue(art: .kuenstler(k)) }
+        }
     }
 }
 
@@ -284,6 +287,7 @@ struct SuchTitelZeile: View {
                     Button("Als Nächstes") { spielen(.alsNaechstes) }
                     Button("Anhängen") { spielen(.anhaengen) }
                 }
+                if let p = t.pfad { MerkMenue(art: .titel(pfad: p)) }
                 Button("Zu Playlist hinzufügen…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: t.titel, unter: t.artist, trackIds: [t.trackId]))
                 }

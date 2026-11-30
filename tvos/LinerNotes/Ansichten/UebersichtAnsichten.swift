@@ -358,46 +358,24 @@ struct AlbenAnsicht: View {
 struct EntdeckenAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @State private var daten: EntdeckenAntwort?
+    @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
 
+    /// Startseite (Entwurf „Main"). Reihen in fester Reihenfolge; ist eine
+    /// leer, steht dort ein Hinweis statt einer Lücke.
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 48) {
+            VStack(alignment: .leading, spacing: 52) {
+                Text(gruss).font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
                 if let d = daten {
-                    if !d.genres.isEmpty {
-                        VStack(alignment: .leading, spacing: 22) {
-                            Abschnitt(titel: "Genres")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(spacing: 40) {
-                                    ForEach(d.genres) { g in GenreKachel(kachel: g) }
-                                }
-                                .padding(.vertical, 22).padding(.horizontal, 8)
-                            }
-                            .padding(.horizontal, -8)
-                        }
-                        .focusSection()
-                    }
-                    WerkReihe(titel: "Weiterhören", karten: d.weiterhoeren)
-                    PlaylistenReihe()
-                    if !d.jahrzehnte.isEmpty {
-                        VStack(alignment: .leading, spacing: 22) {
-                            Abschnitt(titel: "Jahrzehnte")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 24) {
-                                    ForEach(d.jahrzehnte) { j in
-                                        NavigationLink(value: Ziel.jahrzehnt(j.jahrzehnt ?? 0)) {
-                                            Text(verbatim: "\(String(j.jahrzehnt ?? 0))er")
-                                        }
-                                        .buttonStyle(PillenStil())
-                                    }
-                                }
-                                .padding(.vertical, 14).padding(.horizontal, 8)
-                            }
-                            .padding(.horizontal, -8)
-                        }
-                        .focusSection()
-                    }
-                    WerkReihe(titel: "Lange nicht gehört", karten: d.langeNichtGehoert)
-                    WerkReihe(titel: "Zufällig", karten: d.zufaellig)
+                    werkReihe("Zuletzt gehört", "weiter, wo du aufgehört hast", d.weiterhoeren,
+                              leer: "Noch nichts gehört – sobald Hördaten da sind, steht hier, wo du weitermachen kannst.")
+                    werkReihe("Neu hinzugefügt", nil, d.neuHinzugefuegt ?? [],
+                              leer: "Neue Alben erscheinen hier nach dem nächsten Import.")
+                    spaeterReihe(d.spaeter)
+                    if haeufigZeigen { wocheReihe(d.woche) }
+                    PlaylistenReihe(leerHinweis: true)
+                    genreReihe(d.genres)
+                    jahrzehntReihe(d.jahrzehnte)
                 } else {
                     ProgressView().padding(120)
                 }
@@ -405,7 +383,231 @@ struct EntdeckenAnsicht: View {
             .padding(.horizontal, 96).padding(.vertical, 30)
         }
         .background(Farben.grund)
-        .task { daten = await zustand.entdeckenLaden() }
+        .task {
+            daten = await zustand.entdeckenLaden()
+            await zustand.merkstatusLaden()
+        }
+        .onChange(of: zustand.merkstatus.spaeter.album) { _, _ in
+            Task { daten = await zustand.entdeckenLaden() }
+        }
+    }
+
+    private var gruss: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        return h < 11 ? "Guten Morgen" : (h < 18 ? "Guten Tag" : "Guten Abend")
+    }
+
+    private func kopf(_ titel: String, _ quelle: String?) -> some View {
+        Abschnitt(titel: titel, quelle: quelle)
+    }
+
+    private func hinweis(_ text: String, symbol: String = "music.note") -> some View {
+        HStack(spacing: 22) {
+            Image(systemName: symbol).font(.system(size: 34)).foregroundStyle(Farben.leise)
+            Text(text).font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(28)
+        .frame(maxWidth: 1200, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Farben.blatt))
+    }
+
+    @ViewBuilder
+    private func werkReihe(_ titel: String, _ quelle: String?, _ karten: [Werkkarte], leer: String) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            kopf(titel, quelle)
+            if karten.isEmpty {
+                hinweis(leer)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(karten) { k in WerkKachel(karte: k, kante: 240) }
+                    }
+                    .padding(.vertical, 22).padding(.horizontal, 8)
+                }
+                .padding(.horizontal, -8)
+            }
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private func spaeterReihe(_ teil: MerkTeil?) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline, spacing: 24) {
+                kopf("Später hören", nil)
+                if let t = teil, !t.leer {
+                    Button("Alle ›") { zustand.reiter = 5 }.buttonStyle(VerweisStil(groesse: 22))
+                }
+            }
+            if let t = teil, !t.leer {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(t.alben ?? []) { AlbumKarte(karte: $0, mitKuenstler: true, kante: 240) }
+                        ForEach(t.kuenstler ?? []) { KuenstlerKreis(k: $0) }
+                        ForEach(t.titel ?? []) { TitelKarte(t: $0) }
+                    }
+                    .padding(.vertical, 22).padding(.horizontal, 8)
+                }
+                .padding(.horizontal, -8)
+            } else {
+                hinweis("Noch nichts vorgemerkt. Bei einem Album, Künstler oder Titel lange drücken → „Später hören“. "
+                        + "Alles Vorgemerkte steht auch unter Gemerkt.", symbol: "bookmark")
+            }
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private func wocheReihe(_ w: Woche?) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            kopf("Deine Woche", "aus deinem Hörverlauf, letzte 7 Tage")
+            if let w, !w.kuenstler.isEmpty || !w.alben.isEmpty {
+                HStack(alignment: .top, spacing: 80) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Künstler").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                        ForEach(w.kuenstler, id: \.schluessel) { k in
+                            NavigationLink(value: Ziel.kuenstler(k.id ?? 0)) {
+                                HStack(spacing: 18) {
+                                    Initialen(name: k.name ?? "?", kante: 64)
+                                    Text(k.name ?? "—").font(Schrift.text(26, .semibold)).foregroundStyle(Farben.titel)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 10)
+                                    Text(minuten(k.sekunden)).font(Schrift.text(22).monospacedDigit())
+                                        .foregroundStyle(Farben.leise)
+                                }
+                                .frame(width: 640)
+                            }
+                            .buttonStyle(ZeilenStil())
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Alben").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                        ForEach(w.alben, id: \.schluessel) { a in
+                            NavigationLink(value: Ziel.album(a.albumId ?? 0)) {
+                                HStack(spacing: 18) {
+                                    CoverBild(url: zustand.cover(a.albumId, groesse: 120), kante: 64, ecke: 6)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(a.album ?? "—").font(Schrift.text(24, .semibold))
+                                            .foregroundStyle(Farben.titel).lineLimit(1)
+                                        Text(a.artist ?? "").font(Schrift.text(20)).foregroundStyle(Farben.leise).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 10)
+                                    Text(minuten(a.sekunden)).font(Schrift.text(22).monospacedDigit())
+                                        .foregroundStyle(Farben.leise)
+                                }
+                                .frame(width: 700)
+                            }
+                            .buttonStyle(ZeilenStil())
+                        }
+                    }
+                }
+            } else {
+                hinweis("In den letzten 7 Tagen nichts gehört – oder die Hördaten sind noch nicht abgeglichen (nachts).",
+                        symbol: "clock")
+            }
+        }
+        .focusSection()
+    }
+
+    private func minuten(_ s: Int) -> String {
+        let m = Int((Double(s) / 60).rounded())
+        return m >= 60 ? "\(m / 60) Std. \(m % 60) Min" : "\(m) Min"
+    }
+
+    @ViewBuilder
+    private func genreReihe(_ g: [Kachel]) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Abschnitt(titel: "Genres")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 40) {
+                    ForEach(g) { GenreKachel(kachel: $0) }
+                }
+                .padding(.vertical, 22).padding(.horizontal, 8)
+            }
+            .padding(.horizontal, -8)
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private func jahrzehntReihe(_ j: [Kachel]) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Abschnitt(titel: "Jahrzehnte")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 24) {
+                    ForEach(j) { x in
+                        NavigationLink(value: Ziel.jahrzehnt(x.jahrzehnt ?? 0)) {
+                            Text(verbatim: "\(String(x.jahrzehnt ?? 0))er")
+                        }
+                        .buttonStyle(PillenStil())
+                    }
+                }
+                .padding(.vertical, 14).padding(.horizontal, 8)
+            }
+            .padding(.horizontal, -8)
+        }
+        .focusSection()
+    }
+}
+
+/// Künstler als runde Karte (Gemerkt, Später hören).
+struct KuenstlerKreis: View {
+    @EnvironmentObject var zustand: Zustand
+    let k: MerkKuenstler
+
+    var body: some View {
+        NavigationLink(value: Ziel.kuenstler(k.id)) {
+            VStack(spacing: 12) {
+                if let c = k.coverId {
+                    CoverBild(url: zustand.cover(c, groesse: 300), kante: 200, ecke: 100).clipShape(Circle())
+                } else {
+                    Initialen(name: k.name, kante: 200)
+                }
+                Text(k.name).font(Schrift.text(23, .semibold)).foregroundStyle(Farben.titel)
+                    .lineLimit(2).multilineTextAlignment(.center).frame(width: 220)
+            }
+        }
+        .buttonStyle(KartenStil())
+        .contextMenu { MerkMenue(art: .kuenstler(k.id)) }
+    }
+}
+
+/// Einzelner Titel als Karte (Später hören): Auswahl spielt ihn.
+struct TitelKarte: View {
+    @EnvironmentObject var zustand: Zustand
+    let t: MerkTitel
+
+    var body: some View {
+        Button { spielen(.ersetzen) } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                CoverBild(url: zustand.cover(t.albumId, groesse: 300), kante: 240, ecke: 12)
+                    .overlay(alignment: .bottomLeading) {
+                        Text("Titel").font(Schrift.text(18, .semibold)).foregroundStyle(Farben.aufAkzent)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Capsule().fill(Farben.akzent)).padding(10)
+                    }
+                Text(t.titel ?? "—").font(Schrift.text(24, .semibold)).foregroundStyle(Farben.titel)
+                    .lineLimit(2).frame(width: 240, alignment: .leading)
+                Text(t.artist ?? "").font(Schrift.text(20)).foregroundStyle(Farben.leise)
+                    .lineLimit(1).frame(width: 240, alignment: .leading)
+            }
+        }
+        .buttonStyle(KartenStil())
+        .contextMenu {
+            if zustand.steuerungAn {
+                Button("Jetzt abspielen") { spielen(.ersetzen) }
+                Button("Als Nächstes") { spielen(.alsNaechstes) }
+                Button("Anhängen") { spielen(.anhaengen) }
+            }
+            MerkMenue(art: .titel(pfad: t.pfad))
+            if let a = t.albumId { Button("Zum Album") { zustand.zeige(.album(a)) } }
+        }
+    }
+
+    private func spielen(_ m: Zustand.Modus) {
+        guard let a = t.albumId, let nr = t.nr else { return }
+        zustand.spielen(albumId: a, disc: t.disc, nr: nr, einzeln: true, modus: m)
     }
 }
 
@@ -539,6 +741,7 @@ struct KuenstlerListeAnsicht: View {
             }
         }
         .buttonStyle(KartenStil())
+        .contextMenu { MerkMenue(art: .kuenstler(k.id)) }
     }
 
     private var abschnitte: [(String, [KuenstlerZeile])] {

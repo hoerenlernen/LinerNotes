@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Goran Ristic and contributors
 //
 //  MerklisteAnsicht.swift
-//  Gemerkt – nach dem Entwurf „Gemerkt" (Design-LinerNotes).
+//  Gemerkt – nach dem Entwurf „Gemerkt" (Design-LinerNotes), Stufe G:
+//  zwei Listen. Favoriten (Herz) = Navidrome-Sterne für Titel, Alben und
+//  Künstler; Später hören = eigene Liste. Filter Alle/Titel/Alben/Künstler.
 //
 //  Kopf: Alle abspielen, Zufällig, Sortieren. Je Titel: Auswahl spielt ihn
 //  sofort; die fokussierte Zeile öffnet sich und zeigt „Als Nächstes",
@@ -20,9 +22,18 @@ struct MerklisteAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @FocusState private var fokus: String?
     @State private var sortierung: Sortierung = .zuletzt
+    @State private var liste: Liste = .favoriten
+    @State private var filter: Filter = .alle
+    @State private var daten: GemerktAntwort?
+    @State private var alleTitel = false
 
     enum Sortierung: String, CaseIterable, Identifiable {
         case zuletzt = "zuletzt gemerkt", interpret = "Interpret", titel = "Titel", album = "Album"
+        var id: String { rawValue }
+    }
+    enum Liste { case favoriten, spaeter }
+    enum Filter: String, CaseIterable, Identifiable {
+        case alle = "Alle", titel = "Titel", alben = "Alben", kuenstler = "Künstler"
         var id: String { rawValue }
     }
 
@@ -36,55 +47,157 @@ struct MerklisteAnsicht: View {
         }
     }
 
+    private func zeigt(_ f: Filter) -> Bool { filter == .alle || filter == f }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 34) {
                 kopf
-                if zustand.merkliste.isEmpty {
-                    Text("Noch nichts gemerkt. Das Herz auf „Es läuft“ legt Titel hierher.")
-                        .font(Schrift.text(28))
-                        .foregroundStyle(Farben.leise)
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(eintraege) { e in zeile(e) }
-                    }
-                }
+                umschalter
+                if liste == .favoriten { favoriten } else { spaeterListe }
             }
             .padding(.horizontal, 96).padding(.vertical, 30)
         }
         .background(Farben.grund)
-        .task { await zustand.merklisteLaden() }
+        .task { await laden() }
+        .onChange(of: zustand.merkstatus.spaeter.album + zustand.merkstatus.favorit.album
+                  + zustand.merkstatus.spaeter.kuenstler + zustand.merkstatus.favorit.kuenstler) { _, _ in
+            Task { daten = await zustand.gemerktLaden() }
+        }
+        .onChange(of: zustand.merkstatus.spaeter.titel) { _, _ in Task { daten = await zustand.gemerktLaden() } }
+    }
+
+    private func laden() async {
+        daten = await zustand.gemerktLaden()
+        await zustand.merklisteLaden()
+        await zustand.merkstatusLaden()
     }
 
     private var kopf: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Gemerkt")
-                    .font(Schrift.titel(72))
-                    .foregroundStyle(Farben.titel)
-                Text("\(zustand.merkliste.count) Titel · auch in Navidrome markiert")
-                    .font(Schrift.text(24))
-                    .foregroundStyle(Farben.leise)
-            }
+            Text("Gemerkt").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
             Spacer()
-            if zustand.steuerungAn && !zustand.merkliste.isEmpty {
+            if zustand.steuerungAn && liste == .favoriten && !zustand.merkliste.isEmpty {
                 HStack(spacing: 18) {
-                    Button("Alle abspielen") { zustand.merklisteAbspielen() }
+                    Button("Alle Titel abspielen") { zustand.merklisteAbspielen() }
                         .buttonStyle(PillenStil(haupt: true))
                     Button("Zufällig") { zustand.merklisteAbspielen(zufaellig: true) }
                         .buttonStyle(PillenStil())
                     Menu {
-                        ForEach(Sortierung.allCases) { s in
-                            Button(s.rawValue) { sortierung = s }
-                        }
-                    } label: {
-                        Text("Sortieren: \(sortierung.rawValue) ▾")
-                    }
+                        ForEach(Sortierung.allCases) { s in Button(s.rawValue) { sortierung = s } }
+                    } label: { Text("Sortieren: \(sortierung.rawValue) ▾") }
                     .buttonStyle(PillenStil())
                 }
             }
         }
         .focusSection()
+    }
+
+    private var umschalter: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 30) {
+                HStack(spacing: 10) {
+                    Button("Favoriten") { liste = .favoriten }.buttonStyle(PillenStil(haupt: liste == .favoriten))
+                    Button("Später hören") { liste = .spaeter }.buttonStyle(PillenStil(haupt: liste == .spaeter))
+                }
+                HStack(spacing: 10) {
+                    ForEach(Filter.allCases) { f in
+                        Button(f.rawValue) { filter = f }.buttonStyle(PillenStil(haupt: filter == f, klein: true))
+                    }
+                }
+            }
+            Text(liste == .favoriten ? "Favoriten = Herz, abgeglichen mit Navidrome-Sternen"
+                                     : "Später hören = eigene Liste; Abspielen nimmt nichts heraus")
+                .font(Schrift.text(22)).foregroundStyle(Farben.leise)
+        }
+        .focusSection()
+    }
+
+    @ViewBuilder
+    private var favoriten: some View {
+        let alben = daten?.favoriten?.alben ?? []
+        let kuenstler = daten?.favoriten?.kuenstler ?? []
+        if zeigt(.titel) {
+            VStack(alignment: .leading, spacing: 12) {
+                Abschnitt(titel: "Titel")
+                if zustand.merkliste.isEmpty {
+                    leer("Noch keine Titel. Das Herz auf „Es läuft“ oder „Favorit“ im Kontextmenü legt sie hierher.")
+                } else {
+                    let zeigen = (alleTitel || filter == .titel) ? eintraege : Array(eintraege.prefix(6))
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(zeigen) { e in zeile(e) }
+                    }
+                    if zeigen.count < eintraege.count {
+                        Button("Alle \(eintraege.count) Titel ›") { alleTitel = true }
+                            .buttonStyle(VerweisStil(groesse: 24))
+                    }
+                }
+            }
+        }
+        if zeigt(.alben) { albenReihe(alben, leerText: "Noch keine Alben mit Herz.") }
+        if zeigt(.kuenstler) { kuenstlerReihe(kuenstler, leerText: "Noch keine Künstler mit Herz.") }
+    }
+
+    @ViewBuilder
+    private var spaeterListe: some View {
+        let t = daten?.spaeter
+        if zeigt(.titel) {
+            VStack(alignment: .leading, spacing: 12) {
+                Abschnitt(titel: "Titel")
+                if (t?.titel ?? []).isEmpty {
+                    leer("Keine Titel vorgemerkt.")
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 40) { ForEach(t?.titel ?? []) { TitelKarte(t: $0) } }
+                            .padding(.vertical, 22).padding(.horizontal, 8)
+                    }
+                    .padding(.horizontal, -8)
+                }
+            }
+            .focusSection()
+        }
+        if zeigt(.alben) { albenReihe(t?.alben ?? [], leerText: "Keine Alben vorgemerkt.") }
+        if zeigt(.kuenstler) { kuenstlerReihe(t?.kuenstler ?? [], leerText: "Keine Künstler vorgemerkt.") }
+    }
+
+    private func albenReihe(_ alben: [Albumkarte], leerText: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Abschnitt(titel: "Alben")
+            if alben.isEmpty {
+                leer(leerText)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(alben) { AlbumKarte(karte: $0, mitKuenstler: true, kante: 240) }
+                    }
+                    .padding(.vertical, 22).padding(.horizontal, 8)
+                }
+                .padding(.horizontal, -8)
+            }
+        }
+        .focusSection()
+    }
+
+    private func kuenstlerReihe(_ k: [MerkKuenstler], leerText: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Abschnitt(titel: "Künstler")
+            if k.isEmpty {
+                leer(leerText)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) { ForEach(k) { KuenstlerKreis(k: $0) } }
+                        .padding(.vertical, 22).padding(.horizontal, 8)
+                }
+                .padding(.horizontal, -8)
+            }
+        }
+        .focusSection()
+    }
+
+    private func leer(_ text: String) -> some View {
+        Text(text).font(Schrift.text(24)).foregroundStyle(Farben.leise)
+            .padding(24).frame(maxWidth: 1200, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Farben.blatt))
     }
 
     private func offen(_ e: Merkeintrag) -> Bool {
@@ -160,7 +273,12 @@ struct MerklisteAnsicht: View {
                 zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, pfad: e.pfad))
             }
         }
-        Button("Nicht mehr merken", role: .destructive) { zustand.merkenUmschalten(pfad: e.pfad) }
+        if let p = e.pfad {
+            Button(zustand.istSpaeter(.titel(pfad: p)) ? "Nicht mehr später hören" : "Später hören") {
+                zustand.spaeterUmschalten(.titel(pfad: p))
+            }
+        }
+        Button("Kein Favorit mehr", role: .destructive) { zustand.merkenUmschalten(pfad: e.pfad) }
     }
 
     private func spielen(_ e: Merkeintrag, _ modus: Zustand.Modus) {

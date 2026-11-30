@@ -90,6 +90,8 @@ struct PlaylistKarte: View {
 /// Reihe „Deine Playlisten" in Entdecken.
 struct PlaylistenReihe: View {
     @EnvironmentObject var zustand: Zustand
+    /// Ohne Playlisten einen Hinweis zeigen statt nichts (Entdecken).
+    var leerHinweis = false
     @State private var liste: [PlaylistKopf]?
 
     var body: some View {
@@ -110,9 +112,17 @@ struct PlaylistenReihe: View {
                     .padding(.horizontal, -8)
                 }
                 .focusSection()
+            } else if leerHinweis, liste != nil {
+                VStack(alignment: .leading, spacing: 18) {
+                    Abschnitt(titel: "Deine Playlisten")
+                    Text("Noch keine Playlisten – „Zu Playlist hinzufügen…“ im Kontextmenü eines Titels legt eine an.")
+                        .font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                        .padding(28).frame(maxWidth: 1200, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(Farben.blatt))
+                }
             }
         }
-        .task { liste = await zustand.playlistenLaden() }
+        .task { liste = await zustand.playlistenLaden() ?? [] }
     }
 }
 
@@ -375,6 +385,7 @@ struct PlaylistAnsicht: View {
                     zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, trackIds: [tid]))
                 }
             }
+            if let p = e.pfad { MerkMenue(art: .titel(pfad: p)) }
             if let a = e.albumId { Button("Zum Album") { zustand.zeige(.album(a)) } }
             Button("Aus Playlist entfernen", role: .destructive) { entfernen(s, e) }
         }

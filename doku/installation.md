@@ -98,6 +98,14 @@ Wer auf einem Titel spielt, singt, komponiert oder produziert hat, liest der Ser
 - Bekannte Grenze: Gleichnamige verschiedene Personen werden zu einer, solange es keinen Abgleich über MusicBrainz-IDs gibt.
 - Abschalten: `LINER_MITWIRKENDE=0` (die Tabelle bleibt leer, die Anzeige entfällt).
 
+### Startseite, Gemerkt, Später hören
+
+- Die App startet mit **Entdecken**: Zuletzt gehört, Neu hinzugefügt, Später hören, Deine Woche (Top-Künstler und Top-Alben nach Hördauer der letzten 7 Tage, aus der gewählten Hördaten-Quelle, nachts berechnet), Deine Playlisten, Genres, Jahrzehnte. Leere Reihen zeigen einen Hinweis.
+- **Favoriten** (Herz) sind Navidrome-Sterne für Titel, Alben und Künstler – dieselben wie in anderen Navidrome-Apps. Titel laufen über die Merkliste, die nach Navidrome gespiegelt wird; nur dort markierte Titel holt die Seite „Gemerkt“ herüber.
+- **Später hören** ist eine eigene Liste (`data/spaeter.db`) für Titel, Alben und Künstler. Abspielen nimmt nichts heraus.
+- Im Kontextmenü jedes Titels, Albums und Künstlers: „Favorit“ und „Später hören“.
+- Ein Wiedergabestart wechselt zu „Es läuft“ (Einstellung „Nach Abspielen“: Hier bleiben). Anhängen bleibt auf der Seite.
+
 ### Playlisten
 
 Playlisten liegen ausschließlich in Navidrome; die App liest und ändert sie über dessen Subsonic-API (`NAVIDROME_URL`, `NAVIDROME_USER`, `NAVIDROME_PASS`) und liest die Reihenfolge lesend aus `navidrome.db` (`NAVIDROME_DB`). Gezeigt werden die Listen des eigenen Kontos, keine Smart-Playlisten.
