@@ -44,6 +44,12 @@ final class Zustand: ObservableObject {
     @Published var reiter = HauptAnsicht.startReiter
     /// Zählt Wiedergabestarts; der Stapel von „Es läuft“ springt dann an den Anfang.
     @Published var gestartet = 0
+    /// Sprung aus einem Kontextmenü (Zum Album, Ausgaben ansehen …): der
+    /// Stapel des aktiven Reiters hängt das Ziel an. Ersetzt
+    /// navigationDestination(item:) in Zeilen – das wird in Lazy-Containern
+    /// ignoriert und brachte Warnungen im Dutzend.
+    @Published var navigiere: Ziel?
+    func zeige(_ ziel: Ziel) { navigiere = ziel }
 
     /// Nach einem Start (Ersetzen, nicht Anhängen/Als Nächstes) „Es läuft“
     /// zeigen – außer „Nach Abspielen: Hier bleiben“ ist gewählt.

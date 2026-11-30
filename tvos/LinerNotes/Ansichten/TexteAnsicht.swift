@@ -64,12 +64,12 @@ struct TexteAnsicht: View {
             abschnitt {
                 VStack(alignment: .leading, spacing: 18) {
                     ueberschrift("Worauf hören", marke: nil)
-                    ForEach(punkte.indices, id: \.self) { i in
+                    ForEach(Array(punkte.enumerated()), id: \.offset) { _, punkt in
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             Text("·")
                                 .font(.system(size: 34))
                                 .foregroundStyle(Farben.akzent.opacity(0.8))
-                            Text(punkte[i])
+                            Text(punkt)
                                 .font(.system(size: 34, design: .serif))
                                 .foregroundStyle(Farben.titel.opacity(0.92))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -105,8 +105,7 @@ struct TexteAnsicht: View {
     private func ensemble(_ gruppen: [Besetzungsgruppe],
                           aktiv: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(gruppen.indices, id: \.self) { i in
-                let g = gruppen[i]
+            ForEach(Array(gruppen.enumerated()), id: \.offset) { _, g in
                 VStack(alignment: .leading, spacing: 6) {
                     if let name = g.name, !name.isEmpty {
                         Text(name)
@@ -115,9 +114,9 @@ struct TexteAnsicht: View {
                     }
                     let instr = g.instrumente ?? []
                     HStack(spacing: 14) {
-                        ForEach(instr.indices, id: \.self) { j in
-                            let an = aktiv.contains(instr[j].lowercased())
-                            Text(instr[j])
+                        ForEach(Array(instr.enumerated()), id: \.offset) { _, name in
+                            let an = aktiv.contains(name.lowercased())
+                            Text(name)
                                 .font(.system(size: 26))
                                 .foregroundStyle(Farben.titel.opacity(an ? 1.0 : 0.35))
                                 .padding(.horizontal, 14)
@@ -174,13 +173,13 @@ struct TexteAnsicht: View {
                         ueberschrift(block.titel)
                         if let liste = block.liste, !liste.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                ForEach(liste.indices, id: \.self) { i in
+                                ForEach(Array(liste.enumerated()), id: \.offset) { _, eintrag in
                                     HStack(alignment: .top, spacing: 20) {
-                                        Text(liste[i].rolle ?? "")
+                                        Text(eintrag.rolle ?? "")
                                             .font(.system(size: 28))
                                             .foregroundStyle(Farben.still)
                                             .frame(width: 320, alignment: .leading)
-                                        Text(liste[i].name ?? "")
+                                        Text(eintrag.name ?? "")
                                             .font(.system(size: 32))
                                             .foregroundStyle(Farben.leise)
                                     }
@@ -268,16 +267,16 @@ struct TexteAnsicht: View {
                 VStack(alignment: .leading, spacing: 14) {
                     ueberschrift("Ausgabe")
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(alle.indices, id: \.self) { i in
+                        ForEach(Array(alle.enumerated()), id: \.offset) { _, f in
                             HStack(alignment: .top, spacing: 20) {
-                                Text(alle[i].titel)
+                                Text(f.titel)
                                     .font(.system(size: 26))
                                     .foregroundStyle(Farben.still)
                                     .frame(width: 320, alignment: .leading)
-                                Text(alle[i].wert)
+                                Text(f.wert)
                                     .font(.system(size: 30))
                                     .foregroundStyle(Farben.leise)
-                                if alle[i].extern == true {
+                                if f.extern == true {
                                     Text("nachgeschlagen")
                                         .font(.system(size: 18))
                                         .foregroundStyle(Farben.still)

@@ -37,17 +37,17 @@ struct HauptAnsicht: View {
                 // bleibt eine früher über „Zum Album“ geöffnete Albumseite oben
                 // liegen und „Es läuft“ zeigt das alte Album ohne Knöpfe
                 // (TV-Test 30.11.: Zauberflöte über Wilson Pickett).
-                Stapel(zuruecksetzen: [zustand.jetzt.albumId ?? 0, zustand.gestartet]) { JetztAnsicht() }
+                Stapel(reiter: 0, zuruecksetzen: [zustand.jetzt.albumId ?? 0, zustand.gestartet]) { JetztAnsicht() }
                     .tabItem { Text("Es läuft") }.tag(0)
-                Stapel { EntdeckenAnsicht() }
+                Stapel(reiter: 1) { EntdeckenAnsicht() }
                     .tabItem { Text("Entdecken") }.tag(1)
-                Stapel { KuenstlerListeAnsicht() }
+                Stapel(reiter: 2) { KuenstlerListeAnsicht() }
                     .tabItem { Text("Künstler") }.tag(2)
-                Stapel { AlbenAnsicht() }
+                Stapel(reiter: 3) { AlbenAnsicht() }
                     .tabItem { Text("Alben") }.tag(3)
-                Stapel { SucheAnsicht() }
+                Stapel(reiter: 4) { SucheAnsicht() }
                     .tabItem { Text("Suchen") }.tag(4)
-                Stapel { MerklisteAnsicht() }
+                Stapel(reiter: 5) { MerklisteAnsicht() }
                     .tabItem { Text("Gemerkt") }.tag(5)
                 EinstellungenAnsicht()
                     .tabItem { Text("Einstellungen") }.tag(6)
@@ -104,8 +104,11 @@ struct HauptAnsicht: View {
 /// erste Reiter, nur über die UserDefaults, im Betrieb leer):
 /// `xcrun simctl spawn <udid> defaults write org.linernotes.app ziel kuenstler:1075`
 struct Stapel<Inhalt: View>: View {
+    /// Reiter dieses Stapels (für Sprünge aus Kontextmenüs).
+    var reiter: Int
     /// Ändert sich dieser Wert, springt der Stapel an den Anfang zurück.
     var zuruecksetzen: [Int] = []
+    @EnvironmentObject var zustand: Zustand
     @ViewBuilder var inhalt: () -> Inhalt
     @State private var pfad: [Ziel] = Stapel.startziel()
 
@@ -150,6 +153,11 @@ struct Stapel<Inhalt: View>: View {
                     case .playlist(let id):  PlaylistAnsicht(playlistId: id)
                     }
                 }
+        }
+        .onChange(of: zustand.navigiere) { _, ziel in
+            guard let ziel, zustand.reiter == reiter else { return }
+            pfad.append(ziel)
+            zustand.navigiere = nil
         }
         .onChange(of: zuruecksetzen) { alt, neu in
             if !alt.isEmpty, neu != alt, !pfad.isEmpty { pfad = [] }

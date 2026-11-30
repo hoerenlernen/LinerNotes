@@ -157,7 +157,6 @@ struct PlaylistenAnsicht: View {
     @State private var liste: [PlaylistKopf]?
     @State private var nachName = false
     @State private var neuName = ""
-    @State private var neuId: String?
 
     @State private var sortiert = UserDefaults.standard.string(forKey: "liner.playlistSort") ?? "geaendert"
 
@@ -205,12 +204,11 @@ struct PlaylistenAnsicht: View {
                 Task {
                     if let a = await zustand.neuePlaylist(n, mit: nil), let id = a.id {
                         await laden()
-                        neuId = id
+                        zustand.zeige(.playlist(id))
                     }
                 }
             }
         }
-        .navigationDestination(item: $neuId) { PlaylistAnsicht(playlistId: $0) }
     }
 
     @ViewBuilder
@@ -254,7 +252,6 @@ struct PlaylistAnsicht: View {
     @State private var umbenennen = false
     @State private var neuerName = ""
     @State private var loeschenFragen = false
-    @State private var nachAlbum: Int?
     @Environment(\.dismiss) private var zurueck
 
     var body: some View {
@@ -305,7 +302,6 @@ struct PlaylistAnsicht: View {
         } message: {
             Text("Gelöscht wird in Navidrome. Der Inhalt wird vorher auf dem Server gesichert.")
         }
-        .navigationDestination(item: $nachAlbum) { AlbumAnsicht(albumId: $0) }
     }
 
     private func kopf(_ s: PlaylistSeite) -> some View {
@@ -379,7 +375,7 @@ struct PlaylistAnsicht: View {
                     zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, trackIds: [tid]))
                 }
             }
-            if let a = e.albumId { Button("Zum Album") { nachAlbum = a } }
+            if let a = e.albumId { Button("Zum Album") { zustand.zeige(.album(a)) } }
             Button("Aus Playlist entfernen", role: .destructive) { entfernen(s, e) }
         }
     }

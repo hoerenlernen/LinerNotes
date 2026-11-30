@@ -262,8 +262,6 @@ struct PersonPille: View {
 struct SuchTitelZeile: View {
     @EnvironmentObject var zustand: Zustand
     let t: SuchTitel
-    @State private var nachAlbum: Int?
-    @State private var nachKuenstler: Int?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -289,8 +287,8 @@ struct SuchTitelZeile: View {
                 Button("Zu Playlist hinzufügen…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: t.titel, unter: t.artist, trackIds: [t.trackId]))
                 }
-                Button("Zum Album") { nachAlbum = t.albumId }
-                if let k = t.kuenstlerId { Button("Zum Künstler") { nachKuenstler = k } }
+                Button("Zum Album") { zustand.zeige(.album(t.albumId)) }
+                if let k = t.kuenstlerId { Button("Zum Künstler") { zustand.zeige(.kuenstler(k)) } }
             }
             if zustand.steuerungAn {
                 Button("Anhängen") { spielen(.anhaengen) }
@@ -298,13 +296,11 @@ struct SuchTitelZeile: View {
             }
         }
         .focusSection()
-        .navigationDestination(item: $nachAlbum) { AlbumAnsicht(albumId: $0) }
-        .navigationDestination(item: $nachKuenstler) { KuenstlerAnsicht(kuenstlerId: $0) }
     }
 
     private func spielen(_ modus: Zustand.Modus) {
         guard zustand.steuerungAn else {
-            nachAlbum = t.albumId
+            zustand.zeige(.album(t.albumId))
             return
         }
         zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true, modus: modus)

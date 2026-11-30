@@ -214,13 +214,11 @@ struct AlbumKarte: View {
                 zustand.zuPlaylist(HinzuAuftrag(titel: karte.album ?? "", unter: karte.artist, albumId: karte.albumId))
             }
             if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
-                Button("Ausgaben ansehen") { ausgabenZeigen = w }
+                Button("Ausgaben ansehen") { zustand.zeige(.werk(w)) }
             }
         }
-        .navigationDestination(item: $ausgabenZeigen) { w in WerkAnsicht(werkId: w) }
     }
 
-    @State private var ausgabenZeigen: Int?
 
     private func spielen(_ modus: Zustand.Modus) {
         if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
