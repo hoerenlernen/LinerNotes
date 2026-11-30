@@ -97,6 +97,10 @@ struct Stapel<Inhalt: View>: View {
         let teile = roh.split(separator: ":", maxSplits: 1)
         guard teile.count == 2 else { return [] }
         if teile[0] == "genre" { return [.genre(String(teile[1]))] }
+        if teile[0] == "suchgruppe" {            // suchgruppe:titel|soul
+            let g = teile[1].split(separator: "|", maxSplits: 1)
+            return g.count == 2 ? [.suchgruppe(gruppe: String(g[0]), text: String(g[1]))] : []
+        }
         guard let id = Int(teile[1]) else { return [] }
         switch teile[0] {
         case "kuenstler": return [.kuenstler(id)]
@@ -121,6 +125,8 @@ struct Stapel<Inhalt: View>: View {
                     case .musiker(let id):   MusikerAnsicht(musikerId: id)
                     case .mitwirkende(let a, let t, let titel):
                         MitwirkendeAnsicht(albumId: a, trackId: t, titel: titel)
+                    case .suchgruppe(let g, let text):
+                        SuchGruppeAnsicht(gruppe: g, text: text)
                     }
                 }
         }

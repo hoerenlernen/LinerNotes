@@ -690,6 +690,76 @@ struct Abspielantwort: Decodable {
 }
 
 /// Ziele innerhalb eines Reiters.
+// MARK: - Gegliederte Suche (Stufe E)
+
+struct SuchErgebnis: Decodable {
+    var verfuegbar: Bool?
+    var aehnlich: Bool?
+    var gesamt: [String: Int]?
+    var kuenstler: [SuchKuenstler]?
+    var alben: [Albumkarte]?
+    var titel: [SuchTitel]?
+    var mitwirkende: [SuchPerson]?
+    var genres: [SuchGenre]?
+
+    var leer: Bool {
+        (kuenstler ?? []).isEmpty && (alben ?? []).isEmpty && (titel ?? []).isEmpty
+            && (mitwirkende ?? []).isEmpty && (genres ?? []).isEmpty
+    }
+    func anzahl(_ gruppe: String) -> Int { gesamt?[gruppe] ?? 0 }
+}
+
+struct SuchKuenstler: Decodable, Identifiable, Hashable {
+    var id: Int
+    var name: String
+    var alben: Int?
+    var titelMit: Int?
+    enum CodingKeys: String, CodingKey {
+        case id, name, alben
+        case titelMit = "titel_mit"
+    }
+}
+
+struct SuchPerson: Decodable, Identifiable, Hashable {
+    var id: Int
+    var name: String
+    var rollen: [String]?
+    var titel: Int?
+}
+
+struct SuchGenre: Decodable, Identifiable, Hashable {
+    var genre: String
+    var alben: Int?
+    var id: String { genre }
+}
+
+struct SuchTitel: Decodable, Identifiable, Hashable {
+    var trackId: Int
+    var albumId: Int
+    var disc: Int?
+    var nr: Int?
+    var titel: String
+    var artist: String?
+    var album: String?
+    var dauerS: Double?
+    var kuenstlerId: Int?
+    var id: Int { trackId }
+    enum CodingKeys: String, CodingKey {
+        case titel, artist, album, disc, nr
+        case trackId = "track_id"
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+        case kuenstlerId = "kuenstler_id"
+    }
+}
+
+/// Eine Gruppe vollständig („Alle zeigen“). Treffer je nach Gruppe.
+struct SuchGruppe<T: Decodable>: Decodable {
+    var verfuegbar: Bool?
+    var treffer: [T]?
+    var gesamt: Int?
+}
+
 enum Ziel: Hashable {
     case kuenstler(Int)
     case album(Int)
@@ -699,6 +769,8 @@ enum Ziel: Hashable {
     case musiker(Int)
     /// volle Liste: Titel (trackId) oder ganzes Album (nil)
     case mitwirkende(albumId: Int, trackId: Int?, titel: String)
+    /// Suche: eine Gruppe vollständig
+    case suchgruppe(gruppe: String, text: String)
 }
 
 // MARK: - Übersichten (Stufe C)

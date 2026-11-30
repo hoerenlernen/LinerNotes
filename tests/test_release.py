@@ -119,6 +119,24 @@ class ApiTests(unittest.TestCase):
         for path in ["/", "/api/now", "/api/dr", "/api/pruefen", "/api/favoriten", "/api/health"]:
             self.assertEqual(self.client.get(path).status_code,200,path)
 
+    def test_suche_ohne_index_faellt_zurueck(self):
+        import datenbank
+        datenbank.vorbereiten(self.tmp.name + "/liner.db")
+        r = self.client.get("/api/suche", params={"q": "dylan"})
+        self.assertEqual((r.status_code, r.json()["verfuegbar"]), (200, False))
+        self.assertEqual(self.client.get("/api/suche/quatsch", params={"q": "x"}).status_code, 404)
+        import sqlite3, suche
+        con = sqlite3.connect(self.tmp.name + "/liner.db")
+        with con:
+            suche.aufbauen(con)
+        con.close()
+        r = self.client.get("/api/suche", params={"q": "dylan"}).json()
+        self.assertEqual((r["verfuegbar"], r["gesamt"]), (True, {}))
+        self.assertIn("dauer_ms", r)
+        self.assertEqual(self.client.get("/api/suche/titel", params={"q": "x"}).json()["gesamt"], 0)
+        with patch.dict(os.environ, {"LINER_SUCHE": "minim"}):
+            self.assertFalse(self.client.get("/api/suche", params={"q": "dylan"}).json()["verfuegbar"])
+
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:
             r=self.client.post("/api/steuerung/play",headers={"Origin":"https://evil.example"})

@@ -53,7 +53,13 @@ def _v6(con):
     """Mitwirkende je Titel: Tabelle mitwirkung (schema.sql)."""
 
 
-MIGRATIONEN = [_v1, _v2, _v3, _v4, _v5, _v6]
+def _v7(con):
+    """Suche: FTS5-Tabellen suche/suche_tri, angelegt und gefuellt von
+    suche.aufbauen (nicht in schema.sql: ohne FTS5 bliebe sonst das ganze
+    Schema stehen)."""
+
+
+MIGRATIONEN = [_v1, _v2, _v3, _v4, _v5, _v6, _v7]
 VERSION = len(MIGRATIONEN)
 
 

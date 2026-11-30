@@ -187,9 +187,11 @@ def aufbauen(con, jetzt=None):
     rollen = collections.Counter(r for _, _, r in zuordnung)
     import werke
     import mitwirkende
+    import suche
     w = werke.aufbauen(con, jetzt)
     m = mitwirkende.aufbauen(con, jetzt)
-    return {**w, **m, "kuenstler": len(ids), "neu": neu, "zuordnungen": len(zuordnung),
+    s = suche.aufbauen(con)
+    return {**w, **m, **s, "kuenstler": len(ids), "neu": neu, "zuordnungen": len(zuordnung),
             "album": rollen["album"], "gast": rollen["gast"],
             "komponist": rollen["komponist"],
             "sampler": sum(1 for e in alben.values() if e[1]),

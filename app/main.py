@@ -58,6 +58,7 @@ import katalog as katalog_mod
 import werke as werke_mod
 import uebersicht as uebersicht_mod
 import hoeren as hoeren_mod
+import suche as suche_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1581,6 +1582,37 @@ async def api_album_mitwirkende(album_id: int, track_id: int = None):
     erg = await asyncio.to_thread(_katalog_lesen, katalog_mod.album_mitwirkende, album_id, track_id)
     if erg is None:
         return JSONResponse({"ok": False, "grund": "Nicht gefunden."}, status_code=404)
+    return JSONResponse(erg)
+
+
+@app.get("/api/suche")
+async def api_suche(q: str = "", je: int = 8):
+    """Gegliederte Suche (Stufe E): kuenstler, alben (Werke), titel,
+    mitwirkende, genres; leere Gruppen fehlen. "verfuegbar": false, wenn
+    LINER_SUCHE=minim gesetzt ist oder der Index fehlt - die App nimmt dann
+    die alte Suche (/api/bibliothek/suche)."""
+    if not suche_mod.an():
+        return JSONResponse({"verfuegbar": False})
+    t0 = time.time()
+    erg = await asyncio.to_thread(_katalog_lesen, suche_mod.suchen, q[:200], min(max(je, 1), 30))
+    if erg is None:
+        return JSONResponse({"verfuegbar": False})
+    erg["verfuegbar"] = True
+    erg["dauer_ms"] = round((time.time() - t0) * 1000, 1)
+    return JSONResponse(erg)
+
+
+@app.get("/api/suche/{gruppe}")
+async def api_suche_gruppe(gruppe: str, q: str = "", ab: int = 0, anzahl: int = 50):
+    """Eine Gruppe vollständig, seitenweise ("Alle zeigen")."""
+    if gruppe not in suche_mod.GRUPPEN:
+        return JSONResponse({"ok": False, "grund": "Unbekannte Gruppe."}, status_code=404)
+    if not suche_mod.an():
+        return JSONResponse({"verfuegbar": False})
+    erg = await asyncio.to_thread(_katalog_lesen, suche_mod.gruppe, gruppe, q[:200], ab, anzahl)
+    if erg is None:
+        return JSONResponse({"verfuegbar": False})
+    erg["verfuegbar"] = True
     return JSONResponse(erg)
 
 

@@ -98,6 +98,17 @@ Wer auf einem Titel spielt, singt, komponiert oder produziert hat, liest der Ser
 - Bekannte Grenze: Gleichnamige verschiedene Personen werden zu einer, solange es keinen Abgleich über MusicBrainz-IDs gibt.
 - Abschalten: `LINER_MITWIRKENDE=0` (die Tabelle bleibt leer, die Anzeige entfällt).
 
+### Suche
+
+Die Suche der App liest einen Volltextindex in `liner.db` (SQLite FTS5), den jeder Indexlauf am Ende neu aufbaut (bei rund 4000 Alben wenige Sekunden). Ergebnisse kommen gegliedert: Künstler, Alben (je Werk einmal, nicht jede Ausgabe), Titel (aus der Hauptausgabe), Mitwirkende (Personen ohne eigene Alben, mit Rollen) und Genres; leere Gruppen entfallen.
+
+- Akzente und Satzzeichen spielen keine Rolle (Björk = Bjork, AC/DC = ac dc), das letzte Wort darf unvollständig sein. Mehrere Wörter dürfen sich auf Interpret und Titel verteilen („dylan blonde“).
+- Findet die genaue Suche nichts, folgt eine Ähnlichkeitssuche für Tippfehler („motorhed“); solche Treffer sind gekennzeichnet.
+- Auf dem Apple TV: Systemsuche mit Diktat (Mikrofontaste der Siri Remote).
+- Endpunkte: `GET /api/suche?q=…&je=8`, `GET /api/suche/{gruppe}?q=…&ab=0&anzahl=50`.
+- Grenzen: Titel werden so gefunden, wie sie getaggt sind (ein deutsch gesprochener Werktitel findet einen englisch getaggten nicht); „ß“ und „ss“ gelten als verschieden.
+- Zurück zur alten MinimServer-Suche: `LINER_SUCHE=minim`.
+
 „Hinzugefügt“ wird beim ersten Indexlauf eines Albumordners gesetzt und ist erst ab Einführung dieser Funktion verlässlich; ältere Alben haben noch kein Datum.
 
 ### 4. Optional dauerhaft starten

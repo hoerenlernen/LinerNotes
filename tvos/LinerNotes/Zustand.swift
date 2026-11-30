@@ -34,6 +34,9 @@ final class Zustand: ObservableObject {
     @Published var suchtreffer: [Suchtreffer] = []
     @Published var suchhinweis = ""
     @Published var suchtLaeuft = false
+    /// Gegliederte Suche (Stufe E). nil = alte Suche (Server ohne Index
+    /// oder LINER_SUCHE=minim), dann gelten suchtreffer/suchhinweis.
+    @Published var ergebnis: SuchErgebnis?
     /// Fortlaufend interpolierte Position – der Server meldet nicht jede Sekunde.
     @Published var position: Double = 0
     /// Abdunkeln nach langer Pause (OLED-Schutz).
@@ -288,35 +291,67 @@ final class Zustand: ObservableObject {
         sucheAufgabe?.cancel()
         let sauber = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard sauber.count >= 2 else {
-            suchtreffer = []; suchhinweis = ""; suchtLaeuft = false
+            suchtreffer = []; suchhinweis = ""; suchtLaeuft = false; ergebnis = nil
             return
         }
         suchtLaeuft = true
         sucheAufgabe = Task {
-            // Kurz warten: der Server durchsucht 48.000 Titel, und auf der
-            // Bildschirmtastatur entsteht Text zeichenweise.
-            try? await Task.sleep(nanoseconds: 350_000_000)
+            // Kurz warten: auf der Bildschirmtastatur und beim Diktat entsteht
+            // der Text stückweise; jede neue Eingabe bricht die alte Anfrage ab.
+            try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
             do {
-                let antwort = try await client.hole(
-                    "api/bibliothek/suche", SucheAntwort.self,
+                let e = try await client.hole(
+                    "api/suche", SuchErgebnis.self,
                     abfrage: [URLQueryItem(name: "q", value: sauber),
-                              URLQueryItem(name: "grenze", value: "12")])
+                              URLQueryItem(name: "je", value: "8")])
                 guard !Task.isCancelled else { return }
-                suchtreffer = antwort.treffer ?? []
-                if let fehler = antwort.fehler {
-                    suchhinweis = "Suche nicht möglich: \(fehler)"
-                } else if suchtreffer.isEmpty {
-                    suchhinweis = "Nichts gefunden."
-                } else {
-                    suchhinweis = "\(suchtreffer.count) Alben · \(antwort.gesamt ?? 0) Titel"
+                if e.verfuegbar == true {
+                    ergebnis = e
+                    suchtreffer = []
+                    suchhinweis = e.leer ? "Nichts gefunden." :
+                        (e.aehnlich == true ? "Keine genauen Treffer – ähnliche Schreibweisen:" : "")
+                    suchtLaeuft = false
+                    return
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                suchtreffer = []
-                suchhinweis = "Suche nicht möglich."
+                // ältere Server kennen /api/suche nicht: alter Weg
             }
+            ergebnis = nil
+            await alteSuche(sauber)
             suchtLaeuft = false
+        }
+    }
+
+    /// Eine Gruppe vollständig („Alle zeigen“).
+    func suchgruppe<T: Decodable>(_ gruppe: String, _ text: String, _ typ: T.Type) async -> [T] {
+        let g = try? await client.hole(
+            "api/suche/\(gruppe)", SuchGruppe<T>.self,
+            abfrage: [URLQueryItem(name: "q", value: text), URLQueryItem(name: "anzahl", value: "200")])
+        return g?.treffer ?? []
+    }
+
+    /// MinimServer-Suche (vor Stufe E): Titel nach Album gruppiert.
+    private func alteSuche(_ sauber: String) async {
+        do {
+            let antwort = try await client.hole(
+                "api/bibliothek/suche", SucheAntwort.self,
+                abfrage: [URLQueryItem(name: "q", value: sauber),
+                          URLQueryItem(name: "grenze", value: "12")])
+            guard !Task.isCancelled else { return }
+            suchtreffer = antwort.treffer ?? []
+            if let fehler = antwort.fehler {
+                suchhinweis = "Suche nicht möglich: \(fehler)"
+            } else if suchtreffer.isEmpty {
+                suchhinweis = "Nichts gefunden."
+            } else {
+                suchhinweis = "\(suchtreffer.count) Alben · \(antwort.gesamt ?? 0) Titel"
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            suchtreffer = []
+            suchhinweis = "Suche nicht möglich."
         }
     }
 
