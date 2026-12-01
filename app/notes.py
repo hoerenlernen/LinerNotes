@@ -452,6 +452,26 @@ _AUSZUG_MUSTER = re.compile(
     r"\s*\[?weiterlesen\]?\s*\.*\s*$|\s*mehr\s+erfahren\s*\.*\s*$)", re.I)
 
 
+_HTML_MARKE = re.compile(r"</?(?:p|br|em|i|b|strong|a|span|div|ul|ol|li|h\d)\b[^>]*>", re.I)
+
+
+def _html_zu_text(text):
+    """Albumtexte von Qobuz kommen als HTML (<p>, <em>, <br />). Für die
+    Anzeige wird daraus Fließtext mit Absätzen; Auszeichnungen fallen weg,
+    der Wortlaut bleibt. Text ohne solche Marken bleibt unverändert."""
+    if not text or not _HTML_MARKE.search(text):
+        return text
+    t = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    t = re.sub(r"(?i)</p\s*>\s*<p\b[^>]*>", "\n\n", t)
+    t = re.sub(r"(?i)</?(?:p|div|ul|ol|h\d)\b[^>]*>", "\n\n", t)
+    t = re.sub(r"(?i)<li\b[^>]*>", "\n· ", t)
+    t = _HTML_MARKE.sub("", t)
+    t = re.sub(r"[ \t]+\n", "\n", t)
+    t = re.sub(r"\n[ \t]+", "\n", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return re.sub(r"[ \t]{2,}", " ", t).strip()
+
+
 def _entities_aufloesen(text):
     """Wandelt HTML-Entities in Zeichen um.
 
@@ -808,7 +828,7 @@ def textbloecke(tags, album, artist):
         wert = _erster(tags, key)
         if not wert:
             continue
-        text, ist_auszug = _auszug_pruefen(_entities_aufloesen(wert))
+        text, ist_auszug = _auszug_pruefen(_entities_aufloesen(_html_zu_text(wert)))
         qname, qurl = (None, None)
         if key not in EIGENE_WORTE:
             qname, qurl = _quelle_erkennen(text, tags)

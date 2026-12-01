@@ -40,8 +40,11 @@ struct TexteAnsicht: View {
     private var eigeneBloecke: [Textblock]? { albumtexte?.eigene ?? inhalt.eigene }
     /// Liedtext, Hörhinweise und Fakten gehören zum laufenden Titel – auf
     /// der Albumseite entfallen sie.
-    private var lyricsText: String? { albumtexte == nil ? lyricsText : nil }
-    private var hoerQuelle: Hoerenlernen? { albumtexte == nil ? hoerQuelle : nil }
+    // Nie die Eigenschaft selbst zurückgeben: das rief sich endlos auf und
+    // beendete die App, sobald der Albumtext über „Es läuft“ geöffnet wurde
+    // (TV-Test 30.11./01.12., Wilson Pickett und Rolling Stones).
+    private var lyricsText: String? { albumtexte == nil ? inhalt.lyrics : nil }
+    private var hoerQuelle: Hoerenlernen? { albumtexte == nil ? inhalt.hoerenlernen : nil }
 
     /// Prosa und Besetzung getrennt: Besetzung liest sich als Liste,
     /// nicht als Fließtext.
