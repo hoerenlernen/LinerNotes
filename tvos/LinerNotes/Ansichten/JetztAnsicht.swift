@@ -39,10 +39,10 @@ struct JetztAnsicht: View {
         .background(Farben.grund)
         .overlay(alignment: .bottom) { hoerLeiste }
         .fullScreenCover(isPresented: $texteOffen) {
-            TexteAnsicht().environmentObject(zustand)
+            TexteAnsicht().environmentObject(zustand).wiedergabeTaste(zustand)
         }
         .sheet(isPresented: $titelOffen) {
-            TracklisteAnsicht().environmentObject(zustand)
+            TracklisteAnsicht().environmentObject(zustand).wiedergabeTaste(zustand)
         }
     }
 

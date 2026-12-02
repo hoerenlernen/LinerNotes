@@ -82,9 +82,9 @@ struct HauptAnsicht: View {
                 }
             }
         }
-        .onPlayPauseCommand { zustand.umschalten() }
+        .wiedergabeTaste(zustand)
         .sheet(item: $zustand.hinzuAuftrag) { a in
-            PlaylistHinzuAnsicht(auftrag: a).environmentObject(zustand)
+            PlaylistHinzuAnsicht(auftrag: a).environmentObject(zustand).wiedergabeTaste(zustand)
         }
         .onAppear {
             // Prüfhook (Simulator): `defaults write org.linernotes.app hinzu album:2517`

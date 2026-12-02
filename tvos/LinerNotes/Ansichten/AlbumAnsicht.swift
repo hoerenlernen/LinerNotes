@@ -71,7 +71,7 @@ struct AlbumAnsicht: View {
             }
         }
         .fullScreenCover(isPresented: $texteOffen) {
-            TexteAnsicht(albumtexte: texte).environmentObject(zustand)
+            TexteAnsicht(albumtexte: texte).environmentObject(zustand).wiedergabeTaste(zustand)
         }
     }
 

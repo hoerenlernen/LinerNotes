@@ -430,3 +430,17 @@ struct MerkMenue: View {
         Button(zustand.istSpaeter(art) ? "Nicht mehr später hören" : "Später hören") { zustand.spaeterUmschalten(art) }
     }
 }
+
+// MARK: - Play/Pause der Siri-Remote
+
+extension View {
+    /// Play/Pause der Fernbedienung schaltet die Wiedergabe um (Linn, bei
+    /// Quelle Roon leitet der Server an Roon weiter). Sitzt an der Wurzel und
+    /// an jedem Vollbild/Sheet ohne Textfeld: Präsentationen sind eigene
+    /// Ebenen, die den Befehl der Wurzel nicht erreichen. Hat ein Textfeld
+    /// oder die Suchtastatur den Fokus, gehört die Taste der Tastatur.
+    /// Links/Rechts/Klick bleiben Fokusnavigation.
+    func wiedergabeTaste(_ zustand: Zustand) -> some View {
+        onPlayPauseCommand { zustand.umschalten() }
+    }
+}
