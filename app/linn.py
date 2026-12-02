@@ -268,12 +268,13 @@ class Linn:
         return aus
 
     def lautstaerke_setzen(self, wert):
-        """Absoluten Wert setzen. Die eigentliche Begrenzung (Obergrenze,
-        Schrittweite, Geraetelimit) passiert in main.py. Hier steht eine
-        zweite Schranke direkt vor dem Geraet: nie ueber LINER_VOL_MAX, auch
-        wenn ein kuenftiger Aufrufer main.py umgeht."""
-        grenze = int(os.environ.get("LINER_VOL_MAX", "65"))
-        wert = max(0, min(int(wert), grenze))
+        """Absoluten Wert setzen. Begrenzt wird in main.py (Geraetelimit,
+        Schrittweite, optional LINER_VOL_MAX). Ist LINER_VOL_MAX gesetzt,
+        gilt es hier ein zweites Mal direkt vor dem Geraet."""
+        wert = max(0, int(wert))
+        grenze = os.environ.get("LINER_VOL_MAX", "").strip()
+        if grenze:
+            wert = min(wert, int(grenze))
         return self.steuern_volume("SetVolume", {"Value": wert})
 
     def steuern_volume(self, aktion, argumente=None):
@@ -305,6 +306,22 @@ class Linn:
         except Exception as e:
             log.debug("TransportState nicht lesbar: %s", e)
             return ""
+
+    def raum(self):
+        """Raumname des Geraets (Product/Product: Room, sonst Name) fuer
+        „Spielt auf …“. Einmal gelesen und behalten - er aendert sich nur,
+        wenn jemand das Geraet in Konfig umbenennt; ein Neustart des
+        Dienstes holt ihn dann neu. Fehlt er, None (die App laesst die
+        Zeile weg)."""
+        if getattr(self, "_raum", None):
+            return self._raum
+        try:
+            f = self.aufruf("Product", 1, "Product", timeout=self.STEUER_TIMEOUT)
+        except Exception as e:
+            log.debug("Raumname nicht lesbar: %s", e)
+            return None
+        self._raum = (f.get("Room") or f.get("Name") or "").strip() or None
+        return self._raum
 
     def quelle_index(self):
         try:

@@ -96,19 +96,15 @@ MUSIC_ROOT = os.environ.get("LINER_MUSIC_ROOT", "/pfad/zur/musik")
 # wieder zum reinen Lesegeraet (kein Endpunkt, keine Bedienleiste).
 STEUERUNG_AN = os.environ.get("LINER_STEUERUNG", "1") != "0"
 
-# Sicherheitsgrenze fuer die Lautstaerke.
+# Lautstaerke.
 #
-# Das Geraet selbst erlaubt 98 (VolumeLimit), Unity Gain liegt bei 80.
-# Eine Weboberflaeche, die versehentlich dorthin springt, ist an einer
-# Isobarik keine Kleinigkeit. Darum drei Schranken:
-#
-#   1. LINER_VOL_MAX  - absolute Obergrenze, die dieser Dienst zulaesst
-#   2. LINER_VOL_SCHRITT_MAX - groesste Aenderung pro einzelnem Befehl
-#   3. SetVolume wird nur innerhalb dieser Grenzen weitergegeben; alles
-#      darueber wird abgeschnitten und protokolliert.
-#
-# Gehoert laut Absprache in die .env, nicht in den Code.
-VOL_MAX = int(os.environ.get("LINER_VOL_MAX", "65"))
+#   1. Obergrenze: das VolumeLimit des Geraets (in Linn Konfig eingestellt).
+#      LINER_VOL_MAX setzt optional eine eigene, niedrigere Grenze; seit
+#      02.12.2026 ist sie nicht mehr gesetzt (Wunsch: keine zusaetzliche
+#      Grenze im Liner).
+#   2. LINER_VOL_SCHRITT_MAX - groesste Aenderung pro einzelnem Befehl; auch
+#      ein absolutes SetVolume springt nie weiter (Schutz gegen Spruenge).
+VOL_MAX = int(os.environ["LINER_VOL_MAX"]) if os.environ.get("LINER_VOL_MAX", "").strip() else None
 VOL_SCHRITT_MAX = int(os.environ.get("LINER_VOL_SCHRITT_MAX", "5"))
 
 # Version der HTTP-Schnittstelle. Wird erhoeht, wenn sich bestehende
@@ -1050,8 +1046,8 @@ async def api_lautstaerke(was: str, request: Request):
     """lauter, leiser, stumm, setzen.
 
     Jede Aenderung geht durch die Grenzen aus der Konfiguration. `setzen`
-    akzeptiert einen absoluten Wert, aber nur innerhalb von VOL_MAX und
-    nur mit einer Schrittweite bis VOL_SCHRITT_MAX - ein Sprung von 40 auf
+    akzeptiert einen absoluten Wert, aber nur bis zum Geraetelimit (bzw.
+    LINER_VOL_MAX, falls gesetzt) und nur mit einer Schrittweite bis VOL_SCHRITT_MAX - ein Sprung von 40 auf
     90 wird abgeschnitten, nicht ausgefuehrt."""
     if not STEUERUNG_AN:
         return _steuerung_aus()
@@ -1093,7 +1089,7 @@ async def api_lautstaerke(was: str, request: Request):
         return JSONResponse({"ok": False, "grund": "Unbekannter Befehl."},
                             status_code=404)
 
-    grenze = min(VOL_MAX, stand.get("geraetelimit", VOL_MAX))
+    grenze = _vol_grenze(stand)
     ziel = max(0, min(ziel, grenze))
     if ziel == jetzt:
         return JSONResponse({"ok": True, "grund": None,
@@ -1127,11 +1123,16 @@ async def _nachfassen():
     asyncio.create_task(spaeter())
 
 
+def _vol_grenze(stand):
+    """Geraetelimit, optional zusaetzlich LINER_VOL_MAX."""
+    geraet = stand.get("geraetelimit", 100)
+    return geraet if VOL_MAX is None else min(VOL_MAX, geraet)
+
+
 def _vol_stand(stand):
     """Was die Oberflaeche ueber die Lautstaerke wissen muss."""
     return {"wert": stand.get("wert"), "stumm": stand.get("stumm"),
-            "grenze": min(VOL_MAX, stand.get("geraetelimit", VOL_MAX)),
-            "schritt_max": VOL_SCHRITT_MAX}
+            "grenze": _vol_grenze(stand), "schritt_max": VOL_SCHRITT_MAX}
 
 
 @app.get("/api/steuerung/stand")
@@ -1144,7 +1145,8 @@ async def api_steuerung_stand():
         asyncio.to_thread(linn.lautstaerke_lesen),
         asyncio.to_thread(linn.quelle))
     faehig = await asyncio.to_thread(_steuerfaehigkeit, q, roon.zustaendig(q))
-    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), **faehig})
+    raum = await asyncio.to_thread(linn.raum)
+    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), "raum": raum, **faehig})
 
 
 # ---------------------------------------------------------------- Merkliste

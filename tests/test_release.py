@@ -198,11 +198,29 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.lautstaerke("setzen", {"wert": 60}, jetzt=58, geraetelimit=59), 59)
         self.assertEqual(self.lautstaerke("setzen", {"wert": -10}, jetzt=2), 0)
 
+    def test_lautstaerke_ohne_eigene_grenze_gilt_geraetelimit(self):
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 90}, jetzt=64, vol_max=None), 69)   # nur Schrittweite
+        self.assertEqual(self.lautstaerke("lauter", {"schritt": 1}, jetzt=70, vol_max=None), 71)
+        self.assertIsNone(self.lautstaerke("lauter", {"schritt": 1}, jetzt=80, geraetelimit=80, vol_max=None))
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 99}, jetzt=96, vol_max=None), 98)  # Geräte-VolumeLimit
+
     def test_lautstaerke_schritte(self):
         self.assertEqual(self.lautstaerke("lauter", {"schritt": 1}, jetzt=30), 31)
         self.assertEqual(self.lautstaerke("lauter", {"schritt": 50}, jetzt=30), 35)   # größter Schritt 5
         self.assertIsNone(self.lautstaerke("lauter", {"schritt": 1}, jetzt=65))       # Obergrenze
         self.assertEqual(self.lautstaerke("leiser", {"schritt": 1}, jetzt=30), 29)
+
+    def test_steuerstand_mit_raum(self):
+        with patch.object(self.api.linn, "lautstaerke_lesen", return_value={"wert": 30, "stumm": False,
+                                                                          "geraetelimit": 98}), \
+             patch.object(self.api.linn, "quelle", return_value={"typ": "Playlist", "name": "Playlist"}), \
+             patch.object(self.api.linn, "aufruf", return_value={"Room": "Wohnzimmer", "Name": "Klimax"}):
+            self.api.linn._raum = None
+            r = self.client.get("/api/steuerung/stand").json()
+        self.assertEqual((r["raum"], r["lautstaerke"]["wert"]), ("Wohnzimmer", 30))
+        with patch.object(self.api.linn, "aufruf", side_effect=OSError("weg")):
+            self.api.linn._raum = None
+            self.assertIsNone(self.api.linn.raum())
 
     def test_lautstaerke_zweite_schranke_im_linn(self):
         import linn as linn_mod
@@ -212,6 +230,10 @@ class ApiTests(unittest.TestCase):
             geraet.lautstaerke_setzen(90)
             geraet.lautstaerke_setzen(-3)
         self.assertEqual([c.args[1]["Value"] for c in sv.call_args_list], [65, 0])
+        with patch.object(geraet, "steuern_volume", return_value=(True, None)) as sv, \
+             patch.dict(os.environ, {"LINER_VOL_MAX": ""}):
+            geraet.lautstaerke_setzen(90)
+        self.assertEqual(sv.call_args.args[1]["Value"], 90)
 
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:

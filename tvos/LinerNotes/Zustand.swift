@@ -25,6 +25,8 @@ final class Zustand: ObservableObject {
     @Published var verbunden = false
     @Published var meldung: String?
     @Published var lautstaerke: Lautstaerke?
+    /// Raumname des Linn für „Spielt auf …“ (nil: Zeile entfällt).
+    @Published var raum: String?
     @Published var steuerungAn = false
     @Published var kannSpringen = true
     @Published var kannWeiter = true
@@ -191,6 +193,7 @@ final class Zustand: ObservableObject {
             let s = try await client.hole("api/steuerung/stand", SteuerStand.self)
             steuerungAn = s.an ?? false
             lautstaerke = s.lautstaerke
+            if let r = s.raum, !r.isEmpty { raum = r }
             kannSpringen = s.kannSpringen ?? true
             kannWeiter = s.kannWeiter ?? true
             kannZurueck = s.kannZurueck ?? true

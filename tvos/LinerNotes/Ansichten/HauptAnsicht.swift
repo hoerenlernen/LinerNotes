@@ -38,19 +38,20 @@ struct HauptAnsicht: View {
                 // bleibt eine früher über „Zum Album“ geöffnete Albumseite oben
                 // liegen und „Es läuft“ zeigt das alte Album ohne Knöpfe
                 // (TV-Test 30.11.: Zauberflöte über Wilson Pickett).
+                // Mini-Steuerleiste auf allen Reitern außer diesem (volle Bedienung).
                 Stapel(reiter: 0, zuruecksetzen: [zustand.jetzt.albumId ?? 0, zustand.gestartet]) { JetztAnsicht() }
                     .tabItem { Text("Es läuft") }.tag(0)
-                Stapel(reiter: 1) { EntdeckenAnsicht() }
+                Stapel(reiter: 1) { EntdeckenAnsicht() }.steuerleiste()
                     .tabItem { Text("Entdecken") }.tag(1)
-                Stapel(reiter: 2) { KuenstlerListeAnsicht() }
+                Stapel(reiter: 2) { KuenstlerListeAnsicht() }.steuerleiste()
                     .tabItem { Text("Künstler") }.tag(2)
-                Stapel(reiter: 3) { AlbenAnsicht() }
+                Stapel(reiter: 3) { AlbenAnsicht() }.steuerleiste()
                     .tabItem { Text("Alben") }.tag(3)
-                Stapel(reiter: 4) { SucheAnsicht() }
+                Stapel(reiter: 4) { SucheAnsicht() }.steuerleiste()
                     .tabItem { Text("Suchen") }.tag(4)
-                Stapel(reiter: 5) { MerklisteAnsicht() }
+                Stapel(reiter: 5) { MerklisteAnsicht() }.steuerleiste()
                     .tabItem { Text("Gemerkt") }.tag(5)
-                EinstellungenAnsicht()
+                EinstellungenAnsicht().steuerleiste()
                     .tabItem { Text("Einstellungen") }.tag(6)
             }
             .tint(Farben.akzent)

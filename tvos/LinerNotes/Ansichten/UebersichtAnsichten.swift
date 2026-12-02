@@ -18,6 +18,9 @@ import SwiftUI
 struct Buchstabenleiste: View {
     var buchstaben: [String]
     var springen: (String) -> Void
+    /// Mit Mini-Steuerleiste beginnt der Index höher und ist enger, sonst
+    /// reicht die Höhe für 27 Buchstaben nicht.
+    @Environment(\.steuerleisteDa) private var eng: Bool
 
     var body: some View {
         VStack(spacing: 2) {
@@ -27,17 +30,20 @@ struct Buchstabenleiste: View {
             }
         }
         .focusSection()
+        .padding(.top, eng ? 40 : 180)
     }
 }
 
 struct BuchstabenStil: ButtonStyle {
     @Environment(\.isFocused) private var fokussiert: Bool
+    /// Mit Mini-Steuerleiste ist weniger Höhe da: 27 Buchstaben × 20 statt 26.
+    @Environment(\.steuerleisteDa) private var eng: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Schrift.text(fokussiert ? 26 : 19, .semibold))
+            .font(Schrift.text(fokussiert ? 26 : (eng ? 16 : 19), .semibold))
             .foregroundStyle(fokussiert ? Farben.aufAkzent : Farben.leise)
-            .frame(width: 44, height: fokussiert ? 40 : 26)
+            .frame(width: 44, height: fokussiert ? 40 : (eng ? 20 : 26))
             .background(Circle().fill(fokussiert ? Farben.akzent : .clear))
             .animation(.easeOut(duration: 0.12), value: fokussiert)
     }
@@ -234,7 +240,7 @@ struct AlbenAnsicht: View {
                     Buchstabenleiste(buchstaben: alleBuchstaben.filter { buchstaben[$0] != nil }) { b in
                         withAnimation { blick.scrollTo("b-\(b)", anchor: .top) }
                     }
-                    .padding(.top, 180).padding(.trailing, 30)
+                    .padding(.trailing, 30)
                 }
             }
         }
@@ -715,7 +721,7 @@ struct KuenstlerListeAnsicht: View {
                     Buchstabenleiste(buchstaben: alleBuchstaben.filter { buchstaben[$0] != nil }) { b in
                         withAnimation { blick.scrollTo("k-\(b)", anchor: .top) }
                     }
-                    .padding(.top, 180).padding(.trailing, 30)
+                    .padding(.trailing, 30)
                 }
             }
         }

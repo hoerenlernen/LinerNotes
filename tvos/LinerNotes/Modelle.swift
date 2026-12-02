@@ -296,9 +296,11 @@ struct SteuerStand: Decodable {
     var kannPausieren: Bool?
     var kannWeiter: Bool?
     var kannZurueck: Bool?
+    /// Raumname des Linn („Spielt auf …“, Mini-Steuerleiste).
+    var raum: String?
 
     enum CodingKeys: String, CodingKey {
-        case an, lautstaerke
+        case an, lautstaerke, raum
         case kannSpringen = "kann_springen"
         case kannPausieren = "kann_pausieren"
         case kannWeiter = "kann_weiter"
