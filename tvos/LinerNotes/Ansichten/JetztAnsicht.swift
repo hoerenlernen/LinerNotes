@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Goran Ristic and contributors
 //
 //  JetztAnsicht.swift
-//  Es läuft – nach dem Entwurf „Jetzt" (Design-LinerNotes).
+//  Es läuft – nach dem Entwurf „JetztNeu" (Design-LinerNotes, 02.12.2026).
 //
-//  Links das Cover, darunter Transport und Lautstärke. Rechts Album,
-//  Künstler (führt zur Künstlerseite), Zustand und Quelle, der laufende
-//  Titel groß, Fortschritt, Format, Bitperfekt, Album-DR. Darunter die
-//  Wege: Titel (Trackliste), Zum Album, Albumtext.
+//  Links Cover, Wiedergabe, Lautstärke, Merken. Rechts der Titel groß,
+//  Künstler › (Künstlerseite), Album · Jahr · Titel x von y › (Album),
+//  Fortschritt mit Format · bitperfekt · DR in einer Zeile, Mitwirkende des
+//  Titels (2 Spalten, höchstens 4, zur Musikerseite), drei Zeilen aus dem
+//  Albumtext. Knöpfe: Albumtext lesen (als Ebene), Titelliste.
 //
 //  „Mehr wie das" (Radio) erscheint erst mit Phase 3 – ein Knopf ohne
 //  Funktion wäre schlechter als keiner.
@@ -109,28 +110,6 @@ struct JetztAnsicht: View {
             .focusSection()
 
             VStack(alignment: .leading, spacing: 16) {
-                Text(anzeigeAlbum)
-                    .font(Schrift.titel(44))
-                    .foregroundStyle(Farben.titel)
-                    .lineLimit(2).minimumScaleFactor(0.6)
-
-                kuenstlerVerweis
-
-                if let zeile = mitwirkendenZeile {
-                    Text(zeile)
-                        .font(Schrift.text(24))
-                        .foregroundStyle(Farben.leise)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 14) {
-                    Plakette(text: zustandsWort, art: .flaeche)
-                    if let quelle = inhalt.quelle?.name {
-                        Plakette(text: "Quelle: \(quelle)", art: .flaeche)
-                    }
-                }
-                .padding(.top, 10)
-
                 if let werk = werkDesLaufenden {
                     Text(werk)
                         .font(Schrift.text(28, .medium))
@@ -139,28 +118,109 @@ struct JetztAnsicht: View {
                 }
 
                 Text(satzDesLaufenden)
-                    .font(Schrift.titel(84, .bold))
+                    .font(Schrift.titel(72, .bold))
                     .foregroundStyle(Farben.titel)
                     .lineLimit(2).minimumScaleFactor(0.5)
 
-                if let unterzeile {
-                    Text(unterzeile)
-                        .font(Schrift.text(26))
-                        .foregroundStyle(Farben.leise)
-                        .lineLimit(1)
-                }
+                kuenstlerVerweis
+                albumVerweis
 
-                Fortschritt(position: zustand.position, dauer: inhalt.zeit?.dauerS)
+                Fortschritt(position: zustand.position, dauer: inhalt.zeit?.dauerS, mitte: formatZeile)
                     .padding(.top, 6)
 
-                plaketten
+                mitwirkendeBlock
+                albumtextBlock
 
-                wege.padding(.top, 14)
+                wege.padding(.top, 10)
 
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .focusSection()
+        }
+    }
+
+    // MARK: Verweise und Blöcke (Entwurf „JetztNeu")
+
+    /// „Album · Jahr · Titel 3 von 9 ›“ – führt zum Album.
+    @ViewBuilder
+    private var albumVerweis: some View {
+        let jahr = (inhalt.jahr ?? "").prefix(4)
+        let pos: String? = {
+            guard let t = zustand.titelInfo, let p = t.position, let n = t.anzahl, n > 1 else { return nil }
+            return String(localized: "Titel \(p) von \(n)")
+        }()
+        let teile = [anzeigeAlbum, jahr.isEmpty ? nil : String(jahr), pos].compactMap { $0 }
+        if let id = inhalt.albumId ?? inhalt.zuletzt?.albumId {
+            NavigationLink(value: Ziel.album(id)) {
+                Text(teile.joined(separator: " · ") + " ›").lineLimit(1)
+            }
+            .buttonStyle(VerweisStil(groesse: 26, neutral: true))
+            .padding(.leading, -16)
+        } else {
+            Text(teile.joined(separator: " · ")).font(Schrift.text(26)).foregroundStyle(Farben.text).lineLimit(1)
+        }
+    }
+
+    /// FLAC 16 Bit / 44,1 kHz · bitperfekt · DR 9
+    private var formatZeile: String? {
+        var teile: [String] = []
+        if let q = inhalt.qualitaet, !q.isEmpty { teile.append(q) }
+        if inhalt.bitperfekt?.stand == "bitperfekt" { teile.append(String(localized: "bitperfekt")) }
+        if let dr = inhalt.dr?.dr { teile.append("DR \(dr)") }
+        return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+
+    /// Mitwirkende des Titels, zwei Spalten, höchstens vier; der Rest über
+    /// „Alle Mitwirkenden“. Ohne Index-Treffer die Klassik-Angaben aus den
+    /// Tags (ohne Verweis).
+    @ViewBuilder
+    private var mitwirkendeBlock: some View {
+        let leute = zustand.titelInfo?.mitwirkende ?? []
+        if !leute.isEmpty {
+            Text("Mitwirkende").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
+                .foregroundStyle(Farben.leise).padding(.top, 14)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 40, alignment: .leading),
+                                GridItem(.flexible(), spacing: 40, alignment: .leading)],
+                      alignment: .leading, spacing: 10) {
+                ForEach(leute.prefix(4)) { p in
+                    NavigationLink(value: Ziel.musiker(p.id)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.rolle).font(Schrift.text(20)).foregroundStyle(Farben.leise).lineLimit(1)
+                            Text(p.name + " ›").font(Schrift.text(28, .semibold)).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(VerweisStil(groesse: 26, neutral: true))
+                }
+            }
+            .padding(.leading, -16)
+            if leute.count > 4, let aid = inhalt.albumId {
+                NavigationLink(value: Ziel.mitwirkende(albumId: aid, trackId: zustand.titelInfo?.trackId,
+                                                       titel: satzDesLaufenden)) {
+                    Text("Alle Mitwirkenden (\(leute.count)) ›")
+                }
+                .buttonStyle(VerweisStil(groesse: 26, neutral: true))
+                .padding(.leading, -16)
+            }
+        } else if let zeile = mitwirkendenZeile {
+            Text(zeile).font(Schrift.text(24)).foregroundStyle(Farben.leise).lineLimit(1).padding(.top, 10)
+        }
+    }
+
+    /// Erster Albumtext (kein Künstlertext, keine Besetzungsliste).
+    private var albumtextAuszug: String? {
+        (inhalt.eigene ?? []).first { $0.liste == nil && $0.textart != "kuenstler" && $0.textart != "diskografie"
+            && !$0.text.isEmpty }?.text
+    }
+
+    @ViewBuilder
+    private var albumtextBlock: some View {
+        if let text = albumtextAuszug {
+            Text("Aus dem Albumtext").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
+                .foregroundStyle(Farben.leise).padding(.top, 14)
+            Text(text.replacingOccurrences(of: "\n\n", with: " "))
+                .font(Schrift.titel(28, .regular)).foregroundStyle(Farben.text)
+                .lineSpacing(6).lineLimit(3)
         }
     }
 
@@ -181,30 +241,16 @@ struct JetztAnsicht: View {
         }
     }
 
-    private var plaketten: some View {
-        HStack(spacing: 14) {
-            if let q = inhalt.qualitaet { Plakette(text: q) }
-            if let bp = inhalt.bitperfekt, let text = bp.text {
-                Plakette(text: text, art: bp.stand == "bitperfekt" ? .akzent : .rahmen)
-            }
-            if let dr = inhalt.dr, let wert = dr.dr {
-                Plakette(text: "Album-DR \(wert)", art: .akzent)
-            }
-        }
-    }
-
     private var wege: some View {
+        // „Mehr wie das“ kommt mit dem Radio (Phase 3) – ein Knopf ohne
+        // Funktion wäre schlechter als keiner.
         HStack(spacing: 18) {
-            if !(inhalt.tracks ?? inhalt.zuletzt?.tracks ?? []).isEmpty {
-                Button("Titel") { titelOffen = true }
-                    .buttonStyle(PillenStil())
-            }
-            if let id = inhalt.albumId ?? inhalt.zuletzt?.albumId {
-                NavigationLink(value: Ziel.album(id)) { Text("Zum Album") }
-                    .buttonStyle(PillenStil())
-            }
             if hatTexte {
-                Button("Albumtext") { texteOffen = true }
+                Button("Albumtext lesen") { texteOffen = true }
+                    .buttonStyle(PillenStil())
+            }
+            if !(inhalt.tracks ?? inhalt.zuletzt?.tracks ?? []).isEmpty {
+                Button("Titelliste") { titelOffen = true }
                     .buttonStyle(PillenStil())
             }
         }
@@ -290,12 +336,6 @@ struct JetztAnsicht: View {
     private var anzeigeAlbum: String { inhalt.album ?? inhalt.zuletzt?.album ?? "—" }
     private var anzeigeArtist: String? { inhalt.artist ?? inhalt.zuletzt?.artist }
 
-    private var zustandsWort: String {
-        if inhalt.gestoppt { return "Gestoppt" }
-        if inhalt.pausiert { return "Pause" }
-        return "Spielt"
-    }
-
     /// „Dirigent: …" usw. – nur, was der Server zum Titel mitgibt.
     private var mitwirkendenZeile: String? {
         guard let leute = inhalt.mitwirkende, !leute.isEmpty else { return nil }
@@ -316,21 +356,6 @@ struct JetztAnsicht: View {
         return inhalt.titel ?? inhalt.zuletzt?.titel ?? "—"
     }
 
-    /// „Titel 2 · Komposition: …". Leere Werte erzeugen keine Beschriftung,
-    /// die Tracknummer ohne führende Nullen.
-    private var unterzeile: String? {
-        var teile: [String] = []
-        if let nr = inhalt.tracknummer?.trimmingCharacters(in: .whitespaces), !nr.isEmpty {
-            teile.append("Titel \(Int(nr).map(String.init) ?? nr)")
-        }
-        if let i = inhalt.interpret?.trimmingCharacters(in: .whitespaces), !i.isEmpty, i != inhalt.artist {
-            teile.append(i)
-        }
-        if let k = inhalt.komponist?.trimmingCharacters(in: .whitespaces), !k.isEmpty {
-            teile.append("Komposition: \(k)")
-        }
-        return teile.isEmpty ? nil : teile.joined(separator: " · ")
-    }
 }
 
 /// Lautstärkezahl als Knopf: ohne Fläche, beim Fokus Akzentkreis.

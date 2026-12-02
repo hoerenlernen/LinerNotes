@@ -183,6 +183,8 @@ struct Initialen: View {
 struct Fortschritt: View {
     var position: Double
     var dauer: Double?
+    /// Mittig unter dem Balken (Es läuft: Format · bitperfekt · DR).
+    var mitte: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -197,6 +199,7 @@ struct Fortschritt: View {
             HStack {
                 Text(zeitText(position))
                 Spacer()
+                if let mitte, !mitte.isEmpty { Text(mitte).lineLimit(1); Spacer() }
                 if let dauer, dauer > 0 { Text(zeitText(dauer)) }
             }
             .font(Schrift.text(22).monospacedDigit())
@@ -319,12 +322,14 @@ struct ZeilenStil: ButtonStyle {
 /// Textverweis (Künstlername ›): Akzentfarbe, beim Fokus unterlegt.
 struct VerweisStil: ButtonStyle {
     var groesse: CGFloat = 34
+    /// Textfarbe statt Akzent (Album-Zeile und Mitwirkende in „Es läuft“).
+    var neutral = false
     @Environment(\.isFocused) private var fokussiert: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Schrift.text(groesse, .semibold))
-            .foregroundStyle(fokussiert ? Farben.aufAkzent : Farben.akzent)
+            .font(Schrift.text(groesse, neutral ? .regular : .semibold))
+            .foregroundStyle(fokussiert ? Farben.aufAkzent : (neutral ? Farben.text : Farben.akzent))
             .padding(.horizontal, 16).padding(.vertical, 6)
             .background(Capsule().fill(fokussiert ? Farben.akzent : .clear))
             .scaleEffect(fokussiert ? 1.05 : 1)

@@ -1593,6 +1593,19 @@ async def api_album_mitwirkende(album_id: int, track_id: int = None):
     return JSONResponse(erg)
 
 
+@app.get("/api/titel")
+async def api_titel(pfad: str = ""):
+    """Laufender Titel für „Es läuft“: Position im Album („Titel 3 von 9“)
+    und Mitwirkende mit IDs (zur Musikerseite). Pfad nur als Schlüssel in
+    liner.db, wie aktueller_pfad in /api/now."""
+    if not pfad or len(pfad) > 1024:
+        return JSONResponse({"ok": False, "grund": "pfad angeben."}, status_code=400)
+    erg = await asyncio.to_thread(_katalog_lesen, katalog_mod.titel_info, pfad)
+    if erg is None:
+        return JSONResponse({"ok": False, "grund": "Titel nicht gefunden."}, status_code=404)
+    return JSONResponse(erg)
+
+
 @app.get("/api/ruhe")
 async def api_ruhe(pfad: str = ""):
     """Liner-Notes-Tafeln für den Ruhemodus der App (Stufe H): Mitwirkende

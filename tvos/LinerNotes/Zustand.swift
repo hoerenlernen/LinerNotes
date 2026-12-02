@@ -25,6 +25,9 @@ final class Zustand: ObservableObject {
     @Published var verbunden = false
     @Published var meldung: String?
     @Published var lautstaerke: Lautstaerke?
+    /// Zum laufenden Titel: Position im Album, Mitwirkende mit IDs.
+    @Published private(set) var titelInfo: TitelInfo?
+    private var titelInfoFuer: String?
     /// Raumname des Linn für „Spielt auf …“ (nil: Zeile entfällt).
     @Published var raum: String?
     @Published var steuerungAn = false
@@ -168,6 +171,22 @@ final class Zustand: ObservableObject {
         standRef = (z?.positionS ?? 0, Date())
         position = z?.positionS ?? 0
         bildschirmPflegen(stand)
+        titelInfoLaden()
+    }
+
+    /// Einmal je Titel; ohne Index-Treffer bleibt sie leer.
+    private func titelInfoLaden() {
+        let pfad = jetzt.aktuellerPfad ?? ""
+        guard pfad != titelInfoFuer else { return }
+        titelInfoFuer = pfad
+        guard !pfad.isEmpty else { titelInfo = nil; return }
+        Task { [weak self] in
+            guard let self else { return }
+            let t = try? await self.client.hole("api/titel", TitelInfo.self,
+                                                abfrage: [URLQueryItem(name: "pfad", value: pfad)])
+            guard self.titelInfoFuer == pfad else { return }
+            self.titelInfo = t
+        }
     }
 
     func allesLaden() async {

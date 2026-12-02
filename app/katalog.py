@@ -417,3 +417,26 @@ def werk(con, werk_id):
                 for g, ids in gruppen.items()]
     ausgaben.sort(key=lambda x: (not x["haupt"], x["ausgabe"]))
     return {"werk_id": z[0], "titel": z[1], "jahr": z[2], "haupt_album_id": z[3], "ausgaben": ausgaben}
+
+
+def titel_info(con, pfad):
+    """Zum laufenden Titel („Es läuft“), über den Dateipfad als Schlüssel in
+    liner.db (kein Dateizugriff): Position im Album und die Mitwirkenden des
+    Titels mit IDs (Rolle + Name, geordnet Musik vor Komposition vor
+    Produktion). None, wenn der Pfad nicht im Index steht."""
+    if not pfad or not isinstance(pfad, str):
+        return None
+    r = con.execute("SELECT id, album_id, disc, nr FROM track WHERE pfad = ?", (pfad,)).fetchone()
+    if not r:
+        return None
+    tid, aid, disc, nr = r
+    reihe = [x[0] for x in con.execute(
+        "SELECT id FROM track WHERE album_id = ? ORDER BY coalesce(disc, 1), nr, pfad", (aid,))]
+    import mitwirkende
+    leute = []
+    for g in mitwirkende.liste(con, [tid]):
+        for p in g["personen"]:
+            leute.append({"id": p["id"], "name": p["name"], "rolle": " · ".join(p["rollen"][:2]),
+                          "gruppe": g["gruppe"]})
+    return {"track_id": tid, "album_id": aid, "position": reihe.index(tid) + 1 if tid in reihe else None,
+            "anzahl": len(reihe), "mitwirkende": leute}

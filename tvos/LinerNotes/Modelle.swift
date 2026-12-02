@@ -1150,3 +1150,25 @@ struct RuheAntwort: Decodable {
         case albumId = "album_id"
     }
 }
+
+// MARK: - Laufender Titel (Es läuft neu)
+
+struct TitelPerson: Decodable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var rolle: String
+}
+
+/// GET /api/titel?pfad=…: Position im Album und Mitwirkende mit IDs.
+struct TitelInfo: Decodable {
+    var trackId: Int?
+    var albumId: Int?
+    var position: Int?
+    var anzahl: Int?
+    var mitwirkende: [TitelPerson]
+    enum CodingKeys: String, CodingKey {
+        case position, anzahl, mitwirkende
+        case trackId = "track_id"
+        case albumId = "album_id"
+    }
+}

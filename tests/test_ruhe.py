@@ -107,6 +107,19 @@ class Tafeln(Basis):
         self.assertEqual((m["kopf"], m["text"]), ("Am Bass", "In deiner Bibliothek nur auf diesem Album."))
 
 
+class TitelInfo(Tafeln):
+    def test_position_und_mitwirkende(self):
+        import katalog
+        t = katalog.titel_info(self.con, "Scaggs - Out/01.flac")
+        self.assertEqual((t["position"], t["anzahl"]), (1, 2))
+        self.assertEqual([(m["name"], m["rolle"]) for m in t["mitwirkende"]],
+                         [("Boz Scaggs", "Gesang"), ("Jim Keltner", "Schlagzeug")])
+        self.assertTrue(all(isinstance(m["id"], int) for m in t["mitwirkende"]))
+        self.assertEqual(katalog.titel_info(self.con, "Scaggs - Out/02.flac")["mitwirkende"], [])
+        for p in ["../Scaggs - Out/01.flac", "/etc/passwd", ""]:
+            self.assertIsNone(katalog.titel_info(self.con, p))
+
+
 class Rollen(Basis):
     def test_satz_je_rolle(self):
         # Ausgedachte Personen und Alben.
