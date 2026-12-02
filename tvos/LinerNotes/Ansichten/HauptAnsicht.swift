@@ -40,19 +40,19 @@ struct HauptAnsicht: View {
                 // (TV-Test 30.11.: Zauberflöte über Wilson Pickett).
                 // Mini-Steuerleiste auf allen Reitern außer diesem (volle Bedienung).
                 Stapel(reiter: 0, zuruecksetzen: [zustand.jetzt.albumId ?? 0, zustand.gestartet]) { JetztAnsicht() }
-                    .tabItem { Text("Es läuft") }.tag(0)
+                    .tabItem { Text("Now Playing") }.tag(0)
                 Stapel(reiter: 1) { EntdeckenAnsicht() }.steuerleiste()
-                    .tabItem { Text("Entdecken") }.tag(1)
+                    .tabItem { Text("Discover") }.tag(1)
                 Stapel(reiter: 2) { KuenstlerListeAnsicht() }.steuerleiste()
-                    .tabItem { Text("Künstler") }.tag(2)
+                    .tabItem { Text("Artists") }.tag(2)
                 Stapel(reiter: 3) { AlbenAnsicht() }.steuerleiste()
-                    .tabItem { Text("Alben") }.tag(3)
+                    .tabItem { Text("Albums") }.tag(3)
                 Stapel(reiter: 4) { SucheAnsicht() }.steuerleiste()
-                    .tabItem { Text("Suchen") }.tag(4)
+                    .tabItem { Text("Search") }.tag(4)
                 Stapel(reiter: 5) { MerklisteAnsicht() }.steuerleiste()
-                    .tabItem { Text("Gemerkt") }.tag(5)
+                    .tabItem { Text("Saved") }.tag(5)
                 EinstellungenAnsicht().steuerleiste()
-                    .tabItem { Text("Einstellungen") }.tag(6)
+                    .tabItem { Text("Settings") }.tag(6)
             }
             .tint(Farben.akzent)
 
@@ -75,7 +75,7 @@ struct HauptAnsicht: View {
                 VStack {
                     Spacer()
                     HStack {
-                        Hinweisleiste(text: "Keine Verbindung zum Server – neuer Versuch läuft",
+                        Hinweisleiste(text: String(localized: "No connection to the server – retrying"),
                                       farbe: Farben.orange)
                             .padding(.leading, 80).padding(.bottom, 50)
                         Spacer()
@@ -100,7 +100,7 @@ struct HauptAnsicht: View {
             if let h = UserDefaults.standard.string(forKey: "hinzu"), h.hasPrefix("album:"),
                let id = Int(h.dropFirst(6)) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    zustand.zuPlaylist(HinzuAuftrag(titel: "Ganzes Album", unter: nil, albumId: id))
+                    zustand.zuPlaylist(HinzuAuftrag(titel: String(localized: "Whole Album"), unter: nil, albumId: id))
                 }
             }
         }

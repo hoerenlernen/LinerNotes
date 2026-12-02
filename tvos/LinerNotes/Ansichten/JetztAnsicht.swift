@@ -84,11 +84,11 @@ struct JetztAnsicht: View {
 
     private var ruheBild: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Nichts läuft.")
+            Text("Nothing is playing.")
                 .font(Schrift.titel(64, .bold))
                 .foregroundStyle(Farben.titel)
             if let quelle = inhalt.quelle?.name {
-                Text("Quelle: \(quelle)")
+                Text("Source: \(quelle)")
                     .font(Schrift.text(30))
                     .foregroundStyle(Farben.leise)
             }
@@ -148,7 +148,7 @@ struct JetztAnsicht: View {
         let jahr = (inhalt.jahr ?? "").prefix(4)
         let pos: String? = {
             guard let t = zustand.titelInfo, let p = t.position, let n = t.anzahl, n > 1 else { return nil }
-            return String(localized: "Titel \(p) von \(n)")
+            return String(localized: "Track \(p) of \(n)")
         }()
         let teile = [anzeigeAlbum, jahr.isEmpty ? nil : String(jahr), pos].compactMap { $0 }
         if let id = inhalt.albumId ?? inhalt.zuletzt?.albumId {
@@ -166,7 +166,7 @@ struct JetztAnsicht: View {
     private var formatZeile: String? {
         var teile: [String] = []
         if let q = inhalt.qualitaet, !q.isEmpty { teile.append(q) }
-        if inhalt.bitperfekt?.stand == "bitperfekt" { teile.append(String(localized: "bitperfekt")) }
+        if inhalt.bitperfekt?.stand == String(localized: "bit-perfect") { teile.append(String(localized: "bit-perfect")) }
         if let dr = inhalt.dr?.dr { teile.append("DR \(dr)") }
         return teile.isEmpty ? nil : teile.joined(separator: " · ")
     }
@@ -178,7 +178,7 @@ struct JetztAnsicht: View {
     private var mitwirkendeBlock: some View {
         let leute = zustand.titelInfo?.mitwirkende ?? []
         if !leute.isEmpty {
-            Text("Mitwirkende").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
+            Text("Credits").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
                 .foregroundStyle(Farben.leise).padding(.top, 14)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 40, alignment: .leading),
                                 GridItem(.flexible(), spacing: 40, alignment: .leading)],
@@ -197,7 +197,7 @@ struct JetztAnsicht: View {
             if leute.count > 4, let aid = inhalt.albumId {
                 NavigationLink(value: Ziel.mitwirkende(albumId: aid, trackId: zustand.titelInfo?.trackId,
                                                        titel: satzDesLaufenden)) {
-                    Text("Alle Mitwirkenden (\(leute.count)) ›")
+                    Text("All Credits (\(leute.count)) ›")
                 }
                 .buttonStyle(VerweisStil(groesse: 26, neutral: true))
                 .padding(.leading, -16)
@@ -216,7 +216,7 @@ struct JetztAnsicht: View {
     @ViewBuilder
     private var albumtextBlock: some View {
         if let text = albumtextAuszug {
-            Text("Aus dem Albumtext").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
+            Text("From the Album Notes").font(Schrift.text(20, .semibold)).tracking(2).textCase(.uppercase)
                 .foregroundStyle(Farben.leise).padding(.top, 14)
             Text(text.replacingOccurrences(of: "\n\n", with: " "))
                 .font(Schrift.titel(28, .regular)).foregroundStyle(Farben.text)
@@ -246,11 +246,11 @@ struct JetztAnsicht: View {
         // Funktion wäre schlechter als keiner.
         HStack(spacing: 18) {
             if hatTexte {
-                Button("Albumtext lesen") { texteOffen = true }
+                Button("Read Album Notes") { texteOffen = true }
                     .buttonStyle(PillenStil())
             }
             if !(inhalt.tracks ?? inhalt.zuletzt?.tracks ?? []).isEmpty {
-                Button("Titelliste") { titelOffen = true }
+                Button("Track List") { titelOffen = true }
                     .buttonStyle(PillenStil())
             }
         }
@@ -262,18 +262,18 @@ struct JetztAnsicht: View {
         // Passt genau unter das 640er Cover (Entwurf: Transport links,
         // Lautstärke und Herz rechts).
         HStack(spacing: 18) {
-            symbol("backward.end.fill", "Vorheriger Titel", kante: 80, gedaempft: !zustand.kannZurueck) { zustand.zurueck() }
+            symbol("backward.end.fill", String(localized: "Previous Track"), kante: 80, gedaempft: !zustand.kannZurueck) { zustand.zurueck() }
             Button { zustand.umschalten() } label: {
                 Image(systemName: inhalt.spieltAb ? "pause.fill" : "play.fill")
                     .font(.system(size: 44))
             }
             .buttonStyle(ZeichenStil(haupt: true, kante: 104))
-            .accessibilityLabel(inhalt.spieltAb ? "Pause" : "Wiedergabe")
-            symbol("forward.end.fill", "Nächster Titel", kante: 80, gedaempft: !zustand.kannWeiter) { zustand.weiter() }
+            .accessibilityLabel(inhalt.spieltAb ? String(localized: "Pause") : String(localized: "Play"))
+            symbol("forward.end.fill", String(localized: "Next Track"), kante: 80, gedaempft: !zustand.kannWeiter) { zustand.weiter() }
 
             Spacer(minLength: 8)
 
-            symbol("minus", "Leiser", kante: 64) { zustand.leiser() }
+            symbol("minus", String(localized: "Volume Down"), kante: 64) { zustand.leiser() }
             // Druck auf die Zahl schaltet stumm (und zurück). Stumm zeigt
             // den durchgestrichenen Lautsprecher, auch wenn Roon stumm schaltete.
             Button { zustand.stumm() } label: {
@@ -287,10 +287,10 @@ struct JetztAnsicht: View {
                 .foregroundStyle(stumm ? Farben.orange : Farben.text)
             }
             .buttonStyle(ZahlStil())
-            .accessibilityLabel(stumm ? "Ton an" : "Stumm")
-            symbol("plus", "Lauter", kante: 64) { zustand.lauter() }
+            .accessibilityLabel(stumm ? String(localized: "Unmute") : String(localized: "Mute"))
+            symbol("plus", String(localized: "Volume Up"), kante: 64) { zustand.lauter() }
             symbol(zustand.laufenderGemerkt ? "heart.fill" : "heart",
-                   zustand.laufenderGemerkt ? "Nicht mehr merken" : "Merken", kante: 64) {
+                   zustand.laufenderGemerkt ? String(localized: "Remove from Favourites") : String(localized: "Add to Favourites"), kante: 64) {
                 zustand.merkenUmschalten()
             }
         }

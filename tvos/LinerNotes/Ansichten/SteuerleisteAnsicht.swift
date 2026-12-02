@@ -72,32 +72,32 @@ struct SteuerleisteAnsicht: View {
             .frame(width: 520, alignment: .leading)
 
             HStack(spacing: 22) {
-                knopf("backward.end.fill", "Zurück", gedaempft: !zustand.kannZurueck) { zustand.zurueck() }
+                knopf("backward.end.fill", String(localized: "Previous"), gedaempft: !zustand.kannZurueck) { zustand.zurueck() }
                 Button { zustand.umschalten() } label: {
                     Image(systemName: inhalt.spieltAb ? "pause.fill" : "play.fill").font(.system(size: 38))
                 }
                 .buttonStyle(ZeichenStil(haupt: true, kante: 100))
-                .accessibilityLabel(inhalt.spieltAb ? "Pause" : "Wiedergabe")
-                knopf("forward.end.fill", "Weiter", gedaempft: !zustand.kannWeiter) { zustand.weiter() }
+                .accessibilityLabel(inhalt.spieltAb ? String(localized: "Pause") : String(localized: "Play"))
+                knopf("forward.end.fill", String(localized: "Next"), gedaempft: !zustand.kannWeiter) { zustand.weiter() }
             }
             .frame(maxWidth: .infinity)
 
             HStack(spacing: 16) {
-                knopf("minus", "Leiser") { zustand.leiser() }
+                knopf("minus", String(localized: "Volume Down")) { zustand.leiser() }
                 VStack(spacing: 2) {
                     Text(lautstaerkeText).font(Schrift.text(36, .bold).monospacedDigit())
                         .foregroundStyle(stumm ? Farben.orange : Farben.titel)
-                    Text("Lautstärke").font(Schrift.text(18)).foregroundStyle(Farben.leise)
+                    Text("Volume").font(Schrift.text(18)).foregroundStyle(Farben.leise)
                 }
                 .frame(width: 110)
                 .accessibilityElement(children: .combine)
-                knopf("plus", "Lauter") { zustand.lauter() }
+                knopf("plus", String(localized: "Volume Up")) { zustand.lauter() }
             }
 
             if let raum = zustand.raum {
                 Rectangle().fill(Farben.linie).frame(width: 1, height: 80)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Spielt auf").font(Schrift.text(18)).foregroundStyle(Farben.leise)
+                    Text("Plays On").font(Schrift.text(18)).foregroundStyle(Farben.leise)
                     Text(raum).font(Schrift.text(24, .semibold)).foregroundStyle(Farben.titel).lineLimit(1)
                 }
                 .fixedSize()

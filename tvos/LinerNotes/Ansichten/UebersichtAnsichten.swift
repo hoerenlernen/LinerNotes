@@ -70,7 +70,7 @@ struct GenreKachel: View {
                         .font(Schrift.titel(34))
                         .foregroundStyle(Farben.titel)
                         .lineLimit(2).minimumScaleFactor(0.7)
-                    Text(kachel.alben == 1 ? "1 Album" : "\(kachel.alben) Alben")
+                    Text(kachel.alben == 1 ? String(localized: "1 album") : String(localized: "\(kachel.alben) albums"))
                         .font(Schrift.text(22))
                         .foregroundStyle(Farben.leise)
                 }
@@ -142,16 +142,16 @@ struct AlbenAnsicht: View {
         var id: String { rawValue }
         var name: String {
             switch self {
-            case .interpretAuf: return "Interpret A–Z"
-            case .interpretAb:  return "Interpret Z–A"
-            case .titelAuf:     return "Albumtitel A–Z"
-            case .titelAb:      return "Albumtitel Z–A"
-            case .jahrAlt:      return "Erscheinungsjahr: älteste"
-            case .jahrNeu:      return "Erscheinungsjahr: neueste"
-            case .zuletzt:      return "Zuletzt gehört"
-            case .haeufig:      return "Am häufigsten gehört"
-            case .dr:           return "Dynamik (DR)"
-            case .zufaellig:    return "Zufällig"
+            case .interpretAuf: return String(localized: "Artist A–Z")
+            case .interpretAb:  return String(localized: "Artist Z–A")
+            case .titelAuf:     return String(localized: "Album Title A–Z")
+            case .titelAb:      return String(localized: "Album Title Z–A")
+            case .jahrAlt:      return String(localized: "Release Year: Oldest")
+            case .jahrNeu:      return String(localized: "Release Year: Newest")
+            case .zuletzt:      return String(localized: "Recently Played")
+            case .haeufig:      return String(localized: "Most Played")
+            case .dr:           return String(localized: "Dynamic Range (DR)")
+            case .zufaellig:    return String(localized: "Shuffle")
             }
         }
         var server: (String, String) {
@@ -184,10 +184,10 @@ struct AlbenAnsicht: View {
             if let genre { teile.append(genre) }
             if let jahrzehnt { teile.append(String(jahrzehnt) + "er") }
             if let typ { teile.append(AlbenAnsicht.typName(typ)) }
-            if nieGehoert { teile.append("nie gehört") }
+            if nieGehoert { teile.append(String(localized: "never played")) }
             if gemerkt { teile.append("gemerkt") }
-            if einzeln { teile.append("Ausgaben einzeln") }
-            return teile.isEmpty ? "alle" : teile.joined(separator: " · ")
+            if einzeln { teile.append(String(localized: "editions separately")) }
+            return teile.isEmpty ? String(localized: "all") : teile.joined(separator: " · ")
         }
 
         var abfrage: [URLQueryItem] {
@@ -202,14 +202,20 @@ struct AlbenAnsicht: View {
         }
     }
 
+    /// „1970er“ / „1970s“ – Jahrzehnt nach Systemsprache.
+    static func jahrzehnt(_ j: Int?) -> String {
+        let zahl = String(j ?? 0)
+        return String(localized: "\(zahl)s", comment: "Decade, e.g. 1970s")
+    }
+
     static func typName(_ typ: String) -> String {
         switch typ {
-        case "studio": return "Studioalben"
-        case "live": return "Live"
-        case "compilation": return "Compilations"
-        case "ep_single": return "EPs und Singles"
-        case "soundtrack": return "Soundtracks"
-        default: return "Sonstiges"
+        case "studio": return String(localized: "Studio Albums")
+        case "live": return String(localized: "Live")
+        case "compilation": return String(localized: "Compilations")
+        case "ep_single": return String(localized: "EPs and Singles")
+        case "soundtrack": return String(localized: "Soundtracks")
+        default: return String(localized: "Other")
         }
     }
 
@@ -229,7 +235,7 @@ struct AlbenAnsicht: View {
                     VStack(alignment: .leading, spacing: 26) {
                         kopf.id("oben")
                         if eintraege.isEmpty && !laedt {
-                            Text("Keine Alben für diese Auswahl.")
+                            Text("No albums for this selection.")
                                 .font(Schrift.text(28)).foregroundStyle(Farben.leise)
                         }
                         raster
@@ -253,8 +259,8 @@ struct AlbenAnsicht: View {
     private var kopf: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Alben").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
-                Text(gesamt == 1 ? "1 Album" : "\(gesamt) Alben")
+                Text("Albums").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
+                Text(gesamt == 1 ? String(localized: "1 album") : String(localized: "\(gesamt) albums"))
                     .font(Schrift.text(24)).foregroundStyle(Farben.leise)
             }
             Spacer()
@@ -266,7 +272,7 @@ struct AlbenAnsicht: View {
                             if s == sortierung { Label(s.name, systemImage: "checkmark") } else { Text(s.name) }
                         }
                     }
-                } label: { Text("Sortieren: \(sortierung.name) ▾") }
+                } label: { Text("Sort: \(sortierung.name) ▾") }
                 .buttonStyle(PillenStil(klein: true))
             }
             .padding(.trailing, 20)
@@ -276,28 +282,28 @@ struct AlbenAnsicht: View {
 
     private var fokusMenue: some View {
         Menu {
-            Button("Alle") { fokus = Fokus(einzeln: fokus.einzeln) }
+            Button("All") { fokus = Fokus(einzeln: fokus.einzeln) }
             if let f = facetten {
                 Menu("Genre") {
                     ForEach(f.genres.prefix(40), id: \.self) { g in
                         Button("\(g.genre ?? "") (\(g.alben))") { fokus.genre = g.genre }
                     }
                 }
-                Menu("Jahrzehnt") {
+                Menu("Decade") {
                     ForEach(f.jahrzehnte, id: \.self) { j in
-                        Button("\(String(j.jahrzehnt ?? 0))er (\(j.alben))") { fokus.jahrzehnt = j.jahrzehnt }
+                        Button("\(Self.jahrzehnt(j.jahrzehnt)) (\(j.alben))") { fokus.jahrzehnt = j.jahrzehnt }
                     }
                 }
-                Menu("Typ") {
+                Menu("Type") {
                     ForEach(f.typen, id: \.self) { t in
                         Button("\(AlbenAnsicht.typName(t.typ ?? "")) (\(t.alben))") { fokus.typ = t.typ }
                     }
                 }
             }
-            Button(fokus.nieGehoert ? "✓ Nie gehört" : "Nie gehört") { fokus.nieGehoert.toggle() }
-            Button(fokus.gemerkt ? "✓ Gemerkt" : "Gemerkt") { fokus.gemerkt.toggle() }
-            Button(fokus.einzeln ? "✓ Ausgaben einzeln" : "Ausgaben einzeln") { fokus.einzeln.toggle() }
-        } label: { Text("Fokus: \(fokus.name)") }
+            Button(fokus.nieGehoert ? String(localized: "✓ Never Played") : String(localized: "Never Played")) { fokus.nieGehoert.toggle() }
+            Button(fokus.gemerkt ? String(localized: "✓ Saved") : String(localized: "Saved")) { fokus.gemerkt.toggle() }
+            Button(fokus.einzeln ? String(localized: "✓ Editions Separately") : String(localized: "editions separately")) { fokus.einzeln.toggle() }
+        } label: { Text("Filter: \(fokus.name)") }
         .buttonStyle(PillenStil(klein: true))
     }
 
@@ -373,10 +379,10 @@ struct EntdeckenAnsicht: View {
             VStack(alignment: .leading, spacing: 52) {
                 Text(gruss).font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
                 if let d = daten {
-                    werkReihe("Zuletzt gehört", "weiter, wo du aufgehört hast", d.weiterhoeren,
-                              leer: "Noch nichts gehört – sobald Hördaten da sind, steht hier, wo du weitermachen kannst.")
-                    werkReihe("Neu hinzugefügt", nil, d.neuHinzugefuegt ?? [],
-                              leer: "Neue Alben erscheinen hier nach dem nächsten Import.")
+                    werkReihe(String(localized: "Recently Played"), String(localized: "pick up where you left off"), d.weiterhoeren,
+                              leer: String(localized: "Nothing played yet – once listening data is available, this shows where to continue."))
+                    werkReihe(String(localized: "Recently Added"), nil, d.neuHinzugefuegt ?? [],
+                              leer: String(localized: "New albums appear here after the next import."))
                     spaeterReihe(d.spaeter)
                     if haeufigZeigen { wocheReihe(d.woche) }
                     PlaylistenReihe(leerHinweis: true)
@@ -400,7 +406,7 @@ struct EntdeckenAnsicht: View {
 
     private var gruss: String {
         let h = Calendar.current.component(.hour, from: Date())
-        return h < 11 ? "Guten Morgen" : (h < 18 ? "Guten Tag" : "Guten Abend")
+        return h < 11 ? String(localized: "Good Morning") : (h < 18 ? String(localized: "Good Afternoon") : String(localized: "Good Evening"))
     }
 
     private func kopf(_ titel: String, _ quelle: String?) -> some View {
@@ -441,9 +447,9 @@ struct EntdeckenAnsicht: View {
     private func spaeterReihe(_ teil: MerkTeil?) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
-                kopf("Später hören", nil)
+                kopf(String(localized: "Listen Later"), nil)
                 if let t = teil, !t.leer {
-                    Button("Alle ›") { zustand.reiter = 5 }.buttonStyle(VerweisStil(groesse: 22))
+                    Button("All ›") { zustand.reiter = 5 }.buttonStyle(VerweisStil(groesse: 22))
                 }
             }
             if let t = teil, !t.leer {
@@ -457,8 +463,8 @@ struct EntdeckenAnsicht: View {
                 }
                 .padding(.horizontal, -8)
             } else {
-                hinweis("Noch nichts vorgemerkt. Bei einem Album, Künstler oder Titel lange drücken → „Später hören“. "
-                        + "Alles Vorgemerkte steht auch unter Gemerkt.", symbol: "bookmark")
+                hinweis(String(localized: "Nothing saved yet. Press and hold an album, artist or track → “Listen Later”. ")
+                        + String(localized: "Everything saved for later is also under Saved."), symbol: "bookmark")
             }
         }
         .focusSection()
@@ -467,11 +473,11 @@ struct EntdeckenAnsicht: View {
     @ViewBuilder
     private func wocheReihe(_ w: Woche?) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            kopf("Deine Woche", "aus deinem Hörverlauf, letzte 7 Tage")
+            kopf(String(localized: "Your Week"), String(localized: "from your listening history, last 7 days"))
             if let w, !w.kuenstler.isEmpty || !w.alben.isEmpty {
                 HStack(alignment: .top, spacing: 80) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Künstler").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                        Text("Artists").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
                         ForEach(w.kuenstler, id: \.schluessel) { k in
                             NavigationLink(value: Ziel.kuenstler(k.id ?? 0)) {
                                 HStack(spacing: 18) {
@@ -488,7 +494,7 @@ struct EntdeckenAnsicht: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Alben").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                        Text("Albums").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
                         ForEach(w.alben, id: \.schluessel) { a in
                             NavigationLink(value: Ziel.album(a.albumId ?? 0)) {
                                 HStack(spacing: 18) {
@@ -509,7 +515,7 @@ struct EntdeckenAnsicht: View {
                     }
                 }
             } else {
-                hinweis("In den letzten 7 Tagen nichts gehört – oder die Hördaten sind noch nicht abgeglichen (nachts).",
+                hinweis(String(localized: "Nothing played in the last 7 days – or the listening data has not been synced yet (nightly)."),
                         symbol: "clock")
             }
         }
@@ -518,13 +524,13 @@ struct EntdeckenAnsicht: View {
 
     private func minuten(_ s: Int) -> String {
         let m = Int((Double(s) / 60).rounded())
-        return m >= 60 ? "\(m / 60) Std. \(m % 60) Min" : "\(m) Min"
+        return m >= 60 ? String(localized: "\(m / 60) h \(m % 60) min") : String(localized: "\(m) min")
     }
 
     @ViewBuilder
     private func genreReihe(_ g: [Kachel]) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            Abschnitt(titel: "Genres")
+            Abschnitt(titel: String(localized: "Genres"))
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 40) {
                     ForEach(g) { GenreKachel(kachel: $0) }
@@ -539,12 +545,12 @@ struct EntdeckenAnsicht: View {
     @ViewBuilder
     private func jahrzehntReihe(_ j: [Kachel]) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            Abschnitt(titel: "Jahrzehnte")
+            Abschnitt(titel: String(localized: "Decades"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 24) {
                     ForEach(j) { x in
                         NavigationLink(value: Ziel.jahrzehnt(x.jahrzehnt ?? 0)) {
-                            Text(verbatim: "\(String(x.jahrzehnt ?? 0))er")
+                            Text(verbatim: AlbenAnsicht.jahrzehnt(x.jahrzehnt))
                         }
                         .buttonStyle(PillenStil())
                     }
@@ -589,7 +595,7 @@ struct TitelKarte: View {
             VStack(alignment: .leading, spacing: 10) {
                 CoverBild(url: zustand.cover(t.albumId, groesse: 300), kante: 240, ecke: 12)
                     .overlay(alignment: .bottomLeading) {
-                        Text("Titel").font(Schrift.text(18, .semibold)).foregroundStyle(Farben.aufAkzent)
+                        Text("Track").font(Schrift.text(18, .semibold)).foregroundStyle(Farben.aufAkzent)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Capsule().fill(Farben.akzent)).padding(10)
                     }
@@ -602,12 +608,12 @@ struct TitelKarte: View {
         .buttonStyle(KartenStil())
         .contextMenu {
             if zustand.steuerungAn {
-                Button("Jetzt abspielen") { spielen(.ersetzen) }
-                Button("Als Nächstes") { spielen(.alsNaechstes) }
-                Button("Anhängen") { spielen(.anhaengen) }
+                Button("Play Now") { spielen(.ersetzen) }
+                Button("Play Next") { spielen(.alsNaechstes) }
+                Button("Add to Queue") { spielen(.anhaengen) }
             }
             MerkMenue(art: .titel(pfad: t.pfad))
-            if let a = t.albumId { Button("Zum Album") { zustand.zeige(.album(a)) } }
+            if let a = t.albumId { Button("Go to Album") { zustand.zeige(.album(a)) } }
         }
     }
 
@@ -633,19 +639,19 @@ struct GenreAnsicht: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(genre != nil ? "Entdecken › Genres" : "Entdecken › Jahrzehnte")
+                    Text(genre != nil ? String(localized: "Discover › Genres") : String(localized: "Discover › Decades"))
                         .font(Schrift.text(24)).foregroundStyle(Farben.leise)
-                    Text(verbatim: genre ?? "\(String(jahrzehnt ?? 0))er")
+                    Text(verbatim: genre ?? AlbenAnsicht.jahrzehnt(jahrzehnt))
                         .font(Schrift.titel(80)).foregroundStyle(Farben.titel)
-                    Text(gesamt == 1 ? "1 Album" : "\(gesamt) Alben")
+                    Text(gesamt == 1 ? String(localized: "1 album") : String(localized: "\(gesamt) albums"))
                         .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                 }
                 if genre != nil && jahrzehnte.count > 1 {
                     HStack(spacing: 16) {
-                        Text("Fokus").font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                        Text("Filter").font(Schrift.text(24)).foregroundStyle(Farben.leise)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
-                                Button("alle") { fokusJahrzehnt = nil }
+                                Button("all") { fokusJahrzehnt = nil }
                                     .buttonStyle(PillenStil(haupt: fokusJahrzehnt == nil, klein: true))
                                 ForEach(jahrzehnte) { j in
                                     Button(String(j.jahrzehnt ?? 0) + "er") { fokusJahrzehnt = j.jahrzehnt }
@@ -700,8 +706,8 @@ struct KuenstlerListeAnsicht: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Künstler").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
-                            Text("\(gesamt) Künstler mit eigenen Alben")
+                            Text("Artists").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
+                            Text("\(gesamt) artists with their own albums")
                                 .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                         }
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(230), spacing: 40), count: 6),
@@ -742,7 +748,7 @@ struct KuenstlerListeAnsicht: View {
                 }
                 Text(k.name).font(Schrift.text(23, .semibold)).foregroundStyle(Farben.titel)
                     .lineLimit(2).multilineTextAlignment(.center).frame(width: 230)
-                Text(k.werke == 1 ? "1 Album" : "\(k.werke) Alben")
+                Text(k.werke == 1 ? String(localized: "1 album") : String(localized: "\(k.werke) albums"))
                     .font(Schrift.text(20)).foregroundStyle(Farben.leise)
             }
         }
@@ -787,11 +793,11 @@ struct WerkAnsicht: View {
                 if let s = seite {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(s.titel ?? "—").font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
-                        Text(verbatim: "\(s.ausgaben.count) Ausgaben" + (s.jahr.map { " · " + String($0) } ?? ""))
+                        Text(verbatim: String(localized: "\(s.ausgaben.count) editions") + (s.jahr.map { " · " + String($0) } ?? ""))
                             .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                     }
                     if zustand.steuerungAn {
-                        Button("Hauptausgabe abspielen") { zustand.spielen(werkId: s.werkId) }
+                        Button("Play Main Edition") { zustand.spielen(werkId: s.werkId) }
                             .buttonStyle(PillenStil(haupt: true))
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -800,7 +806,7 @@ struct WerkAnsicht: View {
                                 if let k = a.karte {
                                     VStack(alignment: .leading, spacing: 8) {
                                         AlbumKarte(karte: k, kante: 260)
-                                        Text(a.haupt ? "Hauptausgabe" : (a.albumIds.count > 1 ? "\(a.albumIds.count) Discs" : " "))
+                                        Text(a.haupt ? String(localized: "Main Edition") : (a.albumIds.count > 1 ? String(localized: "\(a.albumIds.count) discs") : " "))
                                             .font(Schrift.text(20, .semibold))
                                             .foregroundStyle(a.haupt ? Farben.akzentText : Farben.leise)
                                     }

@@ -140,7 +140,7 @@ class Rollen(Basis):
         self.assertEqual(ruhe.satzanfang("musik", "Schlagzeug")[0] % 5, "Spielte auf 5 Alben in deiner Bibliothek")
         self.assertEqual(ruhe.satzanfang("komposition", "Streicherarrangement")[0] % 2,
                          "Arrangierte auf 2 Alben in deiner Bibliothek")
-        self.assertEqual(ruhe.satzanfang("produktion", "A&R")[0] % 2, "A&R auf 2 Alben in deiner Bibliothek")
+        self.assertEqual(ruhe.satzanfang("produktion", "A&R")[0] % ("A&R", 2), "A&R auf 2 Alben in deiner Bibliothek")
 
 
 class Satz(unittest.TestCase):

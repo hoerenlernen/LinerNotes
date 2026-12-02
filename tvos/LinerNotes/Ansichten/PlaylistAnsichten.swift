@@ -49,7 +49,7 @@ struct PlaylistCollage: View {
 }
 
 func playlistZeile(_ p: PlaylistKopf) -> String {
-    var teile = [(p.titel ?? 0) == 1 ? "1 Titel" : "\(p.titel ?? 0) Titel"]
+    var teile = [(p.titel ?? 0) == 1 ? String(localized: "1 track") : String(localized: "\(p.titel ?? 0) tracks")]
     if let d = p.dauerS, d > 0 { teile.append(dauerText(d)) }
     return teile.joined(separator: " · ")
 }
@@ -57,7 +57,7 @@ func playlistZeile(_ p: PlaylistKopf) -> String {
 /// „2 Std. 14 Min." / „48 Min."
 func dauerText(_ s: Double) -> String {
     let m = Int((s / 60).rounded())
-    return m >= 60 ? "\(m / 60) Std. \(m % 60) Min." : "\(m) Min."
+    return m >= 60 ? String(localized: "\(m / 60) h \(m % 60) min") : String(localized: "\(m) min")
 }
 
 struct PlaylistKarte: View {
@@ -99,8 +99,8 @@ struct PlaylistenReihe: View {
             if let l = liste, !l.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .firstTextBaseline, spacing: 24) {
-                        Abschnitt(titel: "Deine Playlisten")
-                        NavigationLink(value: Ziel.playlisten) { Text("Alle \(l.count) ›") }
+                        Abschnitt(titel: String(localized: "Your Playlists"))
+                        NavigationLink(value: Ziel.playlisten) { Text("All \(l.count) ›") }
                             .buttonStyle(VerweisStil(groesse: 22))
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -114,8 +114,8 @@ struct PlaylistenReihe: View {
                 .focusSection()
             } else if leerHinweis, liste != nil {
                 VStack(alignment: .leading, spacing: 18) {
-                    Abschnitt(titel: "Deine Playlisten")
-                    Text("Noch keine Playlisten – „Zu Playlist hinzufügen…“ im Kontextmenü eines Titels legt eine an.")
+                    Abschnitt(titel: String(localized: "Your Playlists"))
+                    Text("No playlists yet – “Add to Playlist…” in a track’s context menu creates one.")
                         .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                         .padding(28).frame(maxWidth: 1200, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Farben.blatt))
@@ -136,15 +136,15 @@ struct NamensFeld: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             Text(titel).font(Schrift.titel(48, .bold)).foregroundStyle(Farben.titel)
-            TextField("Name der Playlist", text: $name)
+            TextField("Playlist Name", text: $name)
                 .font(Schrift.text(32))
                 .onSubmit { abschicken() }
-            Text("Name per Diktat: Mikrofontaste halten.")
+            Text("Dictate the name: hold the microphone button.")
                 .font(Schrift.text(22)).foregroundStyle(Farben.leise)
             HStack(spacing: 20) {
-                Button("Fertig") { abschicken() }.buttonStyle(PillenStil(haupt: true))
+                Button("Done") { abschicken() }.buttonStyle(PillenStil(haupt: true))
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button("Abbrechen") { schliessen() }.buttonStyle(PillenStil())
+                Button("Cancel") { schliessen() }.buttonStyle(PillenStil())
             }
         }
         .padding(80)
@@ -175,20 +175,20 @@ struct PlaylistenAnsicht: View {
             VStack(alignment: .leading, spacing: 44) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Entdecken › Deine Playlisten").font(Schrift.text(24)).foregroundStyle(Farben.leise)
-                        Text("Playlisten").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
-                        Text("\(liste?.count ?? 0) Playlisten · gespeichert in Navidrome")
+                        Text("Discover › Your Playlists").font(Schrift.text(24)).foregroundStyle(Farben.leise)
+                        Text("Playlists").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
+                        Text("\(liste?.count ?? 0) playlists · stored in Navidrome")
                             .font(Schrift.text(24)).foregroundStyle(Farben.leise)
                     }
                     Spacer()
                     HStack(spacing: 18) {
-                        Button("Neue Playlist") { neuName = ""; nachName = true }
+                        Button("New Playlist") { neuName = ""; nachName = true }
                             .buttonStyle(PillenStil(haupt: true))
                         Menu {
-                            Button("Zuletzt geändert") { sortieren("geaendert") }
+                            Button("Last Modified") { sortieren("geaendert") }
                             Button("Name") { sortieren("name") }
                         } label: {
-                            Text(sortiert == "name" ? "Sortieren: Name ▾" : "Sortieren: zuletzt geändert ▾")
+                            Text(sortiert == "name" ? String(localized: "Sort: Name ▾") : String(localized: "Sort: Last Modified ▾"))
                         }
                         .buttonStyle(PillenStil())
                     }
@@ -196,10 +196,10 @@ struct PlaylistenAnsicht: View {
                 .focusSection()
 
                 if let l = liste {
-                    abschnitt("Eigene", nil, l.filter { !$0.vonJarv })
-                    abschnitt("Von Jarv", "automatisch angelegt, per Siri oder Chat", l.filter { $0.vonJarv })
+                    abschnitt(String(localized: "Your Own"), nil, l.filter { !$0.vonJarv })
+                    abschnitt(String(localized: "From Jarv"), String(localized: "created automatically, via Siri or chat"), l.filter { $0.vonJarv })
                     if l.isEmpty {
-                        Text("Noch keine Playlisten.").font(Schrift.text(28)).foregroundStyle(Farben.leise)
+                        Text("No playlists yet.").font(Schrift.text(28)).foregroundStyle(Farben.leise)
                     }
                 } else {
                     ProgressView()
@@ -210,7 +210,7 @@ struct PlaylistenAnsicht: View {
         .background(Farben.grund)
         .task { await laden() }
         .sheet(isPresented: $nachName) {
-            NamensFeld(titel: "Neue Playlist", name: $neuName) { n in
+            NamensFeld(titel: String(localized: "New Playlist"), name: $neuName) { n in
                 Task {
                     if let a = await zustand.neuePlaylist(n, mit: nil), let id = a.id {
                         await laden()
@@ -279,7 +279,7 @@ struct PlaylistAnsicht: View {
                 }
                 .padding(.horizontal, 96).padding(.top, 30)
             } else if geladen {
-                Text("Playlist nicht gefunden.").font(Schrift.text(30)).foregroundStyle(Farben.leise).padding(96)
+                Text("Playlist not found.").font(Schrift.text(30)).foregroundStyle(Farben.leise).padding(96)
             } else {
                 ProgressView().padding(120)
             }
@@ -288,29 +288,29 @@ struct PlaylistAnsicht: View {
         .background(Farben.grund)
         .task(id: playlistId) { await laden() }
         .sheet(isPresented: $umbenennen) {
-            NamensFeld(titel: "Umbenennen", name: $neuerName) { n in
+            NamensFeld(titel: String(localized: "Rename"), name: $neuerName) { n in
                 Task {
                     if await zustand.playlistBefehl("api/playlist/\(playlistId)/umbenennen",
                                                     ["name": n, "stand": seite?.stand ?? ""]) != nil {
-                        zustand.zeige("Umbenannt in „\(n)“")
+                        zustand.zeige(String(localized: "Renamed to “\(n)”"))
                     }
                     await laden()
                 }
             }
         }
-        .confirmationDialog("„\(seite?.name ?? "")“ löschen?", isPresented: $loeschenFragen, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) {
+        .confirmationDialog("Delete “\(seite?.name ?? "")”?", isPresented: $loeschenFragen, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
                 Task {
                     if let a = await zustand.playlistBefehl("api/playlist/\(playlistId)/loeschen",
                                                             ["stand": seite?.stand ?? ""]) {
-                        zustand.zeige("Gelöscht – Inhalt gesichert (\(a.gesichert ?? "data/geloeschte-playlisten"))")
+                        zustand.zeige(String(localized: "Deleted – contents backed up (\(a.gesichert ?? "data/geloeschte-playlisten"))"))
                         zurueck()
                     }
                 }
             }
-            Button("Abbrechen", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Gelöscht wird in Navidrome. Der Inhalt wird vorher auf dem Server gesichert.")
+            Text("Deletion happens in Navidrome. The contents are backed up on the server first.")
         }
     }
 
@@ -322,32 +322,33 @@ struct PlaylistAnsicht: View {
             Text(unterzeile(s)).font(Schrift.text(22)).foregroundStyle(Farben.leise).lineLimit(2)
             if zustand.steuerungAn {
                 HStack(spacing: 14) {
-                    Button("Abspielen") { zustand.spielen(playlistId: s.id) }
+                    Button("Play") { zustand.spielen(playlistId: s.id) }
                         .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
-                    Button("Zufällig") { zustand.spielen(playlistId: s.id, zufaellig: true) }
+                    Button("Shuffle") { zustand.spielen(playlistId: s.id, zufaellig: true) }
                         .buttonStyle(PillenStil(klein: true)).fixedSize()
-                    Button("Anhängen") { zustand.spielen(playlistId: s.id, modus: .anhaengen) }
+                    Button("Add to Queue") { zustand.spielen(playlistId: s.id, modus: .anhaengen) }
                         .buttonStyle(PillenStil(klein: true)).fixedSize()
                 }
             }
             HStack(spacing: 14) {
-                Button("Umbenennen") { neuerName = s.name; umbenennen = true }
+                Button("Rename") { neuerName = s.name; umbenennen = true }
                     .buttonStyle(PillenStil(klein: true)).fixedSize()
-                Button("Löschen…") { loeschenFragen = true }
+                Button("Delete…") { loeschenFragen = true }
                     .buttonStyle(PillenStil(klein: true)).fixedSize()
             }
             if s.art == "jarv" {
-                Text("Von Jarv angelegt").font(Schrift.text(20)).foregroundStyle(Farben.leise)
+                Text("Created by Jarv").font(Schrift.text(20)).foregroundStyle(Farben.leise)
             }
         }
     }
 
     private func unterzeile(_ s: PlaylistSeite) -> String {
-        var t = [(s.titel ?? 0) == 1 ? "1 Titel" : "\(s.titel ?? 0) Titel"]
+        var t = [(s.titel ?? 0) == 1 ? String(localized: "1 track") : String(localized: "\(s.titel ?? 0) tracks")]
         if let d = s.dauerS, d > 0 { t.append(dauerText(d)) }
         if let st = s.stand, st.count >= 10 {
-            let teile = st.prefix(10).split(separator: "-")
-            if teile.count == 3 { t.append("geändert \(teile[2]).\(teile[1]).\(teile[0])") }
+            if let datum = try? Date(String(st.prefix(10)), strategy: .iso8601.year().month().day()) {
+                t.append(String(localized: "modified \(datum.formatted(date: .numeric, time: .omitted))"))
+            }
         }
         return t.joined(separator: " · ")
     }
@@ -366,7 +367,7 @@ struct PlaylistAnsicht: View {
                 }
                 Spacer(minLength: 0)
                 if e.fehlt == true {
-                    Text("Datei fehlt").font(Schrift.text(20)).foregroundStyle(Farben.orange)
+                    Text("File missing").font(Schrift.text(20)).foregroundStyle(Farben.orange)
                 }
                 Text(zeitText(e.dauerS)).font(Schrift.text(21).monospacedDigit()).foregroundStyle(Farben.leise)
             }
@@ -374,20 +375,20 @@ struct PlaylistAnsicht: View {
         .buttonStyle(ZeilenStil())
         .contextMenu {
             if zustand.steuerungAn && e.fehlt != true {
-                Button("Jetzt abspielen") { zustand.spielen(playlistId: s.id, ab: e.index, einzeln: true) }
-                Button("Als Nächstes") { zustand.spielen(playlistId: s.id, ab: e.index, einzeln: true, modus: .alsNaechstes) }
+                Button("Play Now") { zustand.spielen(playlistId: s.id, ab: e.index, einzeln: true) }
+                Button("Play Next") { zustand.spielen(playlistId: s.id, ab: e.index, einzeln: true, modus: .alsNaechstes) }
             }
-            if e.index > 0 { Button("Nach oben") { verschieben(s, e.index, e.index - 1) } }
-            if e.index < letzte { Button("Nach unten") { verschieben(s, e.index, e.index + 1) } }
-            if e.index > 0 { Button("An den Anfang") { verschieben(s, e.index, 0) } }
+            if e.index > 0 { Button("Move Up") { verschieben(s, e.index, e.index - 1) } }
+            if e.index < letzte { Button("Move Down") { verschieben(s, e.index, e.index + 1) } }
+            if e.index > 0 { Button("Move to Top") { verschieben(s, e.index, 0) } }
             if let tid = e.trackId {
-                Button("Zu anderer Playlist hinzufügen…") {
+                Button("Add to Another Playlist…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, trackIds: [tid]))
                 }
             }
             if let p = e.pfad { MerkMenue(art: .titel(pfad: p)) }
-            if let a = e.albumId { Button("Zum Album") { zustand.zeige(.album(a)) } }
-            Button("Aus Playlist entfernen", role: .destructive) { entfernen(s, e) }
+            if let a = e.albumId { Button("Go to Album") { zustand.zeige(.album(a)) } }
+            Button("Remove from Playlist", role: .destructive) { entfernen(s, e) }
         }
     }
 
@@ -404,7 +405,7 @@ struct PlaylistAnsicht: View {
             var k: [String: Any] = ["index": e.index, "stand": s.stand ?? ""]
             if let t = e.trackId { k["track_id"] = t }
             if await zustand.playlistBefehl("api/playlist/\(s.id)/entfernen", k) != nil {
-                zustand.zeige("„\(e.titel ?? "Titel")“ entfernt")
+                zustand.zeige(String(localized: "“\(e.titel ?? String(localized: "Track"))” removed"))
             }
             await laden()
         }
@@ -429,7 +430,7 @@ struct PlaylistHinzuAnsicht: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Zu Playlist hinzufügen").font(Schrift.titel(48, .bold)).foregroundStyle(Farben.titel)
+                Text("Add to Playlist").font(Schrift.titel(48, .bold)).foregroundStyle(Farben.titel)
                 Text([auftrag.titel, auftrag.unter].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Schrift.text(24)).foregroundStyle(Farben.leise).lineLimit(1)
             }
@@ -439,15 +440,15 @@ struct PlaylistHinzuAnsicht: View {
                         .frame(width: 64, height: 64).background(Circle().fill(Farben.akzentHell))
                         .foregroundStyle(Farben.akzentText)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Neue Playlist").font(Schrift.text(27, .semibold)).foregroundStyle(Farben.titel)
-                        Text("Name per Diktat: Mikrofontaste halten").font(Schrift.text(20)).foregroundStyle(Farben.leise)
+                        Text("New Playlist").font(Schrift.text(27, .semibold)).foregroundStyle(Farben.titel)
+                        Text("Dictate the name: hold the microphone button").font(Schrift.text(20)).foregroundStyle(Farben.leise)
                     }
                     Spacer(minLength: 0)
                 }
             }
             .buttonStyle(ZeilenStil())
 
-            Text("Zuletzt benutzt").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+            Text("Recently Used").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if let l = liste {
@@ -459,7 +460,7 @@ struct PlaylistHinzuAnsicht: View {
                 .padding(.horizontal, 10).padding(.vertical, 6)
             }
             .frame(maxHeight: 560)
-            Text("Gespeichert wird in Navidrome. Die Linn-Kopie zieht der Abgleich nach.")
+            Text("Saved in Navidrome. The sync updates the Linn copy.")
                 .font(Schrift.text(20)).foregroundStyle(Farben.leise)
         }
         .padding(64)
@@ -467,7 +468,7 @@ struct PlaylistHinzuAnsicht: View {
         .background(Farben.grund)
         .task { liste = await zustand.playlistenLaden(fuer: auftrag) }
         .sheet(isPresented: $neuOffen) {
-            NamensFeld(titel: "Neue Playlist", name: $neuName) { n in
+            NamensFeld(titel: String(localized: "New Playlist"), name: $neuName) { n in
                 Task {
                     if await zustand.neuePlaylist(n, mit: auftrag) != nil { schliessen() }
                 }
@@ -489,7 +490,7 @@ struct PlaylistHinzuAnsicht: View {
                 }
                 Spacer(minLength: 0)
                 if drin > 0 {
-                    Text(ganz ? "schon enthalten" : "\(drin) schon enthalten")
+                    Text(ganz ? String(localized: "already included") : String(localized: "\(drin) already included"))
                         .font(Schrift.text(20, .semibold)).foregroundStyle(Farben.akzent)
                 }
             }

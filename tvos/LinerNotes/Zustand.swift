@@ -246,13 +246,13 @@ final class Zustand: ObservableObject {
         Task {
             do {
                 let antwort = try await client.sende(pfad, koerper: koerper)
-                if antwort.ok == false { zeige(antwort.grund ?? "Nicht ausgeführt.") }
+                if antwort.ok == false { zeige(antwort.grund ?? String(localized: "Not carried out.")) }
                 if let hinweis = antwort.hinweis { zeige(hinweis) }
                 if let stand = antwort.stand { lautstaerke = stand }
             } catch let f as ApiFehler {
-                zeige(f.errorDescription ?? "Befehl nicht angekommen.")
+                zeige(f.errorDescription ?? String(localized: "Command did not arrive."))
             } catch {
-                zeige("Befehl nicht angekommen.")
+                zeige(String(localized: "Command did not arrive."))
             }
         }
     }
@@ -265,16 +265,16 @@ final class Zustand: ObservableObject {
     // wüsste nicht, warum nichts passiert. Bei Roon schickt der Server die
     // Befehle selbst an Roon.
     func weiter() {
-        guard kannWeiter else { zeige("Diese Quelle erlaubt keinen Titelwechsel."); return }
+        guard kannWeiter else { zeige(String(localized: "This source does not allow changing tracks.")); return }
         befehl("api/steuerung/weiter")
     }
     func zurueck() {
-        guard kannZurueck else { zeige("Diese Quelle erlaubt keinen Titelwechsel."); return }
+        guard kannZurueck else { zeige(String(localized: "This source does not allow changing tracks.")); return }
         befehl("api/steuerung/zurueck")
     }
 
     func springen(zu sekunde: Double) {
-        guard kannSpringen else { zeige("Diese Quelle erlaubt kein Springen."); return }
+        guard kannSpringen else { zeige(String(localized: "This source does not allow seeking.")); return }
         befehl("api/steuerung/springen", koerper: ["sekunde": Int(max(0, sekunde))])
     }
 
@@ -291,9 +291,9 @@ final class Zustand: ObservableObject {
             do {
                 _ = try await client.sende("api/steuerung/zu-titel", koerper: ["pfad": pfad])
             } catch let f as ApiFehler {
-                zeige(f.errorDescription ?? "Sprung nicht möglich.")
+                zeige(f.errorDescription ?? String(localized: "Seeking not possible."))
             } catch {
-                zeige("Sprung nicht möglich.")
+                zeige(String(localized: "Seeking not possible."))
             }
         }
     }
@@ -310,14 +310,14 @@ final class Zustand: ObservableObject {
                 if let pfad { koerper["pfad"] = pfad }
                 let antwort = try await client.sende("api/favorit", koerper: koerper)
                 if antwort.ok == false {
-                    zeige(antwort.grund ?? "Nicht gespeichert.")
+                    zeige(antwort.grund ?? String(localized: "Not saved."))
                 } else {
                     await merklisteLaden()
                     await jetztLaden()
                     await merkstatusLaden()
                 }
             } catch {
-                zeige("Nicht gespeichert.")
+                zeige(String(localized: "Not saved."))
             }
         }
     }
@@ -328,12 +328,12 @@ final class Zustand: ObservableObject {
             do {
                 let antwort = try await client.sende("api/favoriten/abspielen",
                                                      koerper: ["ersetzen": true, "zufaellig": zufaellig])
-                if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
-                else { zeige("\(antwort.anzahl ?? 0) Titel eingereiht"); zeigeEsLaeuft() }
+                if antwort.ok == false { zeige(antwort.grund ?? String(localized: "Not queued.")) }
+                else { zeige(String(localized: "\(antwort.anzahl ?? 0) tracks queued")); zeigeEsLaeuft() }
             } catch let f as ApiFehler {
-                zeige(f.errorDescription ?? "Nicht eingereiht.")
+                zeige(f.errorDescription ?? String(localized: "Not queued."))
             } catch {
-                zeige("Nicht eingereiht.")
+                zeige(String(localized: "Not queued."))
             }
         }
     }
@@ -362,8 +362,8 @@ final class Zustand: ObservableObject {
                 if e.verfuegbar == true {
                     ergebnis = e
                     suchtreffer = []
-                    suchhinweis = e.leer ? "Nichts gefunden." :
-                        (e.aehnlich == true ? "Keine genauen Treffer – ähnliche Schreibweisen:" : "")
+                    suchhinweis = e.leer ? String(localized: "Nothing found.") :
+                        (e.aehnlich == true ? String(localized: "No exact matches – similar spellings:") : "")
                     suchtLaeuft = false
                     return
                 }
@@ -395,16 +395,16 @@ final class Zustand: ObservableObject {
             guard !Task.isCancelled else { return }
             suchtreffer = antwort.treffer ?? []
             if let fehler = antwort.fehler {
-                suchhinweis = "Suche nicht möglich: \(fehler)"
+                suchhinweis = String(localized: "Search not possible: \(fehler)")
             } else if suchtreffer.isEmpty {
-                suchhinweis = "Nichts gefunden."
+                suchhinweis = String(localized: "Nothing found.")
             } else {
-                suchhinweis = "\(suchtreffer.count) Alben · \(antwort.gesamt ?? 0) Titel"
+                suchhinweis = String(localized: "\(suchtreffer.count) albums · \(antwort.gesamt ?? 0) tracks")
             }
         } catch {
             guard !Task.isCancelled else { return }
             suchtreffer = []
-            suchhinweis = "Suche nicht möglich."
+            suchhinweis = String(localized: "Search not possible.")
         }
     }
 
@@ -419,19 +419,19 @@ final class Zustand: ObservableObject {
             do {
                 let antwort = try await client.sende("api/bibliothek/abspielen",
                                                      koerper: koerper)
-                if antwort.ok == false { zeige(antwort.grund ?? "Nicht eingereiht.") }
+                if antwort.ok == false { zeige(antwort.grund ?? String(localized: "Not queued.")) }
                 else {
                     // Neuer Start: „Es läuft“ zeigen (User 30.11., ersetzt F12);
                     // Anhängen bleibt auf der Seite.
-                    zeige(ersetzen ? "Album wird gespielt" : "Angehängt")
+                    zeige(ersetzen ? String(localized: "Playing album") : String(localized: "Added to queue"))
                     if ersetzen { zeigeEsLaeuft() }
                     await verlaufLaden()
                     if ersetzen { await nachfassen() }
                 }
             } catch let f as ApiFehler {
-                zeige(f.errorDescription ?? "Nicht eingereiht.")
+                zeige(f.errorDescription ?? String(localized: "Not queued."))
             } catch {
-                zeige("Nicht eingereiht.")
+                zeige(String(localized: "Not queued."))
             }
         }
     }
@@ -470,26 +470,26 @@ final class Zustand: ObservableObject {
 
     private func abspielBefehl(_ koerper: [String: Any], modus: Modus, einzeln: Bool) {
         guard steuerungAn, !gesperrt() else {
-            if !steuerungAn { zeige("Steuerung ist abgeschaltet.") }
+            if !steuerungAn { zeige(String(localized: "Control is switched off.")) }
             return
         }
         Task {
             do {
                 let a = try await client.sende("api/abspielen", koerper: koerper)
-                if a.ok == false { zeige(a.grund ?? "Nicht eingereiht."); return }
-                let was = einzeln ? "Titel" : "\(a.anzahl ?? 0) Titel"
+                if a.ok == false { zeige(a.grund ?? String(localized: "Not queued.")); return }
+                let was = einzeln ? String(localized: "Track") : String(localized: "\(a.anzahl ?? 0) tracks")
                 switch modus {
-                case .ersetzen:     zeige(einzeln ? "Wird gespielt" : "\(was) werden gespielt"); zeigeEsLaeuft()
-                case .anhaengen:    zeige("\(was) angehängt")
-                case .alsNaechstes: zeige("\(was) als Nächstes")
+                case .ersetzen:     zeige(einzeln ? String(localized: "Playing") : String(localized: "Playing \(was)")); zeigeEsLaeuft()
+                case .anhaengen:    zeige(String(localized: "\(was) added to queue"))
+                case .alsNaechstes: zeige(String(localized: "\(was) playing next"))
                 }
                 if let h = a.hinweis { zeige(h) }
                 await verlaufLaden()
                 if modus == .ersetzen { await nachfassen() }
             } catch let f as ApiFehler {
-                zeige(f.errorDescription ?? "Nicht eingereiht.")
+                zeige(f.errorDescription ?? String(localized: "Not queued."))
             } catch {
-                zeige("Nicht eingereiht.")
+                zeige(String(localized: "Not queued."))
             }
         }
     }
@@ -560,7 +560,7 @@ final class Zustand: ObservableObject {
             case .kuenstler(let k):
                 await merkBefehl("api/stern", ["art": "kuenstler", "id": k, "an": an])
             }
-            zeige(an ? "Als Favorit markiert" : "Kein Favorit mehr")
+            zeige(an ? String(localized: "Marked as favourite") : String(localized: "No longer a favourite"))
             try? await Task.sleep(nanoseconds: 300_000_000)
             await merkstatusLaden()
         }
@@ -576,7 +576,7 @@ final class Zustand: ObservableObject {
         }
         Task {
             await merkBefehl("api/spaeter", k)
-            zeige(an ? "Für später vorgemerkt" : "Nicht mehr vorgemerkt")
+            zeige(an ? String(localized: "Saved for later") : String(localized: "Removed from Listen Later"))
             await merkstatusLaden()
         }
     }
@@ -585,9 +585,9 @@ final class Zustand: ObservableObject {
         do {
             _ = try await client.sende(pfad, koerper: koerper)
         } catch let f as ApiFehler {
-            zeige(f.errorDescription ?? "Nicht gespeichert.")
+            zeige(f.errorDescription ?? String(localized: "Not saved."))
         } catch {
-            zeige("Nicht gespeichert.")
+            zeige(String(localized: "Not saved."))
         }
     }
 
@@ -608,9 +608,9 @@ final class Zustand: ObservableObject {
         do {
             return try await client.sende(pfad, koerper: koerper, als: PlaylistAntwort.self)
         } catch let f as ApiFehler {
-            zeige(f.errorDescription ?? "Playlist nicht geändert.")
+            zeige(f.errorDescription ?? String(localized: "Playlist not changed."))
         } catch {
-            zeige("Playlist nicht geändert.")
+            zeige(String(localized: "Playlist not changed."))
         }
         return nil
     }
@@ -623,10 +623,10 @@ final class Zustand: ObservableObject {
         guard let a = await playlistBefehl("api/playlist/\(p.id)/titel", k) else { return false }
         let n = a.hinzugefuegt ?? 0
         if n == 0 && (a.schonDrin ?? 0) > 0 {
-            zeige("Steht schon in „\(p.name)“")
+            zeige(String(localized: "Already in “\(p.name)”"))
         } else {
-            var t = n == 1 ? "Zu „\(p.name)“ hinzugefügt" : "\(n) Titel zu „\(p.name)“ hinzugefügt"
-            if let f = a.fehlend, f > 0 { t += " · \(f) noch nicht in Navidrome" }
+            var t = n == 1 ? String(localized: "Added to “\(p.name)”") : String(localized: "\(n) tracks added to “\(p.name)”")
+            if let f = a.fehlend, f > 0 { t += String(localized: " · \(f) not yet in Navidrome") }
             zeige(t)
         }
         return true
@@ -636,7 +636,7 @@ final class Zustand: ObservableObject {
         var k = auftrag?.koerper ?? [:]
         k["name"] = name
         guard let a = await playlistBefehl("api/playlist", k) else { return nil }
-        zeige("Playlist „\(a.name ?? name)“ angelegt")
+        zeige(String(localized: "Playlist “\(a.name ?? name)” created"))
         return a
     }
 

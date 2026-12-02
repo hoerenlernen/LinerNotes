@@ -46,7 +46,7 @@ struct AlbumAnsicht: View {
                 }
                 .padding(.horizontal, 96).padding(.top, 30)
             } else if geladen {
-                Text("Dieses Album gibt es in der Bibliothek nicht mehr.")
+                Text("This album is no longer in the library.")
                     .font(Schrift.text(30)).foregroundStyle(Farben.leise)
                     .padding(96)
             } else {
@@ -117,22 +117,22 @@ struct AlbumAnsicht: View {
     @ViewBuilder
     private func knoepfe(_ s: AlbumSeite, nur bereich: Range<Int> = 0..<3) -> some View {
         if bereich.contains(0), zustand.steuerungAn {
-            Button("Abspielen") { zustand.spielen(albumId: s.albumId) }
+            Button("Play") { zustand.spielen(albumId: s.albumId) }
                 .buttonStyle(PillenStil(haupt: true, klein: true)).fixedSize()
                 .contextMenu {
                     MerkMenue(art: .album(s.albumId))
-                    Button("Album zu Playlist hinzufügen…") {
+                    Button("Add Album to Playlist…") {
                         zustand.zuPlaylist(HinzuAuftrag(titel: s.album ?? "", unter: s.artist, albumId: s.albumId))
                     }
                 }
         }
         if bereich.contains(1), zustand.steuerungAn {
-            Button("Anhängen") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
+            Button("Add to Queue") { zustand.spielen(albumId: s.albumId, modus: .anhaengen) }
                 .buttonStyle(PillenStil(klein: true)).fixedSize()
         }
         // „Albumtext" immer, wenn das Album Text hat – nicht nur, wenn es läuft.
         if bereich.contains(2), !(texte?.eigene ?? []).isEmpty {
-            Button("Albumtext") { texteOffen = true }
+            Button("Album Notes") { texteOffen = true }
                 .buttonStyle(PillenStil(klein: true)).fixedSize()
         }
     }
@@ -140,7 +140,7 @@ struct AlbumAnsicht: View {
     private func eckdaten(_ s: AlbumSeite) -> String {
         var teile: [String] = []
         if let j = s.jahr { teile.append(String(j)) }
-        if let n = s.anzahlTracks { teile.append(n == 1 ? "1 Titel" : "\(n) Titel") }
+        if let n = s.anzahlTracks { teile.append(n == 1 ? String(localized: "1 track") : String(localized: "\(n) tracks")) }
         if let d = dauerText(s.dauerS) { teile.append(d) }
         if let f = formatText(bits: s.bits, rate: s.samplerate) { teile.append(f) }
         if let dr = s.dr?.dr { teile.append("DR \(dr)") }
@@ -196,27 +196,27 @@ struct AlbumAnsicht: View {
             .focused($fokusTitel, equals: t.id)
             .contextMenu {
                 if zustand.steuerungAn, let nr = t.nr {
-                    Button("Ab hier abspielen") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr) }
-                    Button("Nur diesen Titel") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true) }
-                    Button("Als Nächstes") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .alsNaechstes) }
-                    Button("Anhängen") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .anhaengen) }
+                    Button("Play from Here") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr) }
+                    Button("Play Only This Track") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true) }
+                    Button("Play Next") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .alsNaechstes) }
+                    Button("Add to Queue") { zustand.spielen(albumId: s.albumId, disc: t.disc, nr: nr, einzeln: true, modus: .anhaengen) }
                 }
                 if let pfad = t.pfad {
                     MerkMenue(art: .titel(pfad: pfad))
                 }
                 if let tid = t.trackId {
-                    Button("Zu Playlist hinzufügen…") {
+                    Button("Add to Playlist…") {
                         zustand.zuPlaylist(HinzuAuftrag(titel: t.titel ?? "", unter: s.artist, trackIds: [tid]))
                     }
                 }
-                Button("Album zu Playlist hinzufügen…") {
+                Button("Add Album to Playlist…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: s.album ?? "", unter: s.artist, albumId: s.albumId))
                 }
             }
             // nur an der Zeile mit Fokus: nach rechts zur vollen Liste
             if offen(t), let m = t.mitwirkende, (m.gesamt ?? 0) > 0, let tid = t.trackId {
                 NavigationLink(value: Ziel.mitwirkende(albumId: s.albumId, trackId: tid, titel: t.titel ?? "")) {
-                    Text("Mitwirkende \(m.gesamt ?? 0) ›")
+                    Text("Credits \(m.gesamt ?? 0) ›")
                 }
                 .buttonStyle(PillenStil(klein: true)).fixedSize()
                 .focused($fokusTitel, equals: "m-" + t.id)
@@ -271,7 +271,7 @@ struct AlbumAnsicht: View {
     private func aufAllen(_ s: AlbumSeite, _ alle: [Person]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Auf allen Titeln").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
+                Text("On all tracks").font(Schrift.text(22, .semibold)).foregroundStyle(Farben.leise)
                 Spacer()
             }
             .padding(.leading, 24)
@@ -287,7 +287,7 @@ struct AlbumAnsicht: View {
                         .buttonStyle(PillenStil(klein: true))
                     }
                     NavigationLink(value: Ziel.mitwirkende(albumId: s.albumId, trackId: nil, titel: s.album ?? "")) {
-                        Text("Alle Mitwirkenden")
+                        Text("All Credits")
                     }
                     .buttonStyle(PillenStil(klein: true))
                 }
@@ -320,7 +320,7 @@ struct AlbumAnsicht: View {
 
     private func ausgaben(_ liste: [Albumkarte]) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Abschnitt(titel: liste.count == 1 ? "Weitere Ausgabe" : "Weitere Ausgaben")
+            Abschnitt(titel: liste.count == 1 ? String(localized: "Other Edition") : String(localized: "Other Editions"))
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 36) {
                     ForEach(liste) { a in AlbumKarte(karte: a, kante: 200) }

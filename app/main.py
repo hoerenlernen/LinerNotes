@@ -33,8 +33,16 @@ import time
 
 from fastapi import FastAPI, Request
 import sicherheit
-from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
-                               PlainTextResponse, StreamingResponse)
+from fastapi.responses import (FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse)
+from fastapi.responses import JSONResponse as _JSONResponse
+import sprache
+
+
+class JSONResponse(_JSONResponse):
+    """JSON-Antwort in der Sprache der App (Accept-Language): Rollen,
+    Fehlermeldungen und Textblock-Überschriften übersetzt, siehe sprache.py."""
+    def render(self, content):
+        return super().render(sprache.antwort(content))
 
 import umgebung
 umgebung.laden()
@@ -114,7 +122,15 @@ VOL_SCHRITT_MAX = int(os.environ.get("LINER_VOL_SCHRITT_MAX", "5"))
 # anzeigen.
 API_VERSION = 1
 
-app = FastAPI(title="Liner Notes", docs_url=None, redoc_url=None)
+app = FastAPI(title="Liner Notes", docs_url=None, redoc_url=None, default_response_class=JSONResponse)
+
+
+@app.middleware("http")
+async def sprache_setzen(request: Request, call_next):
+    """Sprache je Anfrage aus Accept-Language (unbekannt -> Englisch, ohne
+    Header Deutsch wie bisher)."""
+    sprache.setzen(sprache.aus_header(request.headers.get("accept-language")))
+    return await call_next(request)
 
 @app.middleware("http")
 async def browser_schutz(request: Request, call_next):
@@ -122,7 +138,7 @@ async def browser_schutz(request: Request, call_next):
         if (request.headers.get("sec-fetch-site") == "cross-site" or
                 not sicherheit.origin_erlaubt(request.headers.get("origin"),
                     request.headers.get("host", ""), os.environ.get("LINER_ORIGINS", ""))):
-            return JSONResponse({"grund": "Fremde Browser-Origin ist nicht erlaubt"}, status_code=403)
+            return JSONResponse({"grund": "Fremde Browser-Origin ist nicht erlaubt."}, status_code=403)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -690,17 +706,30 @@ async def api_now():
 
 
 @app.get("/api/stream")
-async def api_stream():
+async def api_stream(request: Request):
     q = asyncio.Queue(maxsize=8)
     abonnenten.add(q)
+    code = sprache.aus_header(request.headers.get("accept-language"))
+
+    def uebersetzt(nachricht):
+        # Meldungen liegen fertig serialisiert in der Warteschlange (eine
+        # für alle Abonnenten); je Sprache hier übersetzen.
+        kopf = "event: update\ndata: "
+        if code == "de" or not nachricht.startswith(kopf):
+            return nachricht
+        try:
+            daten = json.loads(nachricht[len(kopf):].strip())
+        except ValueError:
+            return nachricht
+        return kopf + json.dumps(sprache.antwort(daten, code), ensure_ascii=False) + "\n\n"
 
     async def erzeugen():
         try:
-            yield "event: update\ndata: %s\n\n" % json.dumps(
-                zustand["daten"], ensure_ascii=False)
+            yield uebersetzt("event: update\ndata: %s\n\n" % json.dumps(
+                zustand["daten"], ensure_ascii=False))
             while True:
                 try:
-                    yield await asyncio.wait_for(q.get(), timeout=20)
+                    yield uebersetzt(await asyncio.wait_for(q.get(), timeout=20))
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"     # hält Proxy und Browser wach
         finally:

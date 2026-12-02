@@ -28,13 +28,29 @@ struct MerklisteAnsicht: View {
     @State private var alleTitel = false
 
     enum Sortierung: String, CaseIterable, Identifiable {
-        case zuletzt = "zuletzt gemerkt", interpret = "Interpret", titel = "Titel", album = "Album"
+        case zuletzt, interpret, titel, album
         var id: String { rawValue }
+        var name: String {
+            switch self {
+            case .zuletzt:   return String(localized: "recently saved")
+            case .interpret: return String(localized: "Artist")
+            case .titel:     return String(localized: "Track")
+            case .album:     return String(localized: "Album")
+            }
+        }
     }
     enum Liste { case favoriten, spaeter }
     enum Filter: String, CaseIterable, Identifiable {
-        case alle = "Alle", titel = "Titel", alben = "Alben", kuenstler = "Künstler"
+        case alle, titel, alben, kuenstler
         var id: String { rawValue }
+        var name: String {
+            switch self {
+            case .alle:      return String(localized: "All")
+            case .titel:     return String(localized: "Tracks")
+            case .alben:     return String(localized: "Albums")
+            case .kuenstler: return String(localized: "Artists")
+            }
+        }
     }
 
     private var eintraege: [Merkeintrag] {
@@ -75,17 +91,17 @@ struct MerklisteAnsicht: View {
 
     private var kopf: some View {
         HStack(alignment: .bottom) {
-            Text("Gemerkt").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
+            Text("Saved").font(Schrift.titel(72)).foregroundStyle(Farben.titel)
             Spacer()
             if zustand.steuerungAn && liste == .favoriten && !zustand.merkliste.isEmpty {
                 HStack(spacing: 18) {
-                    Button("Alle Titel abspielen") { zustand.merklisteAbspielen() }
+                    Button("Play All Tracks") { zustand.merklisteAbspielen() }
                         .buttonStyle(PillenStil(haupt: true))
-                    Button("Zufällig") { zustand.merklisteAbspielen(zufaellig: true) }
+                    Button("Shuffle") { zustand.merklisteAbspielen(zufaellig: true) }
                         .buttonStyle(PillenStil())
                     Menu {
-                        ForEach(Sortierung.allCases) { s in Button(s.rawValue) { sortierung = s } }
-                    } label: { Text("Sortieren: \(sortierung.rawValue) ▾") }
+                        ForEach(Sortierung.allCases) { s in Button(s.name) { sortierung = s } }
+                    } label: { Text("Sort: \(sortierung.name) ▾") }
                     .buttonStyle(PillenStil())
                 }
             }
@@ -97,17 +113,17 @@ struct MerklisteAnsicht: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 30) {
                 HStack(spacing: 10) {
-                    Button("Favoriten") { liste = .favoriten }.buttonStyle(PillenStil(haupt: liste == .favoriten))
-                    Button("Später hören") { liste = .spaeter }.buttonStyle(PillenStil(haupt: liste == .spaeter))
+                    Button("Favourites") { liste = .favoriten }.buttonStyle(PillenStil(haupt: liste == .favoriten))
+                    Button("Listen Later") { liste = .spaeter }.buttonStyle(PillenStil(haupt: liste == .spaeter))
                 }
                 HStack(spacing: 10) {
                     ForEach(Filter.allCases) { f in
-                        Button(f.rawValue) { filter = f }.buttonStyle(PillenStil(haupt: filter == f, klein: true))
+                        Button(f.name) { filter = f }.buttonStyle(PillenStil(haupt: filter == f, klein: true))
                     }
                 }
             }
-            Text(liste == .favoriten ? "Favoriten = Herz, abgeglichen mit Navidrome-Sternen"
-                                     : "Später hören = eigene Liste; Abspielen nimmt nichts heraus")
+            Text(liste == .favoriten ? String(localized: "Favourites = heart, synced with Navidrome stars")
+                                     : String(localized: "Listen Later = your own list; playing removes nothing"))
                 .font(Schrift.text(22)).foregroundStyle(Farben.leise)
         }
         .focusSection()
@@ -119,23 +135,23 @@ struct MerklisteAnsicht: View {
         let kuenstler = daten?.favoriten?.kuenstler ?? []
         if zeigt(.titel) {
             VStack(alignment: .leading, spacing: 12) {
-                Abschnitt(titel: "Titel")
+                Abschnitt(titel: String(localized: "Track"))
                 if zustand.merkliste.isEmpty {
-                    leer("Noch keine Titel. Das Herz auf „Es läuft“ oder „Favorit“ im Kontextmenü legt sie hierher.")
+                    leer(String(localized: "No tracks yet. The heart on “Now Playing” or “Favourite” in the context menu puts them here."))
                 } else {
                     let zeigen = (alleTitel || filter == .titel) ? eintraege : Array(eintraege.prefix(6))
                     LazyVStack(alignment: .leading, spacing: 6) {
                         ForEach(zeigen) { e in zeile(e) }
                     }
                     if zeigen.count < eintraege.count {
-                        Button("Alle \(eintraege.count) Titel ›") { alleTitel = true }
+                        Button("All \(eintraege.count) tracks ›") { alleTitel = true }
                             .buttonStyle(VerweisStil(groesse: 24))
                     }
                 }
             }
         }
-        if zeigt(.alben) { albenReihe(alben, leerText: "Noch keine Alben mit Herz.") }
-        if zeigt(.kuenstler) { kuenstlerReihe(kuenstler, leerText: "Noch keine Künstler mit Herz.") }
+        if zeigt(.alben) { albenReihe(alben, leerText: String(localized: "No favourite albums yet.")) }
+        if zeigt(.kuenstler) { kuenstlerReihe(kuenstler, leerText: String(localized: "No favourite artists yet.")) }
     }
 
     @ViewBuilder
@@ -143,9 +159,9 @@ struct MerklisteAnsicht: View {
         let t = daten?.spaeter
         if zeigt(.titel) {
             VStack(alignment: .leading, spacing: 12) {
-                Abschnitt(titel: "Titel")
+                Abschnitt(titel: String(localized: "Track"))
                 if (t?.titel ?? []).isEmpty {
-                    leer("Keine Titel vorgemerkt.")
+                    leer(String(localized: "No tracks saved for later."))
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 40) { ForEach(t?.titel ?? []) { TitelKarte(t: $0) } }
@@ -156,13 +172,13 @@ struct MerklisteAnsicht: View {
             }
             .focusSection()
         }
-        if zeigt(.alben) { albenReihe(t?.alben ?? [], leerText: "Keine Alben vorgemerkt.") }
-        if zeigt(.kuenstler) { kuenstlerReihe(t?.kuenstler ?? [], leerText: "Keine Künstler vorgemerkt.") }
+        if zeigt(.alben) { albenReihe(t?.alben ?? [], leerText: String(localized: "No albums saved for later.")) }
+        if zeigt(.kuenstler) { kuenstlerReihe(t?.kuenstler ?? [], leerText: String(localized: "No artists saved for later.")) }
     }
 
     private func albenReihe(_ alben: [Albumkarte], leerText: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Abschnitt(titel: "Alben")
+            Abschnitt(titel: String(localized: "Albums"))
             if alben.isEmpty {
                 leer(leerText)
             } else {
@@ -180,7 +196,7 @@ struct MerklisteAnsicht: View {
 
     private func kuenstlerReihe(_ k: [MerkKuenstler], leerText: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Abschnitt(titel: "Künstler")
+            Abschnitt(titel: String(localized: "Artists"))
             if k.isEmpty {
                 leer(leerText)
             } else {
@@ -222,7 +238,7 @@ struct MerklisteAnsicht: View {
                     }
                     Spacer(minLength: 10)
                     if e.dateiFehlt == true {
-                        Text("Datei fehlt").font(Schrift.text(20)).foregroundStyle(Farben.orange)
+                        Text("File missing").font(Schrift.text(20)).foregroundStyle(Farben.orange)
                     }
                     if !auf {
                         Image(systemName: "heart.fill").font(.system(size: 24)).foregroundStyle(Farben.herz)
@@ -235,15 +251,15 @@ struct MerklisteAnsicht: View {
 
             if auf && zustand.steuerungAn {
                 if e.albumId != nil && e.nr != nil {
-                    Button("Als Nächstes") { spielen(e, .alsNaechstes) }
+                    Button("Play Next") { spielen(e, .alsNaechstes) }
                         .buttonStyle(PillenStil(klein: true))
                         .focused($fokus, equals: "\(e.id)|naechstes")
                 }
-                Button("Anhängen") { spielen(e, .anhaengen) }
+                Button("Add to Queue") { spielen(e, .anhaengen) }
                     .buttonStyle(PillenStil(klein: true))
                     .focused($fokus, equals: "\(e.id)|anhaengen")
                 if let id = e.albumId {
-                    NavigationLink(value: Ziel.album(id)) { Text("Zum Album") }
+                    NavigationLink(value: Ziel.album(id)) { Text("Go to Album") }
                         .buttonStyle(PillenStil(klein: true))
                         .focused($fokus, equals: "\(e.id)|album")
                 }
@@ -252,7 +268,7 @@ struct MerklisteAnsicht: View {
                 }
                 .buttonStyle(ZeichenStil(kante: 60))
                 .focused($fokus, equals: "\(e.id)|herz")
-                .accessibilityLabel("Nicht mehr merken")
+                .accessibilityLabel("Remove from Favourites")
             }
         }
         .focusSection()
@@ -261,12 +277,12 @@ struct MerklisteAnsicht: View {
 
     @ViewBuilder
     private func aktionen(_ e: Merkeintrag) -> some View {
-        Button("Jetzt abspielen") { spielen(e, .ersetzen) }
+        Button("Play Now") { spielen(e, .ersetzen) }
         if e.albumId != nil && e.nr != nil {
-            Button("Als Nächstes") { spielen(e, .alsNaechstes) }
+            Button("Play Next") { spielen(e, .alsNaechstes) }
         }
-        Button("Anhängen") { spielen(e, .anhaengen) }
-        Button("Zu Playlist hinzufügen…") {
+        Button("Add to Queue") { spielen(e, .anhaengen) }
+        Button("Add to Playlist…") {
             if let a = e.albumId, let nr = e.nr {
                 zustand.zuPlaylist(HinzuAuftrag(titel: e.titel ?? "", unter: e.artist, stelle: (a, e.disc ?? 1, nr)))
             } else {
@@ -274,18 +290,18 @@ struct MerklisteAnsicht: View {
             }
         }
         if let p = e.pfad {
-            Button(zustand.istSpaeter(.titel(pfad: p)) ? "Nicht mehr später hören" : "Später hören") {
+            Button(zustand.istSpaeter(.titel(pfad: p)) ? String(localized: "Remove from Listen Later") : String(localized: "Listen Later")) {
                 zustand.spaeterUmschalten(.titel(pfad: p))
             }
         }
-        Button("Kein Favorit mehr", role: .destructive) { zustand.merkenUmschalten(pfad: e.pfad) }
+        Button("No longer a favourite", role: .destructive) { zustand.merkenUmschalten(pfad: e.pfad) }
     }
 
     private func spielen(_ e: Merkeintrag, _ modus: Zustand.Modus) {
         if let id = e.albumId, let nr = e.nr {
             zustand.spielen(albumId: id, disc: e.disc, nr: nr, einzeln: true, modus: modus)
         } else if modus == .alsNaechstes {
-            zustand.zeige("Für diesen Titel gibt es kein „Als Nächstes“.")
+            zustand.zeige(String(localized: "“Play Next” is not available for this track."))
         } else {
             zustand.abspielen(album: e.album, artist: e.artist, titel: e.titel,
                               ersetzen: modus == .ersetzen)

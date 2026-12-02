@@ -28,59 +28,59 @@ struct EinstellungenAnsicht: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
-                Text("Einstellungen").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
+                Text("Settings").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
 
-                gruppe("Darstellung") {
-                    zeile("Erscheinungsbild", "System folgt der Apple-TV-Einstellung, auch „Automatisch“ nach Tageszeit",
-                          ["system": "System", "hell": "Hell", "dunkel": "Dunkel"][darstellung, default: "System"] + " ›") {
+                gruppe(String(localized: "Appearance")) {
+                    zeile(String(localized: "Theme"), String(localized: "System follows the Apple TV setting, including “Automatic” by time of day"),
+                          ["system": String(localized: "System"), "hell": String(localized: "Light"), "dunkel": String(localized: "Dark")][darstellung, default: String(localized: "System")] + " ›") {
                         darstellung = ["system": "hell", "hell": "dunkel", "dunkel": "system"][darstellung, default: "system"]
                     }
-                    zeile("Nach „Abspielen“", nachAbspielen == "bleiben" ? "Bleibt auf der Seite, auf der du gerade bist"
-                                                                        : "Wechselt zu „Es läuft“; Anhängen bleibt auf der Seite",
-                          (nachAbspielen == "bleiben" ? "Hier bleiben" : "Zu „Es läuft“") + " ›") {
+                    zeile(String(localized: "After “Play”"), nachAbspielen == "bleiben" ? String(localized: "Stays on the page you are on")
+                                                                        : String(localized: "Switches to “Now Playing”; adding to the queue stays on the page"),
+                          (nachAbspielen == "bleiben" ? String(localized: "Stay Here") : String(localized: "Go to “Now Playing”")) + " ›") {
                         nachAbspielen = nachAbspielen == "bleiben" ? "jetzt" : "bleiben"
                     }
                 }
 
-                gruppe("Ruhemodus") {
-                    zeile("Ruhemodus", "Zeigt bei laufender Musik das Cover im Vollbild, optional mit Liner Notes",
-                          ["aus": "Aus", "cover": "Cover", "notes": "Cover mit Liner Notes"][ruheModus,
-                                                                                          default: "Cover mit Liner Notes"] + " ›") {
+                gruppe(String(localized: "Ambient Mode")) {
+                    zeile(String(localized: "Ambient Mode"), String(localized: "Shows the cover full screen while music plays, optionally with liner notes"),
+                          ["aus": String(localized: "Off"), "cover": String(localized: "Cover"), "notes": String(localized: "Cover with Liner Notes")][ruheModus,
+                                                                                          default: String(localized: "Cover with Liner Notes")] + " ›") {
                         ruheModus = ["notes": "aus", "aus": "cover", "cover": "notes"][ruheModus, default: "notes"]
                     }
                     if ruheModus != "aus" {
-                        zeile("Starten nach", "Ohne Eingabe der Fernbedienung", "\(ruheNach) \(ruheNach == 1 ? "Minute" : "Minuten") ›") {
+                        zeile(String(localized: "Start After"), String(localized: "Without input from the remote"), ruheNach == 1 ? String(localized: "1 minute ›") : String(localized: "\(ruheNach) minutes ›")) {
                             ruheNach = Self.naechster(ruheNach, in: [1, 3, 5, 10])
                         }
                     }
-                    zeile("Bei Pause abdunkeln nach", "Schützt den Fernseher vor Einbrennen", "\(pauseDunkel) Minuten ›") {
+                    zeile(String(localized: "Dim When Paused After"), String(localized: "Protects the TV from burn-in"), String(localized: "\(pauseDunkel) minutes ›")) {
                         pauseDunkel = Self.naechster(pauseDunkel, in: [5, 15, 30])
                     }
                 }
 
-                gruppe("Server") {
-                    zeile("Adresse", "LinerNotes-Server im Heimnetz", host)
+                gruppe(String(localized: "Server")) {
+                    zeile(String(localized: "Address"), String(localized: "LinerNotes server on your home network"), host)
                     if !zustand.verbunden { adressFeld }
-                    zeile("Verbindung", verbindungsText, zustand.verbunden ? "verbunden" : "getrennt",
+                    zeile(String(localized: "Connection"), verbindungsText, zustand.verbunden ? String(localized: "connected") : String(localized: "disconnected"),
                           wertFarbe: zustand.verbunden ? Farben.gruen : Farben.orange)
                 }
 
-                gruppe("Hördaten") {
-                    zeile("Hörzahlen aus", hoerzahlenHilfe, hoerdaten.map { Self.dienst($0.quelle) } ?? "–")
-                    zeile("Scrobbeln an", "Linn-Wiedergaben aus LinerNotes", scrobbelZiele)
-                    zeile("„Am häufigsten gehört“ anzeigen", "Blendet Sortierung und „Deine Woche“ aus, wenn aus",
-                          (haeufigZeigen ? "An" : "Aus") + " ›") { haeufigZeigen.toggle() }
+                gruppe(String(localized: "Listening Data")) {
+                    zeile(String(localized: "Play Counts From"), hoerzahlenHilfe, hoerdaten.map { Self.dienst($0.quelle) } ?? "–")
+                    zeile(String(localized: "Scrobbling To"), String(localized: "Linn playback from LinerNotes"), scrobbelZiele)
+                    zeile(String(localized: "Show “Most Played”"), String(localized: "Hides the sort option and “Your Week” when off"),
+                          (haeufigZeigen ? String(localized: "On") : String(localized: "Off")) + " ›") { haeufigZeigen.toggle() }
                 }
 
-                gruppe("Hinweis") {
-                    zeile("Konten und Schlüssel",
-                          "Werden auf dem Server eingerichtet (liner.env oder Weboberfläche), nicht am Fernseher", "")
+                gruppe(String(localized: "Note")) {
+                    zeile(String(localized: "Accounts and Keys"),
+                          String(localized: "Set up on the server (liner.env or web interface), not on the TV"), "")
                 }
 
-                gruppe("Über") {
-                    zeile("Bibliothek", bibliothekText, "")
-                    zeile("Version", "App \(appVersion) · Server-API \(version?.api.map(String.init) ?? "–")", "")
-                    zeile("Entwickelt von", "Goran Ristic", "")
+                gruppe(String(localized: "About")) {
+                    zeile(String(localized: "Library"), bibliothekText, "")
+                    zeile(String(localized: "Version"), String(localized: "App \(appVersion) · server API \(version?.api.map(String.init) ?? "–")"), "")
+                    zeile(String(localized: "Developed by"), "Goran Ristic", "")
                 }
             }
             .padding(.horizontal, 96).padding(.vertical, 30)
@@ -133,12 +133,12 @@ struct EinstellungenAnsicht: View {
         HStack(spacing: 16) {
             TextField("http://server:5060", text: $adresse)
                 .font(Schrift.text(28))
-            Button("Übernehmen") {
+            Button("Apply") {
                 if let url = URL(string: adresse.trimmingCharacters(in: .whitespaces)), url.scheme != nil {
                     zustand.basis = url
                     Task { await laden() }
                 } else {
-                    zustand.zeige("Die Adresse ist ungültig.")
+                    zustand.zeige(String(localized: "The address is invalid."))
                 }
             }
             .buttonStyle(PillenStil(klein: true))
@@ -154,21 +154,22 @@ struct EinstellungenAnsicht: View {
     }
 
     private var verbindungsText: String {
-        guard let v = version else { return zustand.verbunden ? "API-Version unbekannt" : "neuer Versuch läuft" }
-        var t = "API-Version \(v.api ?? 0) · Steuerung \(v.steuerung == true ? "an" : "aus") · Navidrome \(v.navidrome == true ? "an" : "aus")"
-        if (v.api ?? 0) != 1 { t += " · App erwartet API 1" }
+        guard let v = version else { return zustand.verbunden ? String(localized: "API version unknown") : String(localized: "retrying") }
+        let an = String(localized: "on"), aus = String(localized: "off")
+        var t = String(localized: "API version \(v.api ?? 0) · control \(v.steuerung == true ? an : aus) · Navidrome \(v.navidrome == true ? an : aus)")
+        if (v.api ?? 0) != 1 { t += String(localized: " · app expects API 1") }
         return t
     }
 
     private var hoerzahlenHilfe: String {
-        guard let h = hoerdaten else { return "Grundlage für „Am häufigsten gehört“ und „Deine Woche“" }
-        var teile = ["Grundlage für „Am häufigsten gehört“ und „Deine Woche“"]
+        guard let h = hoerdaten else { return String(localized: "Basis for “Most Played” and “Your Week”") }
+        var teile = [String(localized: "Basis for “Most Played” and “Your Week”")]
         let gezaehlt = (h.konten ?? []).filter { $0.gezaehlt == true }
         if let a = Self.datum(gezaehlt.compactMap(\.abgeglichen).max() ?? h.zugeordnetAm) {
-            teile.append("zuletzt abgeglichen \(a)")
+            teile.append(String(localized: "last synced \(a)"))
         }
         if let q = h.quote {
-            teile.append("\(q.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE")))) % zugeordnet")
+            teile.append(String(localized: "\(q.formatted(.number.precision(.fractionLength(1)))) % matched"))
         }
         return teile.joined(separator: " · ")
     }
@@ -179,16 +180,16 @@ struct EinstellungenAnsicht: View {
         if ziele.isEmpty { return "aus" }
         return ziele.map { z in
             var t = Self.dienst(z.ziel)
-            if z.bereit != true { t += " (sammelt)" }
+            if z.bereit != true { t += String(localized: " (collecting)") }
             return t
         }.joined(separator: ", ")
     }
 
     private var bibliothekText: String {
-        guard let z = zahlen, let alben = z.alben else { return "vom Server nicht gemeldet" }
-        let f: (Int?) -> String = { ($0 ?? 0).formatted(.number.locale(Locale(identifier: "de_DE"))) }
-        return "\(f(z.kuenstler)) Künstler · \(f(alben)) Alben in \(f(z.werke)) Werken · \(f(z.titel)) Titel"
-            + ((z.mitwirkende ?? 0) > 0 ? " · \(f(z.mitwirkende)) Mitwirkende" : "")
+        guard let z = zahlen, let alben = z.alben else { return String(localized: "not reported by the server") }
+        let f: (Int?) -> String = { ($0 ?? 0).formatted(.number) }
+        return String(localized: "\(f(z.kuenstler)) artists · \(f(alben)) albums in \(f(z.werke)) works · \(f(z.titel)) tracks")
+            + ((z.mitwirkende ?? 0) > 0 ? String(localized: " · \(f(z.mitwirkende)) contributors") : "")
     }
 
     private var appVersion: String {
@@ -207,7 +208,7 @@ struct EinstellungenAnsicht: View {
         switch s {
         case "lastfm": return "Last.fm"
         case "listenbrainz": return "ListenBrainz"
-        case "lokal": return "nur dieser Server"
+        case "lokal": return String(localized: "this server only")
         default: return s
         }
     }
@@ -215,8 +216,7 @@ struct EinstellungenAnsicht: View {
     private static func datum(_ t: Double?) -> String? {
         guard let t else { return nil }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
-        f.dateFormat = "d. MMM, HH:mm"
+        f.setLocalizedDateFormatFromTemplate("dMMMHHmm")
         return f.string(from: Date(timeIntervalSince1970: t))
     }
 

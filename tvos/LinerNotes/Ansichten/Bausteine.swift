@@ -74,16 +74,16 @@ func zeitText(_ sekunden: Double?) -> String {
 func dauerText(_ sekunden: Double?) -> String? {
     guard let s = sekunden, s > 0 else { return nil }
     let min = Int((s / 60).rounded())
-    return min >= 60 ? "\(min / 60) Std \(min % 60) Min" : "\(min) Min"
+    return min >= 60 ? String(localized: "\(min / 60) h \(min % 60) min") : String(localized: "\(min) min")
 }
 
 /// Format wie „16 Bit / 44,1 kHz".
 func formatText(bits: Int?, rate: Int?) -> String? {
     guard let bits, let rate, rate > 0 else { return nil }
     let khz = Double(rate) / 1000
-    let zahl = khz == khz.rounded() ? String(Int(khz))
-        : String(format: "%.1f", khz).replacingOccurrences(of: ".", with: ",")
-    return "\(bits) Bit / \(zahl) kHz"
+    // Dezimalzeichen nach Systemsprache (44,1 / 44.1).
+    let zahl = khz.formatted(.number.precision(.fractionLength(khz == khz.rounded() ? 0 : 1)))
+    return String(localized: "\(bits) bit / \(zahl) kHz")
 }
 
 // MARK: - Plaketten
@@ -347,7 +347,7 @@ struct LaeuftZeichen: View {
             .font(.system(size: 24, weight: .semibold))
             .foregroundStyle(Farben.akzent)
             .symbolEffect(.variableColor.iterative.reversing, isActive: spielt)
-            .accessibilityLabel(spielt ? "läuft" : "pausiert")
+            .accessibilityLabel(spielt ? String(localized: "playing") : "pausiert")
     }
 }
 
@@ -362,7 +362,7 @@ struct HerzKnopf: View {
                 .font(.system(size: 24))
         }
         .buttonStyle(HerzStil(an: an))
-        .accessibilityLabel(an ? "Nicht mehr merken" : "Merken")
+        .accessibilityLabel(an ? String(localized: "Remove from Favourites") : String(localized: "Add to Favourites"))
     }
 }
 
@@ -431,8 +431,8 @@ struct MerkMenue: View {
     let art: MerkArt
 
     var body: some View {
-        Button(zustand.istFavorit(art) ? "Kein Favorit mehr" : "Favorit") { zustand.favoritUmschalten(art) }
-        Button(zustand.istSpaeter(art) ? "Nicht mehr später hören" : "Später hören") { zustand.spaeterUmschalten(art) }
+        Button(zustand.istFavorit(art) ? String(localized: "No longer a favourite") : String(localized: "Favourite")) { zustand.favoritUmschalten(art) }
+        Button(zustand.istSpaeter(art) ? String(localized: "Remove from Listen Later") : String(localized: "Listen Later")) { zustand.spaeterUmschalten(art) }
     }
 }
 

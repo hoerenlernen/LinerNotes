@@ -31,7 +31,7 @@ struct MusikerAnsicht: View {
                 }
                 .padding(.horizontal, 96).padding(.vertical, 40)
             } else if geladen {
-                Text("Zu dieser Person sind keine Mitwirkungen bekannt.")
+                Text("No credits are known for this person.")
                     .font(Schrift.text(30)).foregroundStyle(Farben.leise)
                     .padding(96)
             } else {
@@ -59,11 +59,11 @@ struct MusikerAnsicht: View {
                     .lineLimit(2)
                 HStack(spacing: 18) {
                     if zustand.steuerungAn {
-                        Button("Alle Titel abspielen") { zustand.spielen(musikerId: s.id) }
+                        Button("Play All Tracks") { zustand.spielen(musikerId: s.id) }
                             .buttonStyle(PillenStil(haupt: true))
                     }
                     if s.kuenstlerseite == true {
-                        NavigationLink(value: Ziel.kuenstler(s.id)) { Text("Zur Künstlerseite") }
+                        NavigationLink(value: Ziel.kuenstler(s.id)) { Text("Go to Artist") }
                             .buttonStyle(PillenStil())
                     }
                 }
@@ -75,17 +75,17 @@ struct MusikerAnsicht: View {
 
     private func unterzeile(_ s: MusikerSeite) -> String {
         var teile = Array(s.rollen.prefix(3))
-        teile.append(s.titel == 1 ? "auf 1 Titel deiner Bibliothek" : "auf \(s.titel) Titeln deiner Bibliothek")
+        teile.append(s.titel == 1 ? String(localized: "on 1 track in your library") : String(localized: "on \(s.titel) tracks in your library"))
         return teile.joined(separator: " · ")
     }
 
     private func spieltAuf(_ s: MusikerSeite) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            Abschnitt(titel: "Spielt auf")
+            Abschnitt(titel: String(localized: "Plays On"))
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 40) {
                     ForEach(s.spieltAuf) { a in
-                        AlbumKarte(karte: a, mitKuenstler: true, zusatz: a.titelMit.map { $0 == 1 ? "1 Titel" : "\($0) Titel" })
+                        AlbumKarte(karte: a, mitKuenstler: true, zusatz: a.titelMit.map { $0 == 1 ? String(localized: "1 track") : String(localized: "\($0) tracks") })
                     }
                 }
                 .padding(.vertical, 24).padding(.horizontal, 8)
@@ -97,7 +97,7 @@ struct MusikerAnsicht: View {
 
     private func partner(_ s: MusikerSeite) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Abschnitt(titel: "Oft zusammen mit", quelle: "aus den gemeinsamen Credits")
+            Abschnitt(titel: String(localized: "Often Together With"), quelle: String(localized: "from shared credits"))
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(220), spacing: 30), count: 6),
                       alignment: .leading, spacing: 30) {
                 ForEach(s.oftZusammenMit) { p in
@@ -122,7 +122,7 @@ struct MusikerAnsicht: View {
 
     private func quelleText(_ s: MusikerSeite) -> String {
         let q = (s.quellen ?? []).joined(separator: ", ")
-        return q.isEmpty ? "Quelle: Datei-Tags" : "Quelle: Datei-Tags (\(q)). Gleichnamige Personen sind bis zum MusicBrainz-Abgleich nicht unterscheidbar."
+        return q.isEmpty ? String(localized: "Source: file tags") : String(localized: "Source: file tags (\(q)). People with the same name cannot be told apart until MusicBrainz matching.")
     }
 }
 
@@ -139,7 +139,7 @@ struct MitwirkendeAnsicht: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Mitwirkende")
+                    Text("Credits")
                         .font(Schrift.titel(56, .bold)).foregroundStyle(Farben.titel)
                     if !titel.isEmpty {
                         Text(titel).font(Schrift.text(28)).foregroundStyle(Farben.leise).lineLimit(1)
@@ -168,10 +168,10 @@ struct MitwirkendeAnsicht: View {
                         }
                         .focusSection()
                     }
-                    Text("Quelle: Datei-Tags (\(quellen(l))). Rollen übersetzt, Unbekanntes wie getaggt.")
+                    Text("Source: file tags (\(quellen(l))). Roles translated, unknown roles as tagged.")
                         .font(Schrift.text(20)).foregroundStyle(Farben.leise)
                 } else if geladen {
-                    Text("Keine Mitwirkenden bekannt.").font(Schrift.text(28)).foregroundStyle(Farben.leise)
+                    Text("No credits known.").font(Schrift.text(28)).foregroundStyle(Farben.leise)
                 } else {
                     ProgressView()
                 }

@@ -18,6 +18,7 @@ import re
 import katalog
 import mitwirkende
 import notes
+import sprache
 
 MAX_PERSONEN = 4
 # Instrumente, die im Entwurf als „Am Schlagzeug" stehen; alle übrigen
@@ -60,7 +61,7 @@ def satzanfang(gruppe, rolle):
         return "Produzierte %d Alben in deiner Bibliothek", "u. a. von"
     if rolle == "Remix":
         return "Remixe auf %d Alben in deiner Bibliothek", "u. a. von"
-    return "%s auf %%d Alben in deiner Bibliothek" % rolle, "u. a. von"
+    return "%s auf %d Alben in deiner Bibliothek", "u. a. von"
 
 
 def _alben_in_gruppe(con, kid, gruppe):
@@ -102,7 +103,7 @@ def _partner(con, kid, alben, ohne, n=3):
 
 
 def _aufzaehlen(namen):
-    return namen[0] if len(namen) == 1 else ", ".join(namen[:-1]) + " und " + namen[-1]
+    return namen[0] if len(namen) == 1 else ", ".join(namen[:-1]) + sprache.t(" und ") + namen[-1]
 
 
 def _personen(con, track_id, album_id):
@@ -129,15 +130,20 @@ def _personen(con, track_id, album_id):
     tafeln = []
     for p in leute[:MAX_PERSONEN]:
         rolle = p["rollen"][0]
-        kopf = KOEPFE.get(rolle, rolle) if len(p["rollen"]) == 1 else " · ".join(p["rollen"][:3])
+        kopf = (sprache.t(KOEPFE[rolle]) if rolle in KOEPFE else sprache.rolle(rolle)) if len(p["rollen"]) == 1 \
+            else " · ".join(sprache.rolle(r) for r in p["rollen"][:3])
         n = p["werke"]
         if n <= 1:
-            text = "In deiner Bibliothek nur auf diesem Album."
+            text = sprache.t("In deiner Bibliothek nur auf diesem Album.")
         else:
             anfang, praep = satzanfang(p["gruppe"], rolle)
-            text = anfang % n
+            if "%s" in anfang:                     # unbekannte Rolle: „<Rolle> auf %d …“
+                text = sprache.t("%s auf %d Alben in deiner Bibliothek") % (sprache.rolle(rolle), n)
+            else:
+                text = sprache.t(anfang) % n
             mit = _partner(con, p["id"], p["alben_ids"], album_kuenstler)
-            text += (", %s %s." % ("u. a. mit" if praep == "mit" else praep, _aufzaehlen(mit))) if mit else "."
+            schluss = ", u. a. mit %s." if praep == "mit" else ", u. a. von %s."
+            text += (sprache.t(schluss) % _aufzaehlen(mit)) if mit else "."
         tafeln.append({"art": "mitwirkende", "kopf": kopf, "titel": p["name"], "text": text,
                        "kuenstler_id": p["id"], "alben": n})
     return tafeln
@@ -152,10 +158,10 @@ def _album(con, album_id):
         return None
     teile = []
     if label:
-        teile.append("Label: %s" % label)
+        teile.append(sprache.t("Label: %s") % label)
     if ausgabe and jahr and ausgabe != jahr:
-        teile.append("Diese Ausgabe: %s" % ausgabe)
-    return {"art": "album", "kopf": "Erschienen" if jahr else "Label",
+        teile.append(sprache.t("Diese Ausgabe: %s") % ausgabe)
+    return {"art": "album", "kopf": sprache.t("Erschienen" if jahr else "Label"),
             "titel": str(jahr) if jahr else label,
             "text": " · ".join(teile) if jahr else ""}
 
@@ -181,8 +187,8 @@ def _text(con, album_id):
             continue
         s = satz(b["text"])
         if s:
-            herkunft = b["titel"] + (" · %s" % b["quelle"] if b.get("quelle") else "")
-            return {"art": "text", "kopf": "Aus dem Albumtext", "titel": "", "text": s,
+            herkunft = sprache.t(b["titel"]) + (" · %s" % b["quelle"] if b.get("quelle") else "")
+            return {"art": "text", "kopf": sprache.t("Aus dem Albumtext"), "titel": "", "text": s,
                     "herkunft": herkunft, "eigene_worte": bool(b.get("eigene_worte"))}
     return None
 

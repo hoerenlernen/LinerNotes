@@ -22,12 +22,12 @@ struct TracklisteAnsicht: View {
         ScrollViewReader { blick in
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
-                    Text(inhalt.album ?? inhalt.zuletzt?.album ?? "Titel")
+                    Text(inhalt.album ?? inhalt.zuletzt?.album ?? String(localized: "Track"))
                         .font(Schrift.titel(56, .bold))
                         .foregroundStyle(Farben.titel)
 
                     if tracks.isEmpty {
-                        Text("Für diese Quelle gibt es keine Titelliste.")
+                        Text("There is no track list for this source.")
                             .font(.system(size: 30))
                             .foregroundStyle(Farben.still)
                     } else if let gruppen = werke?.gruppen, !gruppen.isEmpty {
@@ -70,7 +70,7 @@ struct TracklisteAnsicht: View {
         .contextMenu {
             if let pfad = t.pfad {
                 MerkMenue(art: .titel(pfad: pfad))
-                Button("Zu Playlist hinzufügen…") {
+                Button("Add to Playlist…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: t.titel ?? t.beschriftung, unter: inhalt.artist, pfad: pfad))
                 }
             }

@@ -66,7 +66,7 @@ struct TexteAnsicht: View {
            !punkte.isEmpty {
             abschnitt {
                 VStack(alignment: .leading, spacing: 18) {
-                    ueberschrift("Worauf hören", marke: nil)
+                    ueberschrift(String(localized: "What to Listen For"), marke: nil)
                     ForEach(Array(punkte.enumerated()), id: \.offset) { _, punkt in
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             Text("·")
@@ -82,8 +82,8 @@ struct TexteAnsicht: View {
                         ensemble(bes, aktiv: aktiveInstrumente)
                             .padding(.top, 8)
                     }
-                    Text("Hören lernen (" + (hl.lizenz ?? "CC BY-NC-SA 4.0") + ")"
-                         + (hl.zugeordnetUeber.map { " · zugeordnet über " + $0 } ?? ""))
+                    Text(verbatim: "Hören-Lernen (" + (hl.lizenz ?? "CC BY-NC-SA 4.0") + ")"
+                         + (hl.zugeordnetUeber.map { String(localized: " · matched via \($0)") } ?? ""))
                         .font(.system(size: 22))
                         .foregroundStyle(Farben.titel.opacity(0.6))
                         .padding(.top, 6)
@@ -154,7 +154,7 @@ struct TexteAnsicht: View {
                 ForEach(prosa) { block in
                     abschnitt {
                     VStack(alignment: .leading, spacing: 14) {
-                        ueberschrift(block.titel, marke: block.auszug == true ? "Auszug" : nil)
+                        ueberschrift(block.titel, marke: block.auszug == true ? String(localized: "Excerpt") : nil)
                         Text(block.text)
                             .font(.system(size: 36, design: .serif))
                             .foregroundStyle(Farben.leise)
@@ -162,7 +162,7 @@ struct TexteAnsicht: View {
                             // Lesezeilen nicht über rund 80 Zeichen.
                             .frame(maxWidth: 1500, alignment: .leading)
                         if let quelle = block.quelle {
-                            Text("Quelle: \(quelle)")
+                            Text("Source: \(quelle)")
                                 .font(.system(size: 22))
                                 .foregroundStyle(Farben.still)
                         }
@@ -202,7 +202,7 @@ struct TexteAnsicht: View {
                 if let lyrics = lyricsText, !lyrics.isEmpty {
                     abschnitt {
                         VStack(alignment: .leading, spacing: 14) {
-                            ueberschrift("Text zu diesem Titel")
+                            ueberschrift(String(localized: "Lyrics for This Track"))
                             Text(lyrics)
                                 .font(.system(size: 32, design: .serif))
                                 .foregroundStyle(Farben.leise)
@@ -214,7 +214,7 @@ struct TexteAnsicht: View {
                 fakten
 
                 if prosa.isEmpty && besetzung.isEmpty && (lyricsText ?? "").isEmpty {
-                    Text("Zu diesem Album stehen keine Texte in den Dateien.")
+                    Text("The files contain no texts for this album.")
                         .font(.system(size: 34))
                         .foregroundStyle(Farben.still)
                         .padding(.top, 40)
@@ -268,7 +268,7 @@ struct TexteAnsicht: View {
             if !alle.isEmpty {
                 AbschnittsRahmen {
                 VStack(alignment: .leading, spacing: 14) {
-                    ueberschrift("Ausgabe")
+                    ueberschrift(String(localized: "Edition"))
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(alle.enumerated()), id: \.offset) { _, f in
                             HStack(alignment: .top, spacing: 20) {
@@ -280,7 +280,7 @@ struct TexteAnsicht: View {
                                     .font(.system(size: 30))
                                     .foregroundStyle(Farben.leise)
                                 if f.extern == true {
-                                    Text("nachgeschlagen")
+                                    Text("looked up")
                                         .font(.system(size: 18))
                                         .foregroundStyle(Farben.still)
                                 }

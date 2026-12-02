@@ -86,9 +86,10 @@
 				};
 			};
 			buildConfigurationList = CD89E361F79E45658A8F887E /* Build configuration list for PBXProject "LinerNotes" */;
-			developmentRegion = de;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				en,
 				de,
 				Base,
 			);

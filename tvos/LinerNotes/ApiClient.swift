@@ -30,9 +30,9 @@ enum ApiFehler: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .ungueltigeAdresse:        return "Die Serveradresse ist ungültig."
-        case .keineAntwort:             return "Keine Antwort vom Server."
-        case let .serverFehler(_, g):   return g ?? "Der Server meldet einen Fehler."
+        case .ungueltigeAdresse:        return String(localized: "The server address is invalid.")
+        case .keineAntwort:             return String(localized: "No response from the server.")
+        case let .serverFehler(_, g):   return g ?? String(localized: "The server reported an error.")
         }
     }
 }
@@ -47,8 +47,15 @@ actor ApiClient {
         k.timeoutIntervalForRequest = 10
         k.waitsForConnectivity = false
         k.requestCachePolicy = .reloadIgnoringLocalCacheData
+        k.httpAdditionalHeaders = ["Accept-Language": ApiClient.sprache]
         self.sitzung = URLSession(configuration: k)
     }
+
+    /// Sprache, in der die App gerade läuft (nicht die erste Systemsprache:
+    /// Ist das Apple TV auf Französisch und gibt es noch keine französische
+    /// Übersetzung, zeigt die App Englisch – dann soll auch der Server
+    /// Englisch liefern). Der Server fällt bei Unbekanntem auf Englisch zurück.
+    static var sprache: String { Bundle.main.preferredLocalizations.first ?? "en" }
 
     func basisSetzen(_ neu: URL) { basis = neu }
     func adresse(_ pfad: String) -> URL { basis.appendingPathComponent(pfad) }
@@ -145,6 +152,7 @@ final class EreignisStrom: NSObject, URLSessionDataDelegate {
         k.timeoutIntervalForRequest = .infinity
         k.timeoutIntervalForResource = .infinity
         k.requestCachePolicy = .reloadIgnoringLocalCacheData
+        k.httpAdditionalHeaders = ["Accept-Language": ApiClient.sprache]
         self.sitzung = URLSession(configuration: k, delegate: self, delegateQueue: nil)
     }
 

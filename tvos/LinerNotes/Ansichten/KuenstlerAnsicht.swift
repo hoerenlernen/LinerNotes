@@ -29,13 +29,13 @@ struct KuenstlerAnsicht: View {
                         reihe(g.titel, g.alben)
                     }
                     lastfm(s)
-                    if !s.erscheintAuf.isEmpty { reihe("Erscheint auf", s.erscheintAuf, mitKuenstler: true) }
-                    if !s.alsKomponist.isEmpty { reihe("Als Komponist", s.alsKomponist, mitKuenstler: true) }
-                    if let sp = s.spieltAuf, !sp.isEmpty { reihe("Spielt auf", sp, mitKuenstler: true) }
+                    if !s.erscheintAuf.isEmpty { reihe(String(localized: "Appears On"), s.erscheintAuf, mitKuenstler: true) }
+                    if !s.alsKomponist.isEmpty { reihe(String(localized: "As Composer"), s.alsKomponist, mitKuenstler: true) }
+                    if let sp = s.spieltAuf, !sp.isEmpty { reihe(String(localized: "Plays On"), sp, mitKuenstler: true) }
                 }
                 .padding(.horizontal, 96).padding(.vertical, 40)
             } else if geladen {
-                Text("Diesen Künstler gibt es in der Bibliothek nicht mehr.")
+                Text("This artist is no longer in the library.")
                     .font(Schrift.text(30)).foregroundStyle(Farben.leise)
                     .padding(96)
             } else {
@@ -62,12 +62,12 @@ struct KuenstlerAnsicht: View {
                     .foregroundStyle(Farben.leise)
                 HStack(spacing: 18) {
                     if zustand.steuerungAn && (s.anzahlAlben ?? 0) > 0 {
-                        Button("Alles abspielen") { zustand.kuenstlerAlles(s.id) }
+                        Button("Play All") { zustand.kuenstlerAlles(s.id) }
                             .buttonStyle(PillenStil(haupt: true))
                     }
                     // dieselbe ID: auch als Musiker auf fremden Alben
                     if !(s.spieltAuf ?? []).isEmpty {
-                        NavigationLink(value: Ziel.musiker(s.id)) { Text("Als Musiker") }
+                        NavigationLink(value: Ziel.musiker(s.id)) { Text("As Musician") }
                             .buttonStyle(PillenStil())
                     }
                     Button { zustand.favoritUmschalten(.kuenstler(s.id)) } label: {
@@ -75,7 +75,7 @@ struct KuenstlerAnsicht: View {
                             .font(.system(size: 28))
                     }
                     .buttonStyle(ZeichenStil(kante: 72))
-                    .accessibilityLabel("Favorit")
+                    .accessibilityLabel("Favourite")
                     .contextMenu { MerkMenue(art: .kuenstler(s.id)) }
                 }
                 .padding(.top, 10)
@@ -86,8 +86,8 @@ struct KuenstlerAnsicht: View {
 
     private func albenText(_ s: KuenstlerSeite) -> String {
         let n = s.anzahlAlben ?? 0
-        if n == 0 { return "In deiner Bibliothek als Gast oder Komponist" }
-        return n == 1 ? "1 Album in deiner Bibliothek" : "\(n) Alben in deiner Bibliothek"
+        if n == 0 { return String(localized: "In your library as a guest or composer") }
+        return n == 1 ? String(localized: "1 album in your library") : String(localized: "\(n) albums in your library")
     }
 
     private func reihe(_ titel: String, _ alben: [Albumkarte], mitKuenstler: Bool = false) -> some View {
@@ -114,7 +114,7 @@ struct KuenstlerAnsicht: View {
             HStack(alignment: .top, spacing: 80) {
                 if !top.isEmpty {
                     VStack(alignment: .leading, spacing: 18) {
-                        Abschnitt(titel: "Top-Songs", quelle: "Quelle: Last.fm · nur deine Bibliothek")
+                        Abschnitt(titel: String(localized: "Top Songs"), quelle: String(localized: "Source: Last.fm · your library only"))
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(top.prefix(8).enumerated()), id: \.element.id) { i, t in
                                 Button {
@@ -128,7 +128,7 @@ struct KuenstlerAnsicht: View {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(t.titel).font(Schrift.text(28, .semibold))
                                                 .foregroundStyle(Farben.titel).lineLimit(1)
-                                            Text("aus \(t.album ?? "")").font(Schrift.text(22))
+                                            Text("from \(t.album ?? "")").font(Schrift.text(22))
                                                 .foregroundStyle(Farben.leise).lineLimit(1)
                                         }
                                         Spacer(minLength: 0)
@@ -136,9 +136,9 @@ struct KuenstlerAnsicht: View {
                                 }
                                 .buttonStyle(ZeilenStil())
                                 .contextMenu {
-                                    Button("Jetzt abspielen") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true) }
-                                    Button("Als Nächstes") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true, modus: .alsNaechstes) }
-                                    Button("Anhängen") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true, modus: .anhaengen) }
+                                    Button("Play Now") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true) }
+                                    Button("Play Next") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true, modus: .alsNaechstes) }
+                                    Button("Add to Queue") { zustand.spielen(albumId: t.albumId, disc: t.disc, nr: t.nr, einzeln: true, modus: .anhaengen) }
                                 }
                             }
                         }
@@ -148,7 +148,7 @@ struct KuenstlerAnsicht: View {
                 }
                 if !aehnlich.isEmpty {
                     VStack(alignment: .leading, spacing: 18) {
-                        Abschnitt(titel: "Ähnliche Künstler", quelle: "Quelle: Last.fm")
+                        Abschnitt(titel: String(localized: "Similar Artists"), quelle: String(localized: "Source: Last.fm"))
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(200), spacing: 30), count: 4),
                                   alignment: .leading, spacing: 30) {
                             ForEach(aehnlich.prefix(8)) { k in
@@ -189,7 +189,7 @@ struct AlbumKarte: View {
                           ecke: 12, platzhalter: karte.album)
                     .overlay(alignment: .bottomLeading) {
                         if let n = karte.ausgaben, n > 1 {
-                            Text("\(n) Ausgaben")
+                            Text("\(n) editions")
                                 .font(Schrift.text(18, .semibold))
                                 .foregroundStyle(Farben.aufAkzent)
                                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -213,16 +213,16 @@ struct AlbumKarte: View {
         .contextMenu {
             if zustand.steuerungAn {
                 // Werkkarte: immer die Hauptausgabe; sonst dieses Album
-                Button("Abspielen") { spielen(.ersetzen) }
-                Button("Als Nächstes") { spielen(.alsNaechstes) }
-                Button("Anhängen") { spielen(.anhaengen) }
+                Button("Play") { spielen(.ersetzen) }
+                Button("Play Next") { spielen(.alsNaechstes) }
+                Button("Add to Queue") { spielen(.anhaengen) }
             }
             MerkMenue(art: .album(karte.albumId))
-            Button("Zu Playlist hinzufügen…") {
+            Button("Add to Playlist…") {
                 zustand.zuPlaylist(HinzuAuftrag(titel: karte.album ?? "", unter: karte.artist, albumId: karte.albumId))
             }
             if let w = karte.werkId, (karte.ausgaben ?? 1) > 1 {
-                Button("Ausgaben ansehen") { zustand.zeige(.werk(w)) }
+                Button("View Editions") { zustand.zeige(.werk(w)) }
             }
         }
     }

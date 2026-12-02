@@ -176,6 +176,12 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.get("/api/ruhe", params={"pfad": p}).status_code, 404, p)
         self.assertEqual(self.client.get("/api/ruhe").status_code, 400)
         self.assertEqual(self.client.get("/api/ruhe/%d" % tid).status_code, 404)        # Endpoint entfernt
+        en = self.client.get("/api/ruhe", params={"pfad": "R - A/01.flac"}, headers={"Accept-Language": "en-US"})
+        self.assertEqual(en.json()["tafeln"][0]["kopf"], "Released")
+        fr = self.client.get("/api/ruhe", params={"pfad": "x"}, headers={"Accept-Language": "fr-FR"})
+        self.assertEqual(fr.json()["grund"], "Track not found.")                  # Rückfall Englisch
+        de = self.client.get("/api/ruhe", params={"pfad": "x"})
+        self.assertEqual(de.json()["grund"], "Titel nicht gefunden.")
 
     def lautstaerke(self, was, koerper, jetzt, geraetelimit=98, vol_max=65):
         """Ein Lautstärkebefehl gegen einen gemockten Linn -> gesetzter Wert oder None."""

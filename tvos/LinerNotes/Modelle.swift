@@ -603,12 +603,12 @@ struct MitwirkendenListe: Decodable {
         var id: String { gruppe }
         var titel: String {
             switch gruppe {
-            case "musik": return "Musik"
-            case "komposition": return "Komposition und Text"
-            case "produktion": return "Produktion"
-            case "technik": return "Aufnahme und Technik"
-            case "gestaltung": return "Gestaltung"
-            default: return "Weitere"
+            case "musik": return String(localized: "Music")
+            case "komposition": return String(localized: "Composition and lyrics")
+            case "produktion": return String(localized: "Production")
+            case "technik": return String(localized: "Recording and engineering")
+            case "gestaltung": return String(localized: "Design")
+            default: return String(localized: "Other")
             }
         }
     }

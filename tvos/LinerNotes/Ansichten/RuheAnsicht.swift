@@ -179,7 +179,7 @@ struct RuheAnsicht: View {
                 Text(n).font(Schrift.titel(52, .semibold)).foregroundStyle(hell).lineLimit(1).minimumScaleFactor(0.6)
             }
             if let s = t.text, !s.isEmpty {
-                Text(t.art == "text" ? "„\(s)“" : s)
+                Text(t.art == "text" ? String(localized: "“\(s)”") : s)
                     .font(t.art == "text" ? Schrift.titel(30) : Schrift.text(26))
                     .foregroundStyle(Color(red: 0.886, green: 0.839, blue: 0.741))
                     .lineSpacing(6).lineLimit(5)
@@ -202,7 +202,7 @@ struct RuheAnsicht: View {
                     .frame(width: i == tafel % tafeln.count ? 28 : 10, height: 10)
             }
         }
-        .accessibilityLabel("Tafel \(tafel % max(tafeln.count, 1) + 1) von \(tafeln.count)")
+        .accessibilityLabel("Panel \(tafel % max(tafeln.count, 1) + 1) of \(tafeln.count)")
     }
 
     private var fortschritt: some View {

@@ -25,7 +25,7 @@ struct SucheAnsicht: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 if text.trimmingCharacters(in: .whitespaces).count < 2 {
-                    Text("Diktieren mit der Siri Remote: Mikrofontaste halten. Ergebnisse erscheinen beim Sprechen.")
+                    Text("Dictate with the Siri Remote: hold the microphone button. Results appear as you speak.")
                         .font(Schrift.text(22)).foregroundStyle(Farben.leise)
                 }
                 if !zustand.suchhinweis.isEmpty {
@@ -37,16 +37,16 @@ struct SucheAnsicht: View {
                 } else {
                     ForEach(zustand.suchtreffer) { t in
                         zeile(albumId: t.albumId, album: t.album, artist: t.artist,
-                              kuenstlerId: t.kuenstlerId, unter: "\(t.anzahl ?? 0) passende Titel")
+                              kuenstlerId: t.kuenstlerId, unter: String(localized: "\(t.anzahl ?? 0) matching tracks"))
                     }
                 }
 
                 if text.isEmpty && !zustand.verlauf.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Abschnitt(titel: "Zuletzt gehört")
+                        Abschnitt(titel: String(localized: "Recently Played"))
                         ForEach(zustand.verlauf) { v in
                             zeile(albumId: v.albumId, album: v.album, artist: v.artist,
-                                  kuenstlerId: v.kuenstlerId, unter: v.quelle.map { "über \($0)" })
+                                  kuenstlerId: v.kuenstlerId, unter: v.quelle.map { String(localized: "via \($0)") })
                         }
                     }
                 }
@@ -54,7 +54,7 @@ struct SucheAnsicht: View {
             .padding(.horizontal, 96).padding(.vertical, 30)
         }
         .background(Farben.grund)
-        .searchable(text: $text, prompt: "Künstler, Album, Titel oder Musiker")
+        .searchable(text: $text, prompt: String(localized: "Artist, album, track or musician"))
         .onChange(of: text) { _, neu in zustand.suchen(neu) }
         .onAppear { if !text.isEmpty { zustand.suchen(text) } }
     }
@@ -76,9 +76,9 @@ struct SucheAnsicht: View {
             .buttonStyle(ZeilenStil())
             .contextMenu {
                 if zustand.steuerungAn {
-                    Button("Abspielen") { abspielen(albumId, album, artist, .ersetzen) }
-                    Button("Als Nächstes") { abspielen(albumId, album, artist, .alsNaechstes) }
-                    Button("Anhängen") { abspielen(albumId, album, artist, .anhaengen) }
+                    Button("Play") { abspielen(albumId, album, artist, .ersetzen) }
+                    Button("Play Next") { abspielen(albumId, album, artist, .alsNaechstes) }
+                    Button("Add to Queue") { abspielen(albumId, album, artist, .anhaengen) }
                 }
             }
             if let kuenstlerId, let artist {
@@ -86,7 +86,7 @@ struct SucheAnsicht: View {
                     .buttonStyle(VerweisStil(groesse: 24))
             }
             if zustand.steuerungAn {
-                Button("Abspielen") { abspielen(albumId, album, artist, .ersetzen) }
+                Button("Play") { abspielen(albumId, album, artist, .ersetzen) }
                     .buttonStyle(PillenStil(klein: true))
             }
         }
@@ -110,7 +110,7 @@ struct SucheAnsicht: View {
         if let albumId {
             zustand.spielen(albumId: albumId, modus: modus)
         } else if modus == .alsNaechstes {
-            zustand.zeige("Für diesen Treffer gibt es kein „Als Nächstes“.")
+            zustand.zeige(String(localized: "“Play Next” is not available for this result."))
         } else {
             zustand.abspielen(album: album, artist: artist, ersetzen: modus == .ersetzen)
         }
@@ -129,7 +129,7 @@ struct SuchGruppen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 44) {
             if let k = ergebnis.kuenstler, !k.isEmpty {
-                gruppe("Künstler", "kuenstler", k.count) {
+                gruppe(String(localized: "Artists"), "kuenstler", k.count) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 28) {
                             ForEach(k) { PersonPille(id: $0.id, name: $0.name, unter: kuenstlerZeile($0), ziel: .kuenstler($0.id)) }
@@ -145,7 +145,7 @@ struct SuchGruppen: View {
             if !alben.isEmpty || !titel.isEmpty {
                 HStack(alignment: .top, spacing: 80) {
                     if !alben.isEmpty {
-                        gruppe("Alben", "alben", alben.count) {
+                        gruppe(String(localized: "Albums"), "alben", alben.count) {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(alignment: .top, spacing: 36) {
                                     ForEach(alben) { AlbumKarte(karte: $0, mitKuenstler: true, kante: 240) }
@@ -157,7 +157,7 @@ struct SuchGruppen: View {
                         .frame(width: titel.isEmpty ? nil : 560, alignment: .leading)
                     }
                     if !titel.isEmpty {
-                        gruppe("Titel", "titel", titel.count) {
+                        gruppe(String(localized: "Track"), "titel", titel.count) {
                             VStack(alignment: .leading, spacing: 6) {
                                 ForEach(titel.prefix(alben.isEmpty ? 8 : 5)) { SuchTitelZeile(t: $0) }
                             }
@@ -167,7 +167,7 @@ struct SuchGruppen: View {
             }
 
             if let m = ergebnis.mitwirkende, !m.isEmpty {
-                gruppe("Mitwirkende", "mitwirkende", m.count, quelle: "aus den Datei-Tags") {
+                gruppe(String(localized: "Credits"), "mitwirkende", m.count, quelle: String(localized: "from the file tags")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 28) {
                             ForEach(m) { p in
@@ -181,7 +181,7 @@ struct SuchGruppen: View {
             }
 
             if let g = ergebnis.genres, !g.isEmpty {
-                gruppe("Genres", "genres", g.count) {
+                gruppe(String(localized: "Genres"), "genres", g.count) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 20) {
                             ForEach(g) { x in
@@ -209,7 +209,7 @@ struct SuchGruppen: View {
                 let n = ergebnis.anzahl(schluessel)
                 if n > gezeigt && ergebnis.aehnlich != true {
                     NavigationLink(value: Ziel.suchgruppe(gruppe: schluessel, text: text)) {
-                        Text("Alle \(n) ›")
+                        Text("All \(n) ›")
                     }
                     .buttonStyle(VerweisStil(groesse: 22))
                 }
@@ -220,8 +220,8 @@ struct SuchGruppen: View {
     }
 
     private func kuenstlerZeile(_ k: SuchKuenstler) -> String {
-        var teile = [(k.alben ?? 0) == 1 ? "1 Album" : "\(k.alben ?? 0) Alben"]
-        if let t = k.titelMit, t > 0 { teile.append("Musiker auf \(t) Titeln") }
+        var teile = [(k.alben ?? 0) == 1 ? String(localized: "1 album") : String(localized: "\(k.alben ?? 0) albums")]
+        if let t = k.titelMit, t > 0 { teile.append(String(localized: "Musician on \(t) tracks")) }
         return teile.joined(separator: " · ")
     }
 }
@@ -229,7 +229,7 @@ struct SuchGruppen: View {
 func personZeile(_ p: SuchPerson) -> String {
     var teile: [String] = []
     if let r = p.rollen, !r.isEmpty { teile.append(r.prefix(2).joined(separator: ", ")) }
-    if let t = p.titel { teile.append(t == 1 ? "1 Titel" : "\(t) Titel") }
+    if let t = p.titel { teile.append(t == 1 ? String(localized: "1 track") : String(localized: "\(t) tracks")) }
     return teile.joined(separator: " · ")
 }
 
@@ -283,19 +283,19 @@ struct SuchTitelZeile: View {
             .buttonStyle(ZeilenStil())
             .contextMenu {
                 if zustand.steuerungAn {
-                    Button("Abspielen") { spielen(.ersetzen) }
-                    Button("Als Nächstes") { spielen(.alsNaechstes) }
-                    Button("Anhängen") { spielen(.anhaengen) }
+                    Button("Play") { spielen(.ersetzen) }
+                    Button("Play Next") { spielen(.alsNaechstes) }
+                    Button("Add to Queue") { spielen(.anhaengen) }
                 }
                 if let p = t.pfad { MerkMenue(art: .titel(pfad: p)) }
-                Button("Zu Playlist hinzufügen…") {
+                Button("Add to Playlist…") {
                     zustand.zuPlaylist(HinzuAuftrag(titel: t.titel, unter: t.artist, trackIds: [t.trackId]))
                 }
-                Button("Zum Album") { zustand.zeige(.album(t.albumId)) }
-                if let k = t.kuenstlerId { Button("Zum Künstler") { zustand.zeige(.kuenstler(k)) } }
+                Button("Go to Album") { zustand.zeige(.album(t.albumId)) }
+                if let k = t.kuenstlerId { Button("Go to Artist") { zustand.zeige(.kuenstler(k)) } }
             }
             if zustand.steuerungAn {
-                Button("Anhängen") { spielen(.anhaengen) }
+                Button("Add to Queue") { spielen(.anhaengen) }
                     .buttonStyle(PillenStil(klein: true))
             }
         }
@@ -325,8 +325,8 @@ struct SuchGruppeAnsicht: View {
     @State private var geladen = false
 
     private var ueberschrift: String {
-        ["kuenstler": "Künstler", "alben": "Alben", "titel": "Titel",
-         "mitwirkende": "Mitwirkende", "genres": "Genres"][gruppe] ?? gruppe
+        ["kuenstler": String(localized: "Artists"), "alben": String(localized: "Albums"), "titel": String(localized: "Track"),
+         "mitwirkende": String(localized: "Credits"), "genres": String(localized: "Genres")][gruppe] ?? gruppe
     }
 
     var body: some View {
@@ -334,14 +334,14 @@ struct SuchGruppeAnsicht: View {
             VStack(alignment: .leading, spacing: 30) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(ueberschrift).font(Schrift.titel(56, .bold)).foregroundStyle(Farben.titel)
-                    Text("„\(text)“").font(Schrift.text(28)).foregroundStyle(Farben.leise)
+                    Text("“\(text)”").font(Schrift.text(28)).foregroundStyle(Farben.leise)
                 }
                 if !geladen { ProgressView() }
                 switch gruppe {
                 case "kuenstler":
                     raster { ForEach(kuenstler) { k in
                         PersonPille(id: k.id, name: k.name,
-                                    unter: (k.alben ?? 0) == 1 ? "1 Album" : "\(k.alben ?? 0) Alben", ziel: .kuenstler(k.id))
+                                    unter: (k.alben ?? 0) == 1 ? String(localized: "1 album") : String(localized: "\(k.alben ?? 0) albums"), ziel: .kuenstler(k.id))
                     } }
                 case "mitwirkende":
                     raster { ForEach(personen) { p in
