@@ -161,6 +161,21 @@ class ApiTests(unittest.TestCase):
         r = self.client.post("/api/stern", json={"art": "album", "id": 1}, headers={"Origin": "https://evil.example"})
         self.assertEqual(r.status_code, 403)
 
+    def test_ruhe_endpunkt(self):
+        import datenbank, json, sqlite3
+        datenbank.vorbereiten(self.tmp.name + "/liner.db")
+        with sqlite3.connect(self.tmp.name + "/liner.db") as c:
+            aid = c.execute("INSERT INTO album(ordner, artist, album, jahr, label, tracks, tags_json) "
+                            "VALUES ('R - A', 'R', 'A', '1999', 'Lbl', 1, '{}')").lastrowid
+            tid = c.execute("INSERT INTO track(album_id, pfad, disc, nr, titel, tags_json) "
+                            "VALUES (?, 'R - A/01.flac', 1, 1, 'T', '{}')", (aid,)).lastrowid
+        r = self.client.get("/api/ruhe/%d" % tid)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["tafeln"][0]["titel"], "1999")
+        self.assertEqual(self.client.get("/api/ruhe", params={"pfad": "R - A/01.flac"}).json()["track_id"], tid)
+        self.assertEqual(self.client.get("/api/ruhe/999999").status_code, 404)
+        self.assertEqual(self.client.get("/api/ruhe").status_code, 400)
+
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:
             r=self.client.post("/api/steuerung/play",headers={"Origin":"https://evil.example"})

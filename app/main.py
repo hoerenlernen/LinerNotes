@@ -59,6 +59,7 @@ import werke as werke_mod
 import uebersicht as uebersicht_mod
 import hoeren as hoeren_mod
 import suche as suche_mod
+import ruhe as ruhe_mod
 import playlisten as playlisten_mod
 import gemerkt as gemerkt_mod
 
@@ -1587,6 +1588,21 @@ async def api_album_mitwirkende(album_id: int, track_id: int = None):
     erg = await asyncio.to_thread(_katalog_lesen, katalog_mod.album_mitwirkende, album_id, track_id)
     if erg is None:
         return JSONResponse({"ok": False, "grund": "Nicht gefunden."}, status_code=404)
+    return JSONResponse(erg)
+
+
+@app.get("/api/ruhe")
+@app.get("/api/ruhe/{titel_id}")
+async def api_ruhe(titel_id: int = None, pfad: str = ""):
+    """Liner-Notes-Tafeln für den Ruhemodus der App (Stufe H): Mitwirkende
+    des Titels, Jahr/Label, ein Satz aus dem Albumtext. Titel über die ID
+    oder - weil Track-IDs bei jedem geänderten Album neu vergeben werden -
+    über den Dateipfad (?pfad=, wie aktueller_pfad in /api/now)."""
+    if titel_id is None and not pfad:
+        return JSONResponse({"ok": False, "grund": "titel_id oder pfad angeben."}, status_code=400)
+    erg = await asyncio.to_thread(_katalog_lesen, ruhe_mod.tafeln, titel_id, pfad or None)
+    if erg is None:
+        return JSONResponse({"ok": False, "grund": "Titel nicht gefunden."}, status_code=404)
     return JSONResponse(erg)
 
 
