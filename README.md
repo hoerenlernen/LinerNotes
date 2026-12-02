@@ -15,7 +15,9 @@
 
 Bei Schallplatten und CDs gehörte das Booklet zum Musikhören. Man konnte nachlesen, wer mitspielt, wie eine Aufnahme entstanden ist und was hinter einem Album steckt. Bei digitalen Medien gibt es diese Begleitmaterialien weiterhin – oft als PDF oder als Informationen in einer App. Zum Lesen greift man dann aber zum iPad, einem anderen Tablet oder zum PC oder Mac.
 
-LinerNotes entstand aus dem Wunsch, diese Informationen beim Hören auf dem Fernseher zu sehen: gut lesbar, vom Sofa aus, passend zur laufenden Musik. Dazu gehören eine native App für Apple TV, ein selbst betriebener Server und eine Browseroberfläche. Die optionale Verbindung zu [Hören-Lernen](https://github.com/hoerenlernen/hoeren-lernen) ergänzt zeitlich passende Hörhinweise: ein Instrument, ein Wechsel im Arrangement oder ein Detail, das man sonst vielleicht überhört.
+LinerNotes entstand aus dem Wunsch, diese Informationen beim Hören auf dem Fernseher zu sehen: gut lesbar, vom Sofa aus, passend zur laufenden Musik.
+
+Zugleich ist die Apple-TV-App eine vollständige Oberfläche für die eigene Musiksammlung: alle Alben und Künstler bequem durchstöbern, suchen und abspielen – ähnlich wie mit Roon oder der Linn-App (Kazoo), nur auf dem Fernseher und mit dem Booklet im Mittelpunkt. Streamingdienste, Multiroom und Klangbearbeitung bietet LinerNotes nicht; abgespielt wird die eigene Bibliothek über den Player. Dazu gehören eine native App für Apple TV, ein selbst betriebener Server und eine Browseroberfläche. Die optionale Verbindung zu [Hören-Lernen](https://github.com/hoerenlernen/hoeren-lernen) ergänzt zeitlich passende Hörhinweise: ein Instrument, ein Wechsel im Arrangement oder ein Detail, das man sonst vielleicht überhört.
 
 **Wichtig zum aktuellen Umfang:** Die Booklet-Idee beschreibt die Motivation. LinerNotes zeigt verfügbare Albumtexte, Mitwirkende, Metadaten und Hörhinweise. Einen Viewer für mehrseitige PDF-Booklets gibt es noch nicht.
 
@@ -137,7 +139,9 @@ Die separat bezogenen Hören-Lernen-Texte behalten ihre CC-BY-NC-SA-4.0-Lizenz. 
 
 With vinyl records and CDs, the booklet was part of listening to music. You could read who played on a record, how it was made, and the story behind the album. Digital releases still offer some of this material, often as a PDF or inside an app – but reading it means reaching for an iPad, another tablet, a PC or a Mac.
 
-LinerNotes grew out of a wish to bring that information to the TV while listening: readable from the sofa and connected to the music currently playing. It consists of a native Apple TV app, a self-hosted server and a browser interface. The optional connection to [Hören-Lernen](https://github.com/hoerenlernen/hoeren-lernen) adds timed listening notes: an instrument to listen for, a change in the arrangement, or a detail you might otherwise miss.
+LinerNotes grew out of a wish to bring that information to the TV while listening: readable from the sofa and connected to the music currently playing.
+
+At the same time, the Apple TV app is a complete interface for your own music collection: browse, search and play all your albums and artists comfortably – much like Roon or the Linn app (Kazoo), but on the TV and with the booklet at the centre. LinerNotes does not offer streaming services, multi-room or sound processing; it plays your own library through the player. It consists of a native Apple TV app, a self-hosted server and a browser interface. The optional connection to [Hören-Lernen](https://github.com/hoerenlernen/hoeren-lernen) adds timed listening notes: an instrument to listen for, a change in the arrangement, or a detail you might otherwise miss.
 
 **Current scope:** The booklet is the motivation. LinerNotes shows available album notes, credits, metadata and listening notes. There is no viewer for multipage PDF booklets yet.
 
