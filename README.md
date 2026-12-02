@@ -74,6 +74,8 @@ Die Konfigurationsvorlage ist [`.env.beispiel`](.env.beispiel). Sie beschreibt P
 
 Für den Betrieb müssen Browser und TV-App den Server erreichen; für Ereignismeldungen muss auch der Linn den Server erreichen können. Automatische Gerätesuche erfordert ein passend konfiguriertes lokales Netzwerk. Die Steuerungs-API hat keine eigene Benutzeranmeldung: Zugriff nur aus einem vertrauenswürdigen Heimnetz oder über einen entsprechend abgesicherten Zugang/VPN.
 
+**Maximale Lautstärke:** Die Obergrenze wird im Player selbst eingestellt, bei Linn in Konfig bzw. der Linn-App (Volume Limit). Sie gilt für alle Steuerungen, also auch für LinerNotes. LinerNotes setzt keine eigene Obergrenze; optional lässt sich mit `LINER_VOL_MAX` eine niedrigere festlegen. Pro Befehl ändert LinerNotes die Lautstärke um höchstens fünf Schritte (`LINER_VOL_SCHRITT_MAX`), auch beim direkten Setzen eines Werts.
+
 Musikdateien werden im normalen Anzeige- und Indexbetrieb gelesen. Das gesonderte Wartungswerkzeug `tagvault.py restore --apply` kann Tags schreiben und gehört nicht zum normalen Start.
 
 ### Bekannte Einschränkung
@@ -155,6 +157,8 @@ The initial release is intended for technically interested users and contributor
 [`.env.beispiel`](.env.beispiel) is the configuration template for the player, music directory, media server and optional credentials. These services are not bundled or automatically installed. Python dependencies are listed in [`requirements.txt`](requirements.txt); [`bin/start.sh`](bin/start.sh) starts the server.
 
 Browsers and the TV app must be able to reach the server, and the Linn must also reach it for event callbacks. Automatic discovery requires a suitably configured local network. The control API has no built-in user authentication: restrict access to a trusted home network or an appropriately secured connection/VPN.
+
+**Maximum volume:** The upper limit is set in the player itself, for Linn in Konfig or the Linn app (Volume Limit). It applies to every control, including LinerNotes. LinerNotes sets no limit of its own; `LINER_VOL_MAX` can optionally set a lower one. Each command changes the volume by at most five steps (`LINER_VOL_SCHRITT_MAX`), including when a value is set directly.
 
 Normal display and indexing operations read music files. The separate maintenance command `tagvault.py restore --apply` can write tags and is not part of normal startup.
 
