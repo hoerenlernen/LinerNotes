@@ -41,7 +41,7 @@ NAVIDROME_DB = os.environ.get(
     "NAVIDROME_DB", "/var/lib/navidrome/navidrome.db")
 
 
-def wiedergaben(db_pfad, ab, benutzer="gr"):
+def wiedergaben(db_pfad, ab, benutzer):
     """Titel mit Wiedergabedatum ab `ab`, aufsteigend nach Zeit."""
     con = sqlite3.connect("file:%s?mode=ro" % db_pfad, uri=True)
     con.row_factory = sqlite3.Row
@@ -66,7 +66,8 @@ def main():
     p.add_argument("--ab", default="2026-03-26",
                    help="nur Wiedergaben ab diesem Datum (Standard: 2026-03-26,"
                         " der Tag, an dem das Senden abgeschaltet wurde)")
-    p.add_argument("--benutzer", default="gr")
+    p.add_argument("--benutzer", default=os.environ.get("NAVIDROME_USER", ""),
+                   help="Navidrome-Benutzer (Standard: NAVIDROME_USER)")
     p.add_argument("--schreiben", action="store_true",
                    help="ohne diese Angabe nur zeigen, was passieren wuerde")
     p.add_argument("--db", default=NAVIDROME_DB)

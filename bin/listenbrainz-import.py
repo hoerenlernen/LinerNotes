@@ -4,8 +4,8 @@
 """
 listenbrainz-import.py – vorhandene Last.fm-Historie einmalig an ListenBrainz geben.
 
-  listenbrainz-import.py --konten gr,no6671            # Probelauf: zählt nur
-  listenbrainz-import.py --konten gr,no6671 --schreiben
+  listenbrainz-import.py --konten meinkonto,zweitkonto            # Probelauf: zählt nur
+  listenbrainz-import.py --konten meinkonto,zweitkonto --schreiben
 
 Quelle ist die Tabelle `hoeren` (von lastfm-verlauf.py geholt), nicht
 Last.fm selbst. Gesendet wird als listen_type "import" in Stapeln, mit den

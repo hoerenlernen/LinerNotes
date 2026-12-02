@@ -50,7 +50,7 @@ class Basis(unittest.TestCase):
 
     def hoeren(self, *zeilen):
         self.con.executemany("INSERT INTO hoeren(konto, zeit, artist, album, titel) VALUES (?,?,?,?,?)",
-                             [("lastfm:gr",) + z for z in zeilen])
+                             [("lastfm:hoerer",) + z for z in zeilen])
         self.con.commit()
 
     def kid(self, name):
@@ -127,7 +127,7 @@ class Sterne(Basis):
             CREATE TABLE artist (id TEXT PRIMARY KEY, name TEXT);
             CREATE TABLE media_file (id TEXT PRIMARY KEY, path TEXT, album_id TEXT, album_artist_id TEXT);
             CREATE TABLE annotation (user_id TEXT, item_id TEXT, item_type TEXT, starred BOOL, starred_at TEXT);
-            INSERT INTO user VALUES ('u1', 'gr');
+            INSERT INTO user VALUES ('u1', 'hoerer');
             INSERT INTO artist VALUES ('ar1', 'boz scaggs'), ('ar2', 'Johnny Cash');
             INSERT INTO media_file VALUES ('m1', 'Scaggs - Out/01.flac', 'al1', 'ar1'),
                                           ('m2', 'Cash - AmIV/01.flac', 'al2', 'ar2'),
@@ -138,7 +138,7 @@ class Sterne(Basis):
         aufrufe = self.aufrufe = []
 
         class Navi:
-            db_pfad, benutzer, eingerichtet = self.nd, "gr", True
+            db_pfad, benutzer, eingerichtet = self.nd, "hoerer", True
 
             def _ruf(self, pfad, **a):
                 aufrufe.append((pfad, a))

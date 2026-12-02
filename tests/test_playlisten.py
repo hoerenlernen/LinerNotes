@@ -22,7 +22,7 @@ class NavidromeAttrappe:
     """Subsonic-Aufrufe auf einer navidrome.db-Kopie nachgebildet (updated_at zählt hoch)."""
 
     def __init__(self, pfad):
-        self.db_pfad, self.benutzer, self.eingerichtet = pfad, "gr", True
+        self.db_pfad, self.benutzer, self.eingerichtet = pfad, "hoerer", True
         self.aufrufe, self._uhr = [], 0
 
     def _neu_stand(self, con, pid):
@@ -96,7 +96,7 @@ class Basis(unittest.TestCase):
             CREATE TABLE playlist_tracks (id INTEGER, playlist_id TEXT, media_file_id TEXT);
             CREATE TABLE media_file (id TEXT PRIMARY KEY, path TEXT, title TEXT, artist TEXT, album TEXT,
               duration REAL, missing BOOL DEFAULT 0);
-            INSERT INTO user VALUES ('u1', 'gr'), ('u2', 'elia');""")
+            INSERT INTO user VALUES ('u1', 'hoerer'), ('u2', 'gast');""")
         self.tracks = {}
         for a, (ordner, artist, album, titel) in enumerate([
                 ("Scaggs - Out", "Boz Scaggs", "Out Of The Blues", ["Rock and Stick", "Radiator 110", "Those Lies"]),
@@ -259,7 +259,7 @@ class LinnAbgleich(Basis):
     def lauf(self, probe=False):
         self.ziel = os.path.join(self.musik, "_Linn-Playlists")
         meldungen = []
-        r = linn.abgleichen(self.nd_db, "gr", self.musik, self.ziel, probe, rescan=None, log=meldungen.append)
+        r = linn.abgleichen(self.nd_db, "hoerer", self.musik, self.ziel, probe, rescan=None, log=meldungen.append)
         return r
 
     def test_schreibt_format_wie_jarv_und_nur_geaendertes(self):

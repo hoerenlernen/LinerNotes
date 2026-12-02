@@ -154,12 +154,12 @@ class Hoeren(Basis):
         con.executescript("CREATE TABLE hoeren (zeit INTEGER NOT NULL, artist TEXT NOT NULL, album TEXT,"
                           " titel TEXT NOT NULL, konto TEXT, PRIMARY KEY (zeit, artist, titel)) WITHOUT ROWID;"
                           "CREATE TABLE hoeren_stand (schluessel TEXT PRIMARY KEY, wert TEXT);"
-                          "INSERT INTO hoeren VALUES (1,'A','B','T','gr');"
-                          "INSERT INTO hoeren_stand VALUES ('erstlauf_fertig:gr','1');"
+                          "INSERT INTO hoeren VALUES (1,'A','B','T','hoerer');"
+                          "INSERT INTO hoeren_stand VALUES ('erstlauf_fertig:hoerer','1');"
                           "PRAGMA user_version=4;")
         datenbank.migrieren(con)
-        self.assertEqual(con.execute("SELECT konto, zeit FROM hoeren").fetchall(), [("lastfm:gr", 1)])
-        self.assertEqual(hoeren._stand(con, "erstlauf_fertig:lastfm:gr"), "1")
+        self.assertEqual(con.execute("SELECT konto, zeit FROM hoeren").fetchall(), [("lastfm:hoerer", 1)])
+        self.assertEqual(hoeren._stand(con, "erstlauf_fertig:lastfm:hoerer"), "1")
         con.close()
 
 
