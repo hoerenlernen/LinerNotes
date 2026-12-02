@@ -40,6 +40,23 @@ enum Einstellungen {
     /// Nach „Abspielen“: "jetzt" (Standard, zu „Es läuft“ wechseln) oder "bleiben".
     static let nachAbspielenSchluessel = "liner.nachAbspielen"
 
+    /// Ruhemodus (Stufe H): "aus", "cover" oder "notes" (Standard: Cover mit Liner Notes).
+    static let ruheModusSchluessel = "liner.ruheModus"
+    /// Minuten ohne Eingabe, bis der Ruhemodus startet (1/3/5/10, Standard 3).
+    static let ruheNachSchluessel = "liner.ruheNach"
+    /// Minuten Pause, bis abgedunkelt wird (5/15/30, Standard 15).
+    static let pauseDunkelSchluessel = "liner.pauseDunkel"
+
+    static var ruheModus: String { UserDefaults.standard.string(forKey: ruheModusSchluessel) ?? "notes" }
+    static var ruheNachMinuten: Int {
+        let n = UserDefaults.standard.integer(forKey: ruheNachSchluessel)
+        return [1, 3, 5, 10].contains(n) ? n : 3
+    }
+    static var pauseDunkelMinuten: Int {
+        let n = UserDefaults.standard.integer(forKey: pauseDunkelSchluessel)
+        return [5, 15, 30].contains(n) ? n : 15
+    }
+
     static func farbschema(_ wert: String) -> ColorScheme? {
         switch wert {
         case "hell":   return .light

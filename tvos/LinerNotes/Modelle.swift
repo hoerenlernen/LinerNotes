@@ -1125,3 +1125,26 @@ struct Albumtexte: Decodable {
         case albumId = "album_id"
     }
 }
+
+// MARK: - Ruhemodus (Stufe H)
+
+/// Eine Liner-Notes-Tafel: Mitwirkende, Erscheinungsjahr/Label oder ein
+/// Satz aus dem Albumtext (GET /api/ruhe?pfad=…).
+struct RuheTafel: Decodable, Hashable {
+    var art: String
+    var kopf: String?
+    var titel: String?
+    var text: String?
+    var herkunft: String?
+}
+
+struct RuheAntwort: Decodable {
+    var trackId: Int?
+    var albumId: Int?
+    var tafeln: [RuheTafel]
+    enum CodingKeys: String, CodingKey {
+        case tafeln
+        case trackId = "track_id"
+        case albumId = "album_id"
+    }
+}

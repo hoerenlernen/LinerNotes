@@ -65,6 +65,11 @@ final class Zustand: ObservableObject {
     @Published var position: Double = 0
     /// Abdunkeln nach langer Pause (OLED-Schutz).
     @Published var abgedunkelt = false
+    /// Ruhemodus sichtbar (Stufe H) und seine Tafeln zum laufenden Titel.
+    @Published private(set) var ruheAktiv = false
+    @Published private(set) var ruheTafeln: [RuheTafel] = []
+    private var ruheFuer: String?
+    private var letzteEingabe = Date()
     /// Wunsch, zu einem bestimmten Reiter zu wechseln. Nach „Album
     /// abspielen" will man sehen, was jetzt läuft – von Hand zurück zu
     /// wechseln ist ein unnötiger Schritt.
@@ -700,15 +705,19 @@ final class Zustand: ObservableObject {
         }
     }
 
-    // MARK: - Uhr und Bildschirm
+    // MARK: - Uhr, Bildschirm und Ruhemodus
 
     /// Zwischen den Meldungen wird interpoliert, statt den Server zu fragen.
+    /// Dieselbe Uhr prüft Pause und Ruhemodus – beides läuft weiter, ohne
+    /// dass der Server etwas meldet.
     private func uhrStarten() {
         uhr?.invalidate()
         uhr = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, let ref = self.standRef else { return }
-                guard self.jetzt.spieltAb else { return }
+                guard let self else { return }
+                self.pausenpruefung()
+                self.ruhepruefung()
+                guard let ref = self.standRef, self.jetzt.spieltAb else { return }
                 var p = ref.position + Date().timeIntervalSince(ref.zeit)
                 if let dauer = self.jetzt.zeit?.dauerS, dauer > 0 { p = Swift.min(p, dauer) }
                 self.position = p
@@ -716,30 +725,38 @@ final class Zustand: ObservableObject {
         }
     }
 
-    /// Bildschirmschoner nur unterdrücken, solange wirklich etwas läuft.
-    /// Bei Pause nach fünf Minuten abdunkeln, bei Stopp alles freigeben –
-    /// ein Fernseher zeigt dieses Bild sonst stundenlang unverändert.
+    /// Bildschirmschoner: Ist der Ruhemodus eingeschaltet, hält die App den
+    /// Bildschirm, solange Musik läuft (sonst käme der tvOS-Schoner vor dem
+    /// Ruhemodus) und solange der Ruhemodus sichtbar ist – er schützt selbst
+    /// gegen Einbrennen (Wandern, Abdunkeln). Ist er aus, bleibt der
+    /// Schoner von tvOS zuständig. Bei Pause nach der eingestellten Zeit
+    /// abdunkeln, bei Stopp alles freigeben.
     private func bildschirmPflegen(_ stand: Jetzt) {
         if stand.spieltAb {
             pausiertSeit = nil
             abgedunkelt = false
-            bildschirmHalten(true)
         } else if stand.pausiert {
             if pausiertSeit == nil { pausiertSeit = Date() }
-            bildschirmHalten(false)
-            if let seit = pausiertSeit, Date().timeIntervalSince(seit) > 300 {
-                abgedunkelt = true
-            }
+            pausenpruefung()
         } else {
             pausiertSeit = nil
             abgedunkelt = false
-            bildschirmFreigeben()
+            ruheBeenden()
         }
+        bildschirmAbgleichen()
+        if ruheAktiv { ruheTafelnLaden() }
+    }
+
+    private func bildschirmAbgleichen() {
+        let ruheAn = Einstellungen.ruheModus != "aus"
+        bildschirmHalten(ruheAktiv || (ruheAn && jetzt.spieltAb))
     }
 
     private func bildschirmHalten(_ an: Bool) {
         #if canImport(UIKit)
-        UIApplication.shared.isIdleTimerDisabled = an
+        if UIApplication.shared.isIdleTimerDisabled != an {
+            UIApplication.shared.isIdleTimerDisabled = an
+        }
         #endif
     }
 
@@ -749,10 +766,56 @@ final class Zustand: ObservableObject {
         #endif
     }
 
-    /// Wird vom Zeitgeber der Ansicht gerufen: die Pausendauer läuft
-    /// weiter, ohne dass der Server etwas meldet.
     func pausenpruefung() {
         guard let seit = pausiertSeit else { return }
-        if Date().timeIntervalSince(seit) > 300 { abgedunkelt = true }
+        if Date().timeIntervalSince(seit) > Double(Einstellungen.pauseDunkelMinuten * 60), !abgedunkelt {
+            abgedunkelt = true
+        }
+    }
+
+    // MARK: Ruhemodus (Stufe H)
+
+    /// Jede Eingabe der Fernbedienung (Taste oder Touch-Fläche). Kommt vom
+    /// Eingabewächter am Fenster; beendet einen laufenden Ruhemodus.
+    func eingabe() {
+        letzteEingabe = Date()
+        if abgedunkelt && !ruheAktiv { abgedunkelt = false; pausiertSeit = pausiertSeit.map { _ in Date() } }
+        ruheBeenden()
+    }
+
+    private func ruhepruefung() {
+        guard !ruheAktiv, Einstellungen.ruheModus != "aus", jetzt.spieltAb else { return }
+        if Date().timeIntervalSince(letzteEingabe) >= Double(Einstellungen.ruheNachMinuten * 60) {
+            ruheStarten()
+        }
+    }
+
+    func ruheStarten() {
+        guard !ruheAktiv else { return }
+        ruheAktiv = true
+        ruheTafelnLaden()
+        bildschirmAbgleichen()
+    }
+
+    func ruheBeenden() {
+        guard ruheAktiv else { return }
+        ruheAktiv = false
+        bildschirmAbgleichen()
+    }
+
+    /// Tafeln zum laufenden Titel, einmal je Titel. Nur im Modus „Cover mit
+    /// Liner Notes"; ohne Daten bleibt die Liste leer (nur Cover).
+    private func ruheTafelnLaden() {
+        guard Einstellungen.ruheModus == "notes" else { ruheTafeln = []; ruheFuer = nil; return }
+        guard let pfad = jetzt.aktuellerPfad, !pfad.isEmpty else { ruheTafeln = []; ruheFuer = nil; return }
+        guard pfad != ruheFuer else { return }
+        ruheFuer = pfad
+        Task { [weak self] in
+            guard let self else { return }
+            let a = try? await self.client.hole("api/ruhe", RuheAntwort.self,
+                                                abfrage: [URLQueryItem(name: "pfad", value: pfad)])
+            guard self.ruheFuer == pfad else { return }
+            self.ruheTafeln = a?.tafeln ?? []
+        }
     }
 }

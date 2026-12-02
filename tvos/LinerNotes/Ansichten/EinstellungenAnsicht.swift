@@ -16,9 +16,12 @@ struct EinstellungenAnsicht: View {
     @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
     @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
     @AppStorage(Einstellungen.nachAbspielenSchluessel) private var nachAbspielen = "jetzt"
+    @AppStorage(Einstellungen.ruheModusSchluessel) private var ruheModus = "notes"
+    @AppStorage(Einstellungen.ruheNachSchluessel) private var ruheNach = 3
+    @AppStorage(Einstellungen.pauseDunkelSchluessel) private var pauseDunkel = 15
 
-    /// Entwurf „Einstellungen": nur Darstellung, „Nach Abspielen" und der
-    /// Schalter „Am häufigsten gehört" sind änderbar; alles andere zeigt den
+    /// Entwurf „Einstellungen": nur Darstellung, „Nach Abspielen", der
+    /// Ruhemodus und der Schalter „Am häufigsten gehört" sind änderbar; alles andere zeigt den
     /// Stand des Servers. Konten und Schlüssel werden auf dem Server
     /// eingerichtet. Ausnahme: ohne Verbindung lässt sich die Adresse
     /// eintragen, sonst käme man von einer falschen Adresse nicht mehr weg.
@@ -36,6 +39,22 @@ struct EinstellungenAnsicht: View {
                                                                         : "Wechselt zu „Es läuft“; Anhängen bleibt auf der Seite",
                           (nachAbspielen == "bleiben" ? "Hier bleiben" : "Zu „Es läuft“") + " ›") {
                         nachAbspielen = nachAbspielen == "bleiben" ? "jetzt" : "bleiben"
+                    }
+                }
+
+                gruppe("Ruhemodus") {
+                    zeile("Ruhemodus", "Zeigt bei laufender Musik das Cover im Vollbild, optional mit Liner Notes",
+                          ["aus": "Aus", "cover": "Cover", "notes": "Cover mit Liner Notes"][ruheModus,
+                                                                                          default: "Cover mit Liner Notes"] + " ›") {
+                        ruheModus = ["notes": "aus", "aus": "cover", "cover": "notes"][ruheModus, default: "notes"]
+                    }
+                    if ruheModus != "aus" {
+                        zeile("Starten nach", "Ohne Eingabe der Fernbedienung", "\(ruheNach) \(ruheNach == 1 ? "Minute" : "Minuten") ›") {
+                            ruheNach = Self.naechster(ruheNach, in: [1, 3, 5, 10])
+                        }
+                    }
+                    zeile("Bei Pause abdunkeln nach", "Schützt den Fernseher vor Einbrennen", "\(pauseDunkel) Minuten ›") {
+                        pauseDunkel = Self.naechster(pauseDunkel, in: [5, 15, 30])
                     }
                 }
 
@@ -61,6 +80,7 @@ struct EinstellungenAnsicht: View {
                 gruppe("Über") {
                     zeile("Bibliothek", bibliothekText, "")
                     zeile("Version", "App \(appVersion) · Server-API \(version?.api.map(String.init) ?? "–")", "")
+                    zeile("Entwickelt von", "Goran", "")
                 }
             }
             .padding(.horizontal, 96).padding(.vertical, 30)
@@ -175,6 +195,12 @@ struct EinstellungenAnsicht: View {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "\(v) (\(b))"
+    }
+
+    /// Nächster Wert der Auswahl, nach dem letzten wieder der erste.
+    private static func naechster(_ wert: Int, in werte: [Int]) -> Int {
+        guard let i = werte.firstIndex(of: wert) else { return werte[min(1, werte.count - 1)] }
+        return werte[(i + 1) % werte.count]
     }
 
     private static func dienst(_ s: String) -> String {

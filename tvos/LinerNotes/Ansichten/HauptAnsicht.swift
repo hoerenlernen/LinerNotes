@@ -87,6 +87,14 @@ struct HauptAnsicht: View {
             PlaylistHinzuAnsicht(auftrag: a).environmentObject(zustand).wiedergabeTaste(zustand)
         }
         .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                RuheSteuerung.shared.einrichten(zustand)
+            }
+            // Prüfhook (Simulator): `defaults write org.linernotes.app ruhe -bool YES`
+            // startet den Ruhemodus nach 3 s, auch ohne laufende Musik.
+            if UserDefaults.standard.bool(forKey: "ruhe") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { zustand.ruheStarten() }
+            }
             // Prüfhook (Simulator): `defaults write org.linernotes.app hinzu album:2517`
             if let h = UserDefaults.standard.string(forKey: "hinzu"), h.hasPrefix("album:"),
                let id = Int(h.dropFirst(6)) {
