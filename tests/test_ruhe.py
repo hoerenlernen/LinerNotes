@@ -46,9 +46,6 @@ class Basis(unittest.TestCase):
         with self.con:
             lesemodell.aufbauen(self.con)
 
-    def tid(self, pfad):
-        return self.con.execute("SELECT id FROM track WHERE pfad = ?", (pfad,)).fetchone()[0]
-
 
 class Tafeln(Basis):
     def setUp(self):
@@ -69,17 +66,17 @@ class Tafeln(Basis):
         self.bauen()
 
     def test_mitwirkende_mit_werkzahl_und_partnern(self):
-        erg = ruhe.tafeln(self.con, pfad="Scaggs - Out/01.flac")
+        erg = ruhe.tafeln(self.con, "Scaggs - Out/01.flac")
         self.assertEqual(erg["album_id"], self.boz)
         m = [t for t in erg["tafeln"] if t["art"] == "mitwirkende"]
         self.assertEqual([t["titel"] for t in m], ["Jim Keltner"])          # Albumkünstler fällt weg
         k = m[0]
         self.assertEqual(k["kopf"], "Am Schlagzeug")
         self.assertEqual(k["alben"], 4)                                      # Remaster = dasselbe Werk
-        self.assertEqual(k["text"], "Auf 4 Alben in deiner Bibliothek, u. a. mit Ry Cooder und Bob Dylan.")
+        self.assertEqual(k["text"], "Spielte auf 4 Alben in deiner Bibliothek, u. a. mit Ry Cooder und Bob Dylan.")
 
     def test_album_und_textsatz_mit_herkunft(self):
-        erg = ruhe.tafeln(self.con, track_id=self.tid("Scaggs - Out/02.flac"))
+        erg = ruhe.tafeln(self.con, "Scaggs - Out/02.flac")
         arten = [t["art"] for t in erg["tafeln"]]
         self.assertEqual(arten, ["album", "text"])                          # Titel 2 ohne Mitwirkende
         a, t = erg["tafeln"]
@@ -89,15 +86,48 @@ class Tafeln(Basis):
         self.assertEqual(t["herkunft"], "Text")                             # Bezeichnung wie im Albumtext
 
     def test_ohne_daten_leer_und_unbekannt_none(self):
-        self.assertEqual(ruhe.tafeln(self.con, pfad="Leer - Nix/01.flac")["tafeln"], [])
-        self.assertIsNone(ruhe.tafeln(self.con, pfad="gibt/es/nicht.flac"))
-        self.assertIsNone(ruhe.tafeln(self.con, track_id=999999))
+        self.assertEqual(ruhe.tafeln(self.con, "Leer - Nix/01.flac")["tafeln"], [])
+        self.assertIsNone(ruhe.tafeln(self.con, "gibt/es/nicht.flac"))
+        self.assertIsNone(ruhe.tafeln(self.con, ""))
+
+    def test_pfad_nur_aus_der_datenbank(self):
+        # Kein Dateizugriff: ../ und Pfade außerhalb der Bibliothek sind
+        # einfach keine Zeilen in track -> None (Endpoint: 404).
+        with patch("builtins.open", side_effect=AssertionError("Dateizugriff")), \
+             patch("os.path.exists", side_effect=AssertionError("Dateizugriff")):
+            for p in ["../../etc/passwd", "/etc/passwd", "Scaggs - Out/../../etc/passwd",
+                      "Scaggs - Out/./01.flac", "/Scaggs - Out/01.flac", "Scaggs - Out/01.flac\x00"]:
+                self.assertIsNone(ruhe.tafeln(self.con, p), p)
+            self.assertIsNotNone(ruhe.tafeln(self.con, "Scaggs - Out/01.flac"))
 
     def test_einzelnes_album(self):
         self.album("Solo - X", "Solo", "X", [("Eins", {"performer": ["Nur Hier (bass)"]})])
         self.bauen()
-        m = ruhe.tafeln(self.con, pfad="Solo - X/01.flac")["tafeln"][0]
+        m = ruhe.tafeln(self.con, "Solo - X/01.flac")["tafeln"][0]
         self.assertEqual((m["kopf"], m["text"]), ("Am Bass", "In deiner Bibliothek nur auf diesem Album."))
+
+
+class Rollen(Basis):
+    def test_satz_je_rolle(self):
+        # Ausgedachte Personen und Alben.
+        for i, band in enumerate(["Band A", "Band B", "Band C"]):
+            self.album("%s - X" % band, band, "Album %d" % i,
+                       [("Lied", {"composer": ["Erna Feder"], "producer": ["Paul Regler"],
+                                  "lyricist": ["Lotte Wort"], "performer": ["Mia Hell (vocals)"]})],
+                       jahr=str(1990 + i))
+        self.bauen()
+        t = {x["titel"]: x for x in ruhe.tafeln(self.con, "Band A - X/01.flac")["tafeln"] if x["art"] == "mitwirkende"}
+        self.assertEqual(t["Mia Hell"]["text"], "Sang auf 3 Alben in deiner Bibliothek, u. a. mit Band B und Band C.")
+        self.assertEqual(t["Erna Feder"]["text"],
+                         "Komponierte Titel auf 3 Alben in deiner Bibliothek, u. a. von Band B und Band C.")
+        self.assertEqual(t["Lotte Wort"]["text"], "Schrieb Texte für 3 Alben in deiner Bibliothek, u. a. von Band B und Band C.")
+        self.assertEqual(t["Paul Regler"]["text"], "Produzierte 3 Alben in deiner Bibliothek, u. a. von Band B und Band C.")
+
+    def test_satzanfang(self):
+        self.assertEqual(ruhe.satzanfang("musik", "Schlagzeug")[0] % 5, "Spielte auf 5 Alben in deiner Bibliothek")
+        self.assertEqual(ruhe.satzanfang("komposition", "Streicherarrangement")[0] % 2,
+                         "Arrangierte auf 2 Alben in deiner Bibliothek")
+        self.assertEqual(ruhe.satzanfang("produktion", "A&R")[0] % 2, "A&R auf 2 Alben in deiner Bibliothek")
 
 
 class Satz(unittest.TestCase):

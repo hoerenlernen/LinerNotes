@@ -1592,15 +1592,15 @@ async def api_album_mitwirkende(album_id: int, track_id: int = None):
 
 
 @app.get("/api/ruhe")
-@app.get("/api/ruhe/{titel_id}")
-async def api_ruhe(titel_id: int = None, pfad: str = ""):
+async def api_ruhe(pfad: str = ""):
     """Liner-Notes-Tafeln für den Ruhemodus der App (Stufe H): Mitwirkende
-    des Titels, Jahr/Label, ein Satz aus dem Albumtext. Titel über die ID
-    oder - weil Track-IDs bei jedem geänderten Album neu vergeben werden -
-    über den Dateipfad (?pfad=, wie aktueller_pfad in /api/now)."""
-    if titel_id is None and not pfad:
-        return JSONResponse({"ok": False, "grund": "titel_id oder pfad angeben."}, status_code=400)
-    erg = await asyncio.to_thread(_katalog_lesen, ruhe_mod.tafeln, titel_id, pfad or None)
+    des Titels, Jahr/Label, ein Satz aus dem Albumtext. Der Titel kommt über
+    den Dateipfad wie aktueller_pfad in /api/now (Track-IDs werden bei jedem
+    geänderten Album neu vergeben). Der Pfad ist nur ein Suchschlüssel in
+    liner.db, das Dateisystem wird nicht gelesen."""
+    if not pfad or len(pfad) > 1024:
+        return JSONResponse({"ok": False, "grund": "pfad angeben."}, status_code=400)
+    erg = await asyncio.to_thread(_katalog_lesen, ruhe_mod.tafeln, pfad)
     if erg is None:
         return JSONResponse({"ok": False, "grund": "Titel nicht gefunden."}, status_code=404)
     return JSONResponse(erg)

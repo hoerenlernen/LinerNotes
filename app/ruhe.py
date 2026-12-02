@@ -5,7 +5,8 @@ ruhe.py – Liner-Notes-Tafeln für den Ruhemodus der App (Stufe H).
 
 Nur Daten, die schon in liner.db liegen; nichts wird nachgeladen:
   mitwirkende  Rolle + Name des laufenden Titels, dazu auf wie vielen Alben
-               (Werken) der Bibliothek die Person vorkommt und mit wem
+               (Werken) der Bibliothek die Person in derselben Rolle vorkommt
+               und mit/für wen; Satz je Rolle („Spielte auf …“, „Produzierte …“)
   album        Erscheinungsjahr und Label
   text         ein Satz aus dem Albumtext, mit Herkunft
 Fehlt alles, ist die Liste leer – die App zeigt dann nur das Cover.
@@ -32,34 +33,72 @@ KOEPFE = {
 _SATZ = re.compile(r"(?<=[.!?…])[\"“”«»’']?\s+(?=[A-ZÄÖÜ„\"“«])")
 
 
-def _werkzahl(con, kid):
-    """Auf wie vielen Werken (Ausgaben zusammengefasst) die Person mitwirkt
-    oder Albumkünstler ist."""
-    r = con.execute(
-        "SELECT count(DISTINCT coalesce(aw.werk_id, -a.album_id)) FROM ("
-        "  SELECT t.album_id FROM mitwirkung m JOIN track t ON t.id = m.track_id WHERE m.kuenstler_id = ?"
-        "  UNION SELECT album_id FROM album_kuenstler WHERE kuenstler_id = ? AND rolle = 'album'"
-        ") a LEFT JOIN album_werk aw ON aw.album_id = a.album_id", (kid, kid)).fetchone()
-    return r[0] or 0
+GESANG = {"Gesang", "Leadgesang", "Begleitgesang", "Chor", "Sopran", "Alt", "Tenor", "Bariton", "Bass (Gesang)"}
+ARRANGEMENT = {"Arrangement", "Bläserarrangement", "Gesangsarrangement", "Streicherarrangement", "Orchestrierung"}
+PRODUKTION = {"Produktion", "Koproduktion", "Zusätzliche Produktion", "Ausführende Produktion"}
 
 
-def _partner(con, kid, ohne, n=3):
-    """Albumkünstler, mit denen die Person am häufigsten aufgenommen hat
-    (ohne den Künstler des laufenden Albums und ohne sie selbst)."""
-    zaehler = collections.Counter()
+def satzanfang(gruppe, rolle):
+    """-> (Satz mit %d für die Albenzahl, Präposition für die Partner).
+
+    Spielende „spielten auf“ Alben „mit“ anderen. Bei Komposition, Text,
+    Arrangement und Produktion heißt es „u. a. von“: gemeint sind Alben
+    dieser Künstler, auf denen die Person so vorkommt (auch Coverversionen),
+    nicht, dass sie für sie geschrieben hätte."""
+    if gruppe == "musik":
+        return ("Sang auf %d Alben in deiner Bibliothek" if rolle in GESANG
+                else "Spielte auf %d Alben in deiner Bibliothek"), "mit"
+    if gruppe == "komposition":
+        if rolle == "Text":
+            return "Schrieb Texte für %d Alben in deiner Bibliothek", "u. a. von"
+        if rolle in ARRANGEMENT:
+            return "Arrangierte auf %d Alben in deiner Bibliothek", "u. a. von"
+        if rolle in ("Songwriting", "Text und Musik"):
+            return "Schrieb Songs für %d Alben in deiner Bibliothek", "u. a. von"
+        return "Komponierte Titel auf %d Alben in deiner Bibliothek", "u. a. von"
+    if rolle in PRODUKTION:
+        return "Produzierte %d Alben in deiner Bibliothek", "u. a. von"
+    if rolle == "Remix":
+        return "Remixe auf %d Alben in deiner Bibliothek", "u. a. von"
+    return "%s auf %%d Alben in deiner Bibliothek" % rolle, "u. a. von"
+
+
+def _alben_in_gruppe(con, kid, gruppe):
+    """album_ids, auf denen die Person in dieser Gruppe mitwirkt (bei Musik
+    auch als Albumkünstler)."""
+    sql = ("SELECT DISTINCT t.album_id FROM mitwirkung m JOIN track t ON t.id = m.track_id "
+           "WHERE m.kuenstler_id = ? AND m.gruppe = ?")
+    args = [kid, gruppe]
+    if gruppe == "musik":
+        sql += " UNION SELECT album_id FROM album_kuenstler WHERE kuenstler_id = ? AND rolle = 'album'"
+        args.append(kid)
+    return [r[0] for r in con.execute(sql, args)]
+
+
+def _werkzahl(con, alben):
+    """Anzahl Werke (Ausgaben eines Albums zählen einmal)."""
+    werke = set()
+    for aid in alben:
+        r = con.execute("SELECT werk_id FROM album_werk WHERE album_id = ?", (aid,)).fetchone()
+        werke.add(r[0] if r else -aid)
+    return len(werke)
+
+
+def _partner(con, kid, alben, ohne, n=3):
+    """Albumkünstler dieser Alben nach Zahl der Werke (ohne den Künstler des
+    laufenden Albums, ohne die Person selbst und ohne Sampler)."""
+    werke = collections.defaultdict(set)
     namen = {}
-    for pid, name, werk in con.execute(
-            "SELECT DISTINCT ak.kuenstler_id, k.name, coalesce(aw.werk_id, -t.album_id) "
-            "FROM mitwirkung m JOIN track t ON t.id = m.track_id "
-            "JOIN album_kuenstler ak ON ak.album_id = t.album_id AND ak.rolle = 'album' "
-            "JOIN kuenstler k ON k.id = ak.kuenstler_id "
-            "LEFT JOIN album_werk aw ON aw.album_id = t.album_id "
-            "WHERE m.kuenstler_id = ?", (kid,)):
-        if pid == kid or pid in ohne or name.casefold() in ("various artists", "verschiedene"):
-            continue
-        zaehler[pid] += 1
-        namen[pid] = name
-    return [namen[p] for p, _ in sorted(zaehler.items(), key=lambda x: (-x[1], namen[x[0]].casefold()))[:n]]
+    for aid in alben:
+        w = con.execute("SELECT werk_id FROM album_werk WHERE album_id = ?", (aid,)).fetchone()
+        for pid, name in con.execute(
+                "SELECT ak.kuenstler_id, k.name FROM album_kuenstler ak JOIN kuenstler k ON k.id = ak.kuenstler_id "
+                "WHERE ak.album_id = ? AND ak.rolle = 'album'", (aid,)):
+            if pid == kid or pid in ohne or name.casefold() in ("various artists", "verschiedene"):
+                continue
+            werke[pid].add(w[0] if w else -aid)
+            namen[pid] = name
+    return [namen[p] for p in sorted(werke, key=lambda p: (-len(werke[p]), namen[p].casefold()))[:n]]
 
 
 def _aufzaehlen(namen):
@@ -75,12 +114,15 @@ def _personen(con, track_id, album_id):
             "JOIN kuenstler k ON k.id = m.kuenstler_id WHERE m.track_id = ? ORDER BY m.rowid", (track_id,)):
         if kid in album_kuenstler or gruppe not in ("musik", "komposition", "produktion"):
             continue
-        je.setdefault(kid, {"id": kid, "name": name, "rollen": [], "gruppe": gruppe})["rollen"].append(rolle)
-        if mitwirkende.GRUPPEN_RANG.get(gruppe, 9) < mitwirkende.GRUPPEN_RANG.get(je[kid]["gruppe"], 9):
-            je[kid]["gruppe"] = gruppe
+        p = je.setdefault(kid, {"id": kid, "name": name, "rollen": [], "gruppe": gruppe})
+        if rolle not in p["rollen"]:
+            p["rollen"].append(rolle)
+        if mitwirkende.GRUPPEN_RANG.get(gruppe, 9) < mitwirkende.GRUPPEN_RANG.get(p["gruppe"], 9):
+            p["gruppe"] = gruppe
     leute = list(je.values())
     for p in leute:
-        p["werke"] = _werkzahl(con, p["id"])
+        p["alben_ids"] = _alben_in_gruppe(con, p["id"], p["gruppe"])
+        p["werke"] = _werkzahl(con, p["alben_ids"])
     # Musik vor Komposition vor Produktion; innerhalb: wer in der Bibliothek
     # öfter vorkommt, ist die interessantere Tafel.
     leute.sort(key=lambda p: (mitwirkende.GRUPPEN_RANG.get(p["gruppe"], 9), -p["werke"], p["name"].casefold()))
@@ -92,9 +134,10 @@ def _personen(con, track_id, album_id):
         if n <= 1:
             text = "In deiner Bibliothek nur auf diesem Album."
         else:
-            text = "Auf %d Alben in deiner Bibliothek" % n
-            mit = _partner(con, p["id"], album_kuenstler)
-            text += (", u. a. mit %s." % _aufzaehlen(mit)) if mit else "."
+            anfang, praep = satzanfang(p["gruppe"], rolle)
+            text = anfang % n
+            mit = _partner(con, p["id"], p["alben_ids"], album_kuenstler)
+            text += (", %s %s." % ("u. a. mit" if praep == "mit" else praep, _aufzaehlen(mit))) if mit else "."
         tafeln.append({"art": "mitwirkende", "kopf": kopf, "titel": p["name"], "text": text,
                        "kuenstler_id": p["id"], "alben": n})
     return tafeln
@@ -144,12 +187,16 @@ def _text(con, album_id):
     return None
 
 
-def tafeln(con, track_id=None, pfad=None):
-    """-> {"track_id", "album_id", "tafeln": [...]} oder None (Titel unbekannt)."""
-    if track_id is not None:
-        r = con.execute("SELECT id, album_id FROM track WHERE id = ?", (track_id,)).fetchone()
-    else:
-        r = con.execute("SELECT id, album_id FROM track WHERE pfad = ?", (pfad,)).fetchone()
+def tafeln(con, pfad):
+    """-> {"track_id", "album_id", "tafeln": [...]} oder None.
+
+    Der Pfad wird ausschließlich als Schlüssel in liner.db gesucht (exakter
+    Vergleich mit track.pfad); das Dateisystem wird nie gelesen. Ein Pfad
+    mit ../ oder außerhalb der Bibliothek steht nicht in der Tabelle und
+    ergibt None (404)."""
+    if not pfad or not isinstance(pfad, str):
+        return None
+    r = con.execute("SELECT id, album_id FROM track WHERE pfad = ?", (pfad,)).fetchone()
     if not r:
         return None
     tid, aid = r

@@ -169,12 +169,49 @@ class ApiTests(unittest.TestCase):
                             "VALUES ('R - A', 'R', 'A', '1999', 'Lbl', 1, '{}')").lastrowid
             tid = c.execute("INSERT INTO track(album_id, pfad, disc, nr, titel, tags_json) "
                             "VALUES (?, 'R - A/01.flac', 1, 1, 'T', '{}')", (aid,)).lastrowid
-        r = self.client.get("/api/ruhe/%d" % tid)
-        self.assertEqual(r.status_code, 200)
+        r = self.client.get("/api/ruhe", params={"pfad": "R - A/01.flac"})
+        self.assertEqual((r.status_code, r.json()["track_id"]), (200, tid))
         self.assertEqual(r.json()["tafeln"][0]["titel"], "1999")
-        self.assertEqual(self.client.get("/api/ruhe", params={"pfad": "R - A/01.flac"}).json()["track_id"], tid)
-        self.assertEqual(self.client.get("/api/ruhe/999999").status_code, 404)
+        for p in ["../R - A/01.flac", "R - A/../../etc/passwd", "/etc/passwd", "R - A/01.flac/.."]:
+            self.assertEqual(self.client.get("/api/ruhe", params={"pfad": p}).status_code, 404, p)
         self.assertEqual(self.client.get("/api/ruhe").status_code, 400)
+        self.assertEqual(self.client.get("/api/ruhe/%d" % tid).status_code, 404)        # Endpoint entfernt
+
+    def lautstaerke(self, was, koerper, jetzt, geraetelimit=98, vol_max=65):
+        """Ein Lautstärkebefehl gegen einen gemockten Linn -> gesetzter Wert oder None."""
+        from unittest.mock import MagicMock
+        setzen = MagicMock(return_value=(True, None))
+        with patch.object(self.api.linn, "lautstaerke_lesen",
+                          return_value={"wert": jetzt, "stumm": False, "geraetelimit": geraetelimit}), \
+             patch.object(self.api.linn, "lautstaerke_setzen", setzen), \
+             patch.object(self.api, "VOL_MAX", vol_max), patch.object(self.api, "VOL_SCHRITT_MAX", 5):
+            r = self.client.post("/api/steuerung/lautstaerke/" + was, json=koerper)
+        self.assertEqual(r.status_code, 200)
+        return setzen.call_args[0][0] if setzen.called else None
+
+    def test_lautstaerke_obergrenze_auch_beim_setzen(self):
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 90}, jetzt=64), 65)      # Obergrenze
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 90}, jetzt=40), 45)      # Schrittweite
+        self.assertIsNone(self.lautstaerke("setzen", {"wert": 98}, jetzt=65))         # an der Grenze: nichts
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 69}, jetzt=66, vol_max=70), 69)
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 80}, jetzt=68, vol_max=70), 70)
+        self.assertEqual(self.lautstaerke("setzen", {"wert": 60}, jetzt=58, geraetelimit=59), 59)
+        self.assertEqual(self.lautstaerke("setzen", {"wert": -10}, jetzt=2), 0)
+
+    def test_lautstaerke_schritte(self):
+        self.assertEqual(self.lautstaerke("lauter", {"schritt": 1}, jetzt=30), 31)
+        self.assertEqual(self.lautstaerke("lauter", {"schritt": 50}, jetzt=30), 35)   # größter Schritt 5
+        self.assertIsNone(self.lautstaerke("lauter", {"schritt": 1}, jetzt=65))       # Obergrenze
+        self.assertEqual(self.lautstaerke("leiser", {"schritt": 1}, jetzt=30), 29)
+
+    def test_lautstaerke_zweite_schranke_im_linn(self):
+        import linn as linn_mod
+        geraet = linn_mod.Linn("192.0.2.1", 1, "x")
+        with patch.object(geraet, "steuern_volume", return_value=(True, None)) as sv, \
+             patch.dict(os.environ, {"LINER_VOL_MAX": "65"}):
+            geraet.lautstaerke_setzen(90)
+            geraet.lautstaerke_setzen(-3)
+        self.assertEqual([c.args[1]["Value"] for c in sv.call_args_list], [65, 0])
 
     def test_cross_site_control_is_blocked(self):
         with patch.object(self.api.linn,"steuern") as control:

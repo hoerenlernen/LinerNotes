@@ -80,7 +80,7 @@ struct EinstellungenAnsicht: View {
                 gruppe("Über") {
                     zeile("Bibliothek", bibliothekText, "")
                     zeile("Version", "App \(appVersion) · Server-API \(version?.api.map(String.init) ?? "–")", "")
-                    zeile("Entwickelt von", "Goran", "")
+                    zeile("Entwickelt von", "Goran Ristic", "")
                 }
             }
             .padding(.horizontal, 96).padding(.vertical, 30)

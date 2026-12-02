@@ -27,6 +27,7 @@ eine eigene Quelle und ist hier bewusst nicht abgedeckt.
 """
 import html
 import logging
+import os
 import re
 import socket
 import threading
@@ -267,9 +268,13 @@ class Linn:
         return aus
 
     def lautstaerke_setzen(self, wert):
-        """Absoluten Wert setzen. Die Begrenzung passiert eine Ebene
-        hoeher (main.py) - hier wird nur uebergeben, was erlaubt wurde."""
-        return self.steuern_volume("SetVolume", {"Value": int(wert)})
+        """Absoluten Wert setzen. Die eigentliche Begrenzung (Obergrenze,
+        Schrittweite, Geraetelimit) passiert in main.py. Hier steht eine
+        zweite Schranke direkt vor dem Geraet: nie ueber LINER_VOL_MAX, auch
+        wenn ein kuenftiger Aufrufer main.py umgeht."""
+        grenze = int(os.environ.get("LINER_VOL_MAX", "65"))
+        wert = max(0, min(int(wert), grenze))
+        return self.steuern_volume("SetVolume", {"Value": wert})
 
     def steuern_volume(self, aktion, argumente=None):
         """Wie steuern(), aber fuer den Volume-Dienst (kein Rueckfall)."""

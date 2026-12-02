@@ -9,20 +9,21 @@ import notes  # noqa: E402
 
 class HtmlZuText(unittest.TestCase):
     def test_qobuz_beschreibung(self):
-        roh = ("<p>Eigentlich stellt man nur tote Dinge ins Museum. „<em>So war es mal.</em>“ Ein Satz."
-               "<br /><br />Denn dieser Rockdino weigert sich.<br/>Neue Zeile &amp; mehr.</p><p>Zweiter Absatz.</p>")
+        # Ausgedachter Text (keine echte Beschreibung im öffentlichen Repo).
+        roh = ("<p>Die Band spielt hier lauter als je zuvor. „<em>Endlich wieder Strom.</em>“ Ein Satz."
+               "<br /><br />Die Orgel bleibt im Hintergrund.<br/>Neue Zeile &amp; mehr.</p><p>Zweiter Absatz.</p>")
         t = notes._entities_aufloesen(notes._html_zu_text(roh))
-        self.assertEqual(t, "Eigentlich stellt man nur tote Dinge ins Museum. „So war es mal.“ Ein Satz.\n\n"
-                            "Denn dieser Rockdino weigert sich.\nNeue Zeile & mehr.\n\nZweiter Absatz.")
+        self.assertEqual(t, "Die Band spielt hier lauter als je zuvor. „Endlich wieder Strom.“ Ein Satz.\n\n"
+                            "Die Orgel bleibt im Hintergrund.\nNeue Zeile & mehr.\n\nZweiter Absatz.")
 
     def test_ohne_html_unveraendert(self):
         for t in ["Rock & Roll < 1960 > 1950", "a <b ist kein Tag", "Text\n\nmit Absatz"]:
             self.assertEqual(notes._html_zu_text(t), t)
 
     def test_im_textblock(self):
-        b = notes.textbloecke({"description": ["<p>Über <em>Foreign Tongues</em>.</p>"]}, "Foreign Tongues",
-                              "The Rolling Stones")
-        self.assertEqual(b[0]["text"], "Über Foreign Tongues.")
+        b = notes.textbloecke({"description": ["<p>Über <em>Testalbum</em>.</p>"]}, "Testalbum",
+                              "Testband")
+        self.assertEqual(b[0]["text"], "Über Testalbum.")
 
 
 if __name__ == "__main__":
