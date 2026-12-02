@@ -6,6 +6,14 @@ Contributions to device support, documentation, fixes and translations are welco
 
 Never commit credentials, local configuration, databases, music files or personal signing settings. Report bugs with revision, OS, player, playback source and reproduction steps. German or English is fine.
 
+## Übersetzungen / Translations
+
+Eine neue Sprache braucht keine Programmierkenntnisse: Issue mit der Vorlage „Translation“ öffnen, die Datei `uebersetzung-<code>.json` ausfüllen (eine Datei für App und Server) und anhängen. Wer selbst einträgt: `python3 bin/uebersetzung.py vorlage <code>`, ausfüllen, `python3 bin/uebersetzung.py einlesen uebersetzung-<code>.json`, dann die Tests laufen lassen. Gewünscht: Französisch, Italienisch, Spanisch – jede Sprache ist willkommen.
+
+A new language needs no programming: open an issue with the “Translation” template, fill in `uebersetzung-<code>.json` (one file for app and server) and attach it. To add it yourself: `python3 bin/uebersetzung.py vorlage <code>`, translate, `python3 bin/uebersetzung.py einlesen uebersetzung-<code>.json`, then run the tests (`tests/test_sprache.py` checks that no key is missing). App texts live in `tvos/LinerNotes/Localizable.xcstrings` (base language English), server texts in `app/sprachen/` (`en.json`: German source → English; other languages: English → language, template `_vorlage.json`). New UI texts in Swift are written in English; server texts shown in the app go through `sprache.t()` and need an entry in `en.json`.
+
+## Checks
+
 Local checks (no real player required):
 
 ```sh

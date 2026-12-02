@@ -183,8 +183,10 @@
     "Album or track missing.": "",
     "Arranged on %d albums in your library": "",
     "Artist not found.": "",
+    "Compilations": "",
     "Composed tracks on %d albums in your library": "",
     "Discography": "",
+    "EPs and Singles": "",
     "From the album notes": "",
     "Genre not found.": "",
     "Invalid position.": "",
@@ -193,6 +195,7 @@
     "Label: %s": "",
     "Limit reached (%s).": "",
     "Listening notes": "",
+    "Live": "",
     "Mood": "",
     "Name missing or too long.": "",
     "Navidrome is not responding.": "",
@@ -219,6 +222,7 @@
     "On trumpet": "",
     "On violin": "",
     "Only on this album in your library.": "",
+    "Other": "",
     "Overview not readable.": "",
     "Personnel": "",
     "Played on %d albums in your library": "",
@@ -230,7 +234,9 @@
     "Remixes on %d albums in your library": "",
     "Requests from other browser origins are not allowed.": "",
     "Sang on %d albums in your library": "",
+    "Soundtracks": "",
     "Specify a path.": "",
+    "Studio Albums": "",
     "Text": "",
     "The playlist was changed elsewhere in the meantime. Please reload.": "",
     "This edition: %s": "",
@@ -245,6 +251,8 @@
     "Volume not readable.": "",
     "Work not found.": "",
     "Wrote lyrics for %d albums in your library": "",
-    "Wrote songs for %d albums in your library": ""
+    "Wrote songs for %d albums in your library": "",
+    "bit": "",
+    "lossless": ""
   }
 }

@@ -121,6 +121,25 @@ SCHLUESSEL_ROLLE = ("rolle", "kopf_rolle")
 SCHLUESSEL_TEXT = ("grund", "hinweis")
 
 
+def qualitaet(text, code=None):
+    """„16 Bit / 44,1 kHz · FLAC · verlustfrei“ in der Zielsprache (Englisch:
+    „16 bit / 44.1 kHz · FLAC · lossless“). Codec bleibt."""
+    code = code or aktuell()
+    if code == "de" or not text:
+        return text
+    teile = []
+    for teil in text.split(" · "):
+        if teil.endswith(" kHz") and " Bit / " in teil:
+            bits, khz = teil[:-4].split(" Bit / ")
+            if code == "en":
+                khz = khz.replace(",", ".")
+            teil = "%s %s / %s kHz" % (bits, t("Bit", code), khz)
+        else:
+            teil = t(teil, code)
+        teile.append(teil)
+    return " · ".join(teile)
+
+
 def antwort(obj, code=None):
     """Übersetzt eine JSON-Antwort an den bekannten Stellen: rolle/rollen,
     grund/hinweis, Überschriften der Textblöcke (eigene[].titel)."""
@@ -143,6 +162,8 @@ def _gehen(o, code):
             aus[k] = [rolle(x, code) if isinstance(x, str) else _gehen(x, code) for x in v]
         elif k in SCHLUESSEL_TEXT and isinstance(v, str):
             aus[k] = t(v, code)
+        elif k == "qualitaet" and isinstance(v, str):
+            aus[k] = qualitaet(v, code)
         elif k == "eigene" and isinstance(v, list):
             aus[k] = [dict(_gehen(b, code), titel=t(b.get("titel"), code)) if isinstance(b, dict) else b for b in v]
         else:

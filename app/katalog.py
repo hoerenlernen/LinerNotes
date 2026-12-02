@@ -14,6 +14,7 @@ Lesemodell auf (lesemodell.py: kuenstler, album_kuenstler).
   Compilations. `typ_quelle` sagt, woher der Typ kommt.
 - Jahr: Originaljahr aus `originaldate`/`originalyear`, sonst Ausgabejahr.
 """
+import sprache
 import json
 import collections
 import re
@@ -175,7 +176,7 @@ def kuenstler(con, kuenstler_id):
     for typ, titel in TYPEN:
         alben = [k for k in rollen["album"] if k["typ"] == typ]
         if alben:
-            gruppen.append({"typ": typ, "titel": titel, "alben": alben})
+            gruppen.append({"typ": typ, "titel": sprache.t(titel), "alben": alben})
     import kuenstler_extern   # spaet: kuenstler_extern nutzt selbst katalog
     return {"id": kopf[0], "name": kopf[1], "sortname": kopf[2], "mbid": kopf[3],
             "anzahl_alben": len(rollen["album"]),

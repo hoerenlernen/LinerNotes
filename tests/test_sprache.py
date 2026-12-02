@@ -89,6 +89,8 @@ class ServerSprachdateien(unittest.TestCase):
         fehlt += [k for k in ruhe.KOEPFE.values() if k not in self.en["texte"]]
         import notes
         fehlt += [b for _, b in notes.EIGENE_FELDER if b not in self.en["texte"]]
+        import katalog
+        fehlt += [b for _, b in katalog.TYPEN if b not in self.en["texte"]]
         self.assertEqual(fehlt, [])
 
     def test_vorlage_aktuell_und_sprachen_vollstaendig(self):
@@ -116,6 +118,9 @@ class Umschalten(unittest.TestCase):
         self.assertEqual(sprache.rolle("Komposition · Produktion", "en"), "Composer · Producer")
         self.assertEqual(sprache.rolle("Schlagzeug", "de"), "Schlagzeug")
         self.assertEqual(sprache.rolle("theorbo", "en"), "theorbo")             # wie getaggt
+        self.assertEqual(sprache.qualitaet("16 Bit / 44,1 kHz · FLAC · verlustfrei", "en"),
+                         "16 bit / 44.1 kHz · FLAC · lossless")
+        self.assertEqual(sprache.antwort({"qualitaet": "24 Bit / 96 kHz"}, "de"), {"qualitaet": "24 Bit / 96 kHz"})
         self.assertEqual(sprache.t("Grenze erreicht (65).", "en"), "Limit reached (65).")
         self.assertEqual(sprache.t("Eine Playlist „Sonntag“ gibt es schon.", "en"),
                          "A playlist “Sonntag” already exists.")

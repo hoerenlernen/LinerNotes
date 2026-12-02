@@ -247,6 +247,14 @@
     "Navidrome nicht erreichbar: %s": "Navidrome not reachable: %s",
     "Navidrome: %s": "Navidrome: %s",
     "Grenze erreicht (%s).": "Limit reached (%s).",
-    "Fremde Browser-Origin ist nicht erlaubt.": "Requests from other browser origins are not allowed."
+    "Fremde Browser-Origin ist nicht erlaubt.": "Requests from other browser origins are not allowed.",
+    "Bit": "bit",
+    "verlustfrei": "lossless",
+    "Studioalben": "Studio Albums",
+    "Live": "Live",
+    "Compilations": "Compilations",
+    "EPs und Singles": "EPs and Singles",
+    "Soundtracks": "Soundtracks",
+    "Sonstiges": "Other"
   }
 }
