@@ -1,4 +1,4 @@
-"""Tests für die Roon-Weiche – ohne Live-Geräte (CLAUDE.md).
+"""Tests für die Roon-Weiche – ohne Live-Geräte.
 
 Aufruf auf dem Server: python3 -m unittest discover -s tests -v
 """
