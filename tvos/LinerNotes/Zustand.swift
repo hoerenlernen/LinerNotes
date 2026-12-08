@@ -34,6 +34,8 @@ final class Zustand: ObservableObject {
     @Published var kannSpringen = true
     @Published var kannWeiter = true
     @Published var kannZurueck = true
+    /// „Mix ab hier“ verfügbar (Server meldet es im Steuerstand).
+    @Published var mixAn = false
     @Published var merkliste: [Merkeintrag] = []
     @Published var verlauf: [Verlaufseintrag] = []
     @Published var suchtreffer: [Suchtreffer] = []
@@ -216,6 +218,7 @@ final class Zustand: ObservableObject {
             kannSpringen = s.kannSpringen ?? true
             kannWeiter = s.kannWeiter ?? true
             kannZurueck = s.kannZurueck ?? true
+            mixAn = s.mix ?? false
         } catch {
             steuerungAn = false
         }
@@ -258,6 +261,9 @@ final class Zustand: ObservableObject {
     }
 
     func umschalten()  { befehl("api/steuerung/umschalten") }
+    /// Ähnliche Titel hinter den laufenden legen. Der Server antwortet
+    /// sofort („Mix wird erstellt …“), das Ergebnis kommt als Meldung.
+    func mixStarten()  { befehl("api/mix") }
     func stoppen()     { befehl("api/steuerung/stop") }
     // Die Knöpfe bleiben anwählbar, auch wenn die Quelle keinen
     // Titelwechsel erlaubt (Analogeingang, Radio, Roon ohne Verbindung).

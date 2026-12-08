@@ -70,6 +70,7 @@ import suche as suche_mod
 import ruhe as ruhe_mod
 import playlisten as playlisten_mod
 import gemerkt as gemerkt_mod
+import mix as mix_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1175,7 +1176,8 @@ async def api_steuerung_stand():
         asyncio.to_thread(linn.quelle))
     faehig = await asyncio.to_thread(_steuerfaehigkeit, q, roon.zustaendig(q))
     raum = await asyncio.to_thread(linn.raum)
-    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), "raum": raum, **faehig})
+    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), "raum": raum,
+                         "mix": mix.an, **faehig})
 
 
 # ---------------------------------------------------------------- Merkliste
@@ -2220,6 +2222,66 @@ async def api_abspielen(request: Request):
                                        modus == "als_naechstes")
     await _nachfassen()
     return JSONResponse(ergebnis, status_code=200 if ergebnis.get("ok") else 409)
+
+
+# ---------------------------------------------------------------- Mix ab hier
+# Ähnliche Titel hinter den laufenden legen (mix.py, LINER_MIX_BEFEHL). Das
+# externe Programm braucht einige Sekunden: die Antwort kommt sofort, das
+# Ergebnis als Meldung über den SSE-Strom.
+mix = mix_mod.Mix(os.environ.get("LINER_MIX_BEFEHL", ""), MUSIC_ROOT,
+                  timeout=int(os.environ.get("LINER_MIX_TIMEOUT", "60")))
+_mix_laeuft = {"an": False}
+
+
+def _mix_bauen(artist, titel, start):
+    """Im Thread: Pfade holen, auf Titel abbilden, hinter den laufenden legen."""
+    try:
+        con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
+        try:
+            artist, titel = mix.anfrage(con, start, artist, titel)
+            pfade = mix.pfade(artist, titel)
+            posten, hinweis, _ = _titel_posten(con, mix.titel(con, pfade, ohne=start))
+        finally:
+            con.close()
+        if not posten:
+            _melden_aus_faden("Keine ähnlichen Titel in der Bibliothek gefunden.", "hinweis")
+            return
+        ergebnis = einreiher.starten(posten, False, hinweis, True)
+        if ergebnis.get("ok"):
+            if not ergebnis.get("nachschub"):
+                _melden_aus_faden("Mix: %d Titel folgen" % ergebnis.get("eingereiht", 0), "ok")
+        else:
+            _melden_aus_faden(ergebnis.get("grund") or "Mix konnte nicht erstellt werden.", "fehler")
+    except mix_mod.Fehler as f:
+        _melden_aus_faden(f.grund, "hinweis")
+    except Exception as e:
+        log.warning("Mix fehlgeschlagen: %s", e)
+        _melden_aus_faden("Mix konnte nicht erstellt werden.", "fehler")
+    finally:
+        _mix_laeuft["an"] = False
+
+
+@app.post("/api/mix")
+async def api_mix():
+    """Mix ab dem laufenden Titel: ähnliche Titel folgen nach ihm.
+
+    Antwortet sofort ({"ok": true, "hinweis": "…"}); das Einreihen meldet
+    sich über den Strom. Der laufende Titel spielt ungestört weiter."""
+    if not STEUERUNG_AN:
+        return _steuerung_aus()
+    if not mix.an:
+        return JSONResponse({"ok": False, "grund": "Mix ist nicht eingerichtet."}, status_code=404)
+    laufend = zustand["daten"] or {}
+    start = mix.relativ(laufend.get("aktueller_pfad")) if laufend.get("laeuft") else None
+    if not start:
+        return JSONResponse({"ok": False, "grund": "Mix geht nur mit einem Titel aus der Bibliothek."},
+                            status_code=409)
+    if _mix_laeuft["an"]:
+        return JSONResponse({"ok": False, "grund": "Mix wird schon erstellt."}, status_code=409)
+    _mix_laeuft["an"] = True
+    asyncio.get_running_loop().run_in_executor(
+        None, _mix_bauen, laufend.get("artist"), laufend.get("titel"), start)
+    return JSONResponse({"ok": True, "hinweis": "Mix wird erstellt …"})
 
 
 # ---------------------------------------------------------------- Hören lernen

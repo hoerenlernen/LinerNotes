@@ -255,6 +255,16 @@
     "Compilations": "Compilations",
     "EPs und Singles": "EPs and Singles",
     "Soundtracks": "Soundtracks",
-    "Sonstiges": "Other"
+    "Sonstiges": "Other",
+    "Mix ist nicht eingerichtet.": "Mix is not set up.",
+    "Mix geht nur mit einem Titel aus der Bibliothek.": "Mix only works with a track from the library.",
+    "Mix wird schon erstellt.": "Mix is already being created.",
+    "Mix wird erstellt …": "Creating mix …",
+    "Mix: %d Titel folgen": "Mix: %d tracks follow",
+    "Keine ähnlichen Titel in der Bibliothek gefunden.": "No similar tracks found in the library.",
+    "Zu diesem Titel gibt es keinen Mix.": "There is no mix for this track.",
+    "Mix konnte nicht erstellt werden.": "Mix could not be created.",
+    "Mix dauerte zu lange.": "Mix took too long.",
+    "Kein Titel erkennbar.": "No track recognised."
   }
 }

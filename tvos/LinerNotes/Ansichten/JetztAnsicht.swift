@@ -10,8 +10,9 @@
 //  Titels (2 Spalten, höchstens 4, zur Musikerseite), drei Zeilen aus dem
 //  Albumtext. Knöpfe: Albumtext lesen (als Ebene), Titelliste.
 //
-//  „Mehr wie das" (Radio) erscheint erst mit Phase 3 – ein Knopf ohne
-//  Funktion wäre schlechter als keiner.
+//  „Mix ab hier“: ähnliche Titel folgen nach dem laufenden (Server ruft die
+//  Ähnlichkeitssuche auf). Nur sichtbar, wenn der Server es kann und ein
+//  Titel aus der Bibliothek läuft.
 //
 //  KEINE Wischgesten für Titelwechsel: `onMoveCommand` fängt jede
 //  Richtungsbewegung ab, auch die, mit der man nur den Fokus verschiebt.
@@ -242,9 +243,13 @@ struct JetztAnsicht: View {
     }
 
     private var wege: some View {
-        // „Mehr wie das“ kommt mit dem Radio (Phase 3) – ein Knopf ohne
-        // Funktion wäre schlechter als keiner.
         HStack(spacing: 18) {
+            if zustand.steuerungAn && zustand.mixAn && !inhalt.gestoppt && inhalt.aktuellerPfad != nil {
+                Button { zustand.mixStarten() } label: {
+                    Label("Mix from Here", systemImage: "sparkles")
+                }
+                .buttonStyle(PillenStil())
+            }
             if hatTexte {
                 Button("Read Album Notes") { texteOffen = true }
                     .buttonStyle(PillenStil())

@@ -35,7 +35,11 @@ extension EnvironmentValues {
 private struct SteuerleistenEinzug: ViewModifier {
     @EnvironmentObject var zustand: Zustand
 
-    private var sichtbar: Bool { zustand.steuerungAn && !zustand.jetzt.gestoppt }
+    /// Vorerst aus (TV-Test 08.12.: so nicht nutzbar). Code bleibt für die
+    /// Überarbeitung; `true` schaltet die Leiste wieder ein.
+    static let an = false
+
+    private var sichtbar: Bool { Self.an && zustand.steuerungAn && !zustand.jetzt.gestoppt }
 
     func body(content: Content) -> some View {
         content

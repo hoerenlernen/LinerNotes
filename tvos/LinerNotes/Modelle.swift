@@ -298,9 +298,11 @@ struct SteuerStand: Decodable {
     var kannZurueck: Bool?
     /// Raumname des Linn („Spielt auf …“, Mini-Steuerleiste).
     var raum: String?
+    /// Server kann „Mix ab hier“ (LINER_MIX_BEFEHL gesetzt).
+    var mix: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case an, lautstaerke, raum
+        case an, lautstaerke, raum, mix
         case kannSpringen = "kann_springen"
         case kannPausieren = "kann_pausieren"
         case kannWeiter = "kann_weiter"

@@ -1466,6 +1466,16 @@
         }
       }
     },
+    "Mix from Here": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix ab hier"
+          }
+        }
+      }
+    },
     "Most Played": {
       "localizations": {
         "de": {
