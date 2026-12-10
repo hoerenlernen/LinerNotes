@@ -2266,7 +2266,7 @@ def _mix_bauen(artist, titel, start):
         if not posten:
             _melden_aus_faden("Keine ähnlichen Titel in der Bibliothek gefunden.", "hinweis")
             return
-        ergebnis = einreiher.starten(posten, False, hinweis, True)
+        ergebnis = einreiher.starten(posten, False, hinweis, True, rest_ersetzen=True)
         if ergebnis.get("ok"):
             if not ergebnis.get("nachschub"):
                 _melden_aus_faden("Mix: %d Titel folgen" % ergebnis.get("eingereiht", 0), "ok")
@@ -2283,7 +2283,8 @@ def _mix_bauen(artist, titel, start):
 
 @app.post("/api/mix")
 async def api_mix():
-    """Mix ab dem laufenden Titel: ähnliche Titel folgen nach ihm.
+    """Mix ab dem laufenden Titel: ähnliche Titel folgen nach ihm, was bisher
+    danach kam (Rest des Albums), fällt weg.
 
     Antwortet sofort ({"ok": true, "hinweis": "…"}); das Einreihen meldet
     sich über den Strom. Der laufende Titel spielt ungestört weiter."""

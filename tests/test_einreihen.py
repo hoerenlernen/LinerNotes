@@ -39,6 +39,10 @@ class FalscherLinn:
             return {"Token": "1", "Array": base64.b64encode(struct.pack(">%dI" % len(ids), *ids)).decode()}
         if aktion == "Id":
             return {"Value": str(self.laufend)}
+        if aktion == "DeleteId":
+            with self.sperre:
+                self.liste = [(i, u) for i, u in self.liste if i != int(argumente["Value"])]
+            return {}
         if aktion == "DeleteAll":
             with self.sperre:
                 self.liste = []
@@ -212,6 +216,26 @@ class Einreihen(unittest.TestCase):
         self.assertEqual([u.rsplit("/", 2)[-2] + u[-2:] for u in linn.uris()],
                          ["A01", "A02", "B01", "B02", "A03", "A04"])
         self.assertEqual(linn.protokoll.count("DeleteAll"), 1)
+
+    def test_rest_ersetzen_mix_ab_hier(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 5))
+        linn.laufend = linn.liste[1][0]                # A 02 laeuft
+        e.starten(album("M", 3), ersetzen=False, als_naechstes=True, rest_ersetzen=True)
+        self.assertEqual([u.rsplit("/", 2)[-2] + u[-2:] for u in linn.uris()],
+                         ["A01", "A02", "M01", "M02", "M03"])
+        self.assertEqual(linn.protokoll.count("DeleteAll"), 1)      # nur vom ersten Album
+        self.assertNotIn("Play", linn.protokoll[-6:])                # laufender Titel bleibt
+
+    def test_rest_ersetzen_ohne_laufenden_titel_loescht_nichts(self):
+        linn = FalscherLinn()
+        e = einreihen.Einreiher(linn, faden=lambda f: f())
+        e.starten(album("A", 2))
+        linn.laufend = 0
+        e.starten(album("M", 1), ersetzen=False, als_naechstes=True, rest_ersetzen=True)
+        self.assertEqual(len(linn.uris()), 3)
+        self.assertNotIn("DeleteId", linn.protokoll)
 
     def test_als_naechstes_ohne_laufenden_titel_vorn(self):
         linn = FalscherLinn()

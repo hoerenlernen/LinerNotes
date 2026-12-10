@@ -25,6 +25,9 @@ Antwort vom Server". Darum:
 - Anhaengen haengt hinter die letzte Id (`IdArray`), nicht an den Anfang.
 - Als Naechstes fuegt hinter den laufenden Titel ein (`Playlist/Id`); laeuft
   nichts, kommt der Titel an den Anfang.
+- Rest ersetzen (Mix ab hier): wie Als Naechstes, vorher fliegt alles hinter
+  dem laufenden Titel raus (`DeleteId` je Eintrag) - der laufende spielt
+  weiter, danach kommt nur noch das Neue.
 
 Wird nur mit nachgebildetem Linn getestet (keine Live-Geraete).
 """
@@ -82,6 +85,17 @@ class Einreiher:
             raise ValueError("IdArray mit %d Bytes" % len(roh))
         return list(struct.unpack(">%dI" % (len(roh) // 4), roh)) if roh else []
 
+    def _rest_entfernen(self, ids):
+        """Entfernt die Ids; -> die, die nicht entfernt werden konnten."""
+        bleiben = []
+        for i in ids:
+            try:
+                self.linn.aufruf("Playlist", 1, "DeleteId", {"Value": i}, timeout=self.timeout)
+            except Exception as e:
+                log.warning("DeleteId %s fehlgeschlagen: %s", i, e)
+                bleiben.append(i)
+        return bleiben
+
     @staticmethod
     def _fehlertext(eintrag, ex):
         return "%s: %s" % (eintrag.get("titel") or "?", ex)
@@ -91,9 +105,11 @@ class Einreiher:
     def generation(self):
         return self._generation
 
-    def starten(self, posten, ersetzen=True, hinweis=None, als_naechstes=False):
+    def starten(self, posten, ersetzen=True, hinweis=None, als_naechstes=False, rest_ersetzen=False):
         """Synchroner Teil (im Thread des Aufrufers): bis der erste Titel
-        laeuft. Gibt das Ergebnis fuer die HTTP-Antwort zurueck."""
+        laeuft. Gibt das Ergebnis fuer die HTTP-Antwort zurueck.
+        `rest_ersetzen` (mit als_naechstes): alles hinter dem laufenden Titel
+        vorher entfernen."""
         posten = [p for p in posten if p and p.get("res_url")]
         angefragt = len(posten)
         if not angefragt:
@@ -120,6 +136,8 @@ class Einreiher:
                         jetzt = int((self.linn.aufruf("Playlist", 1, "Id",
                                                       timeout=self.timeout) or {}).get("Value") or 0)
                         nach = jetzt if jetzt in ids else 0
+                        if rest_ersetzen and nach:
+                            ids = ids[:ids.index(nach) + 1] + self._rest_entfernen(ids[ids.index(nach) + 1:])
                     frei = None if grenze is None else grenze - len(ids)
                 except Exception as e:
                     log.warning("IdArray nicht lesbar, haenge vorn an: %s", e)
