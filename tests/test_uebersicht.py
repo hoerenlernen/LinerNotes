@@ -235,5 +235,32 @@ class Uebersicht(Basis):
         self.assertEqual(uebersicht.alben(self.con)["gesamt"], 5)
 
 
+
+class AlbumDesTagesTest(unittest.TestCase):
+    JETZT = 1796900000.0            # Dezember 2026
+
+    def karte(self, aid, typ="studio", gehoert=0, zuletzt=None):
+        return {"album_id": aid, "typ": typ, "gehoert": gehoert, "zuletzt_gehoert": zuletzt, "_titel": "x"}
+
+    def test_bevorzugt_nie_oder_lange_gehoert(self):
+        alle = [self.karte(1, gehoert=50, zuletzt=self.JETZT - 86400),        # gerade gehört
+                self.karte(2),                                                  # nie
+                self.karte(3, gehoert=4, zuletzt=self.JETZT - 400 * 86400),     # lange her
+                self.karte(4, typ="compilation")]
+        for tag in range(30):
+            k = uebersicht.album_des_tages(alle, self.JETZT + tag * 86400)
+            self.assertIn((k["album_id"], k["grund"]), [(2, "nie"), (3, "lange")])
+            self.assertNotIn("_titel", k)
+
+    def test_tagesfest_und_rueckfall(self):
+        alle = [self.karte(i, gehoert=1, zuletzt=self.JETZT) for i in range(1, 20)]
+        a = uebersicht.album_des_tages(alle, self.JETZT)
+        self.assertEqual(a, uebersicht.album_des_tages(alle, self.JETZT + 60))
+        self.assertIsNone(a["grund"])
+        self.assertIsNone(uebersicht.album_des_tages([], self.JETZT))
+        nur = [self.karte(9, typ="live")]
+        self.assertEqual(uebersicht.album_des_tages(nur, self.JETZT)["album_id"], 9)
+
+
 if __name__ == "__main__":
     unittest.main()

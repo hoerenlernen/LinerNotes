@@ -600,6 +600,16 @@
         }
       }
     },
+    "Album of the Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album des Tages"
+          }
+        }
+      }
+    },
     "Albums": {
       "localizations": {
         "de": {
@@ -1626,6 +1636,16 @@
         }
       }
     },
+    "Never played so far": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nie gehört"
+          }
+        }
+      }
+    },
     "New Playlist": {
       "localizations": {
         "de": {
@@ -1822,6 +1842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nicht ausgeführt."
+          }
+        }
+      }
+    },
+    "Not played for over a year": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seit über einem Jahr nicht gehört"
           }
         }
       }

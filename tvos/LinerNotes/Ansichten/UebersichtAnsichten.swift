@@ -383,6 +383,7 @@ struct EntdeckenAnsicht: View {
                     if let j = daten?.jahrestag { jahrestagZeile(j) }
                 }
                 if let d = daten {
+                    if let a = d.albumDesTages { albumDesTagesBlock(a) }
                     werkReihe(String(localized: "Recently Played"), String(localized: "pick up where you left off"), d.weiterhoeren,
                               leer: String(localized: "Nothing played yet – once listening data is available, this shows where to continue."))
                     werkReihe(String(localized: "Recently Added"), nil, d.neuHinzugefuegt ?? [],
@@ -416,6 +417,38 @@ struct EntdeckenAnsicht: View {
         }
         return h < 11 ? String(localized: "Good Morning, \(n)")
             : (h < 18 ? String(localized: "Good Afternoon, \(n)") : String(localized: "Good Evening, \(n)"))
+    }
+
+    /// Album des Tages: großes Cover, Grund der Wahl, Abspielen / Zum Album.
+    private func albumDesTagesBlock(_ a: AlbumDesTages) -> some View {
+        let zeile = [a.artist, a.jahr.map(String.init), a.genre].compactMap { $0 }.filter { !$0.isEmpty }
+        let grund: String? = a.grund == "nie" ? String(localized: "Never played so far")
+            : (a.grund == "lange" ? String(localized: "Not played for over a year") : nil)
+        return VStack(alignment: .leading, spacing: 18) {
+            kopf(String(localized: "Album of the Day"), nil)
+            HStack(alignment: .center, spacing: 56) {
+                CoverBild(url: zustand.cover(a.albumId, groesse: 600), kante: 340, ecke: 14, platzhalter: a.album ?? "")
+                    .shadow(color: Farben.schatten.opacity(0.18), radius: 24, y: 20)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(a.album ?? "—").font(Schrift.titel(52, .bold)).foregroundStyle(Farben.titel).lineLimit(2)
+                    Text(zeile.joined(separator: " · ")).font(Schrift.text(28)).foregroundStyle(Farben.text).lineLimit(1)
+                    if let grund {
+                        Text(grund).font(Schrift.text(24)).foregroundStyle(Farben.akzentText)
+                    }
+                    HStack(spacing: 18) {
+                        Button { zustand.spielen(albumId: a.albumId) } label: {
+                            Label("Play", systemImage: "play.fill")
+                        }
+                        .buttonStyle(PillenStil(haupt: true))
+                        NavigationLink(value: Ziel.album(a.albumId)) { Text("Go to Album") }
+                            .buttonStyle(PillenStil())
+                    }
+                    .padding(.top, 12)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .focusSection()
     }
 
     /// Ein Satz unter der Begrüßung, führt zum Album; die Quelle steht dabei.

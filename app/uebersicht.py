@@ -235,6 +235,30 @@ def jahrzehnte(con, genre=None):
     return [{"jahrzehnt": j, "alben": len(l), "cover_ids": _cover_ids(l)} for j, l in sorted(gruppen.items())]
 
 
+def album_des_tages(alle, jetzt=None):
+    """Ein Album für heute, einen Tag lang gleich. Bevorzugt Studioalben, die
+    nie oder seit über einem Jahr nicht gehört wurden – gegen „immer das
+    Gleiche“. Gibt es keine, irgendein Studioalbum, sonst irgendeines.
+    -> Karte mit "grund": "nie" | "lange" | None"""
+    jetzt = jetzt or time.time()
+    if not alle:
+        return None
+    studio = [k for k in alle if k.get("typ") == "studio"]
+    nie = [k for k in studio if not k["gehoert"] and not k["zuletzt_gehoert"]]
+    lange = [k for k in studio if k["zuletzt_gehoert"] and jetzt - k["zuletzt_gehoert"] > 365 * 86400]
+    zufall = random.Random("album-des-tages-" + time.strftime("%Y%m%d", time.localtime(jetzt)))
+    # Etwa zwei von drei Tagen ein nie gehörtes, sonst ein lange nicht gehörtes.
+    toepfe = [(nie, "nie"), (lange, "lange")]
+    if zufall.random() >= 0.66:
+        toepfe.reverse()
+    for topf, grund in toepfe + [(studio, None), (alle, None)]:
+        if topf:
+            k = dict(_oeffentlich(zufall.choice(sorted(topf, key=lambda x: x["album_id"]))))
+            k["grund"] = grund
+            return k
+    return None
+
+
 def entdecken(con, jetzt=None):
     jetzt = jetzt or time.time()
     alle = _liste(con)
@@ -248,7 +272,8 @@ def entdecken(con, jetzt=None):
             "neu_hinzugefuegt": [_oeffentlich(k) for k in neu],
             "lange_nicht_gehoert": [_oeffentlich(k) for k in lange],
             "genres": genres(con)[:12], "jahrzehnte": jahrzehnte(con),
-            "zufaellig": [_oeffentlich(k) for k in zufall[:12]]}
+            "zufaellig": [_oeffentlich(k) for k in zufall[:12]],
+            "album_des_tages": album_des_tages(alle, jetzt)}
 
 
 def kuenstler_liste(con, buchstabe=None, seite=0, groesse=GROESSE_STANDARD):

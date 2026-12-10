@@ -971,10 +971,28 @@ struct EntdeckenAntwort: Decodable {
     var woche: Woche?
     var spaeter: MerkTeil?
     var jahrestag: Jahrestag?
+    var albumDesTages: AlbumDesTages?
 
     enum CodingKeys: String, CodingKey {
         case weiterhoeren, genres, jahrzehnte, woche, spaeter, jahrestag
         case neuHinzugefuegt = "neu_hinzugefuegt"
+        case albumDesTages = "album_des_tages"
+    }
+}
+
+/// Ein Album für heute, bevorzugt nie oder lange nicht gehört.
+struct AlbumDesTages: Decodable, Hashable {
+    var albumId: Int
+    var album: String?
+    var artist: String?
+    var jahr: Int?
+    var genre: String?
+    /// "nie" | "lange" | nil
+    var grund: String?
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, jahr, genre, grund
+        case albumId = "album_id"
     }
 }
 
