@@ -2642,6 +2642,16 @@
         }
       }
     },
+    "The player is not reachable – retrying.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Player ist nicht erreichbar – neuer Versuch läuft."
+          }
+        }
+      }
+    },
     "The server address is invalid.": {
       "localizations": {
         "de": {

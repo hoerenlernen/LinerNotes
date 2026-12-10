@@ -265,6 +265,7 @@
     "Zu diesem Titel gibt es keinen Mix.": "There is no mix for this track.",
     "Mix konnte nicht erstellt werden.": "Mix could not be created.",
     "Mix dauerte zu lange.": "Mix took too long.",
-    "Kein Titel erkennbar.": "No track recognised."
+    "Kein Titel erkennbar.": "No track recognised.",
+    "Der Player ist nicht erreichbar.": "The player is not reachable."
   }
 }

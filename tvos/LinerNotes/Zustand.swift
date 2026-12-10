@@ -36,6 +36,11 @@ final class Zustand: ObservableObject {
     @Published var kannZurueck = true
     /// „Mix ab hier“ verfügbar (Server meldet es im Steuerstand).
     @Published var mixAn = false
+    /// Warum gerade nicht gesteuert werden kann (nil = Server sagt „aus“).
+    /// Gesetzt, wenn der Player oder der Server nicht antwortet: dann wird
+    /// nachgefragt, statt die Steuerung für immer abzuschalten.
+    private var steuerProblem: String?
+    private var steuerNachfrage: Task<Void, Never>?
     @Published var merkliste: [Merkeintrag] = []
     @Published var verlauf: [Verlaufseintrag] = []
     @Published var suchtreffer: [Suchtreffer] = []
@@ -212,16 +217,42 @@ final class Zustand: ObservableObject {
     func steuerstandLaden() async {
         do {
             let s = try await client.hole("api/steuerung/stand", SteuerStand.self)
+            mixAn = s.mix ?? false
+            if s.an == true && s.erreichbar == false {
+                steuerungAn = false
+                steuerProblem = s.grund ?? String(localized: "The player is not reachable – retrying.")
+                steuerstandNachfragen()
+                return
+            }
             steuerungAn = s.an ?? false
+            steuerProblem = nil
             lautstaerke = s.lautstaerke
             if let r = s.raum, !r.isEmpty { raum = r }
             kannSpringen = s.kannSpringen ?? true
             kannWeiter = s.kannWeiter ?? true
             kannZurueck = s.kannZurueck ?? true
-            mixAn = s.mix ?? false
         } catch {
             steuerungAn = false
+            steuerProblem = String(localized: "No connection to the server – retrying")
+            steuerstandNachfragen()
         }
+    }
+
+    /// Nach einem Ausfall alle 15 s erneut fragen, bis es wieder geht.
+    private func steuerstandNachfragen() {
+        guard steuerNachfrage == nil else { return }
+        steuerNachfrage = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard let self else { return }
+            self.steuerNachfrage = nil
+            await self.steuerstandLaden()
+        }
+    }
+
+    /// Meldung, wenn ein Befehl wegen fehlender Steuerung nicht rausgeht.
+    private func steuerungFehlt() {
+        zeige(steuerProblem ?? String(localized: "Control is switched off."))
+        if steuerProblem != nil { Task { await steuerstandLaden() } }
     }
 
     func merklisteLaden() async {
@@ -245,7 +276,8 @@ final class Zustand: ObservableObject {
     }
 
     func befehl(_ pfad: String, koerper: [String: Any]? = nil) {
-        guard steuerungAn, !gesperrt() else { return }
+        guard steuerungAn else { steuerungFehlt(); return }
+        guard !gesperrt() else { return }
         Task {
             do {
                 let antwort = try await client.sende(pfad, koerper: koerper)
@@ -475,10 +507,8 @@ final class Zustand: ObservableObject {
     }
 
     private func abspielBefehl(_ koerper: [String: Any], modus: Modus, einzeln: Bool) {
-        guard steuerungAn, !gesperrt() else {
-            if !steuerungAn { zeige(String(localized: "Control is switched off.")) }
-            return
-        }
+        guard steuerungAn else { steuerungFehlt(); return }
+        guard !gesperrt() else { return }
         Task {
             do {
                 let a = try await client.sende("api/abspielen", koerper: koerper)

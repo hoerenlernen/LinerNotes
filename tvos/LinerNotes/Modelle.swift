@@ -300,9 +300,12 @@ struct SteuerStand: Decodable {
     var raum: String?
     /// Server kann „Mix ab hier“ (LINER_MIX_BEFEHL gesetzt).
     var mix: Bool?
+    /// false: Server läuft, aber der Player antwortet nicht.
+    var erreichbar: Bool?
+    var grund: String?
 
     enum CodingKeys: String, CodingKey {
-        case an, lautstaerke, raum, mix
+        case an, lautstaerke, raum, mix, erreichbar, grund
         case kannSpringen = "kann_springen"
         case kannPausieren = "kann_pausieren"
         case kannWeiter = "kann_weiter"

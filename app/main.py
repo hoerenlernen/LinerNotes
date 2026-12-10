@@ -115,6 +115,8 @@ STEUERUNG_AN = os.environ.get("LINER_STEUERUNG", "1") != "0"
 #      ein absolutes SetVolume springt nie weiter (Schutz gegen Spruenge).
 VOL_MAX = int(os.environ["LINER_VOL_MAX"]) if os.environ.get("LINER_VOL_MAX", "").strip() else None
 VOL_SCHRITT_MAX = int(os.environ.get("LINER_VOL_SCHRITT_MAX", "5"))
+# Hoechstens so lange wartet /api/steuerung/stand auf das Geraet (die App gibt nach 8 s auf).
+STAND_FRIST = float(os.environ.get("LINER_STAND_FRIST", "4"))
 
 # Version der HTTP-Schnittstelle. Wird erhoeht, wenn sich bestehende
 # Felder oder Endpunkte UNVERTRAEGLICH aendern - neue Felder allein sind
@@ -1171,13 +1173,25 @@ async def api_steuerung_stand():
     geholt; laufende Aenderungen kommen ueber den SSE-Strom."""
     if not STEUERUNG_AN:
         return JSONResponse({"an": False})
-    stand, q = await asyncio.gather(
-        asyncio.to_thread(linn.lautstaerke_lesen),
-        asyncio.to_thread(linn.quelle))
-    faehig = await asyncio.to_thread(_steuerfaehigkeit, q, roon.zustaendig(q))
-    raum = await asyncio.to_thread(linn.raum)
-    return JSONResponse({"an": True, "lautstaerke": _vol_stand(stand), "raum": raum,
-                         "mix": mix.an, **faehig})
+
+    async def lesen():
+        stand, q = await asyncio.gather(
+            asyncio.to_thread(linn.lautstaerke_lesen),
+            asyncio.to_thread(linn.quelle))
+        faehig = await asyncio.to_thread(_steuerfaehigkeit, q, roon.zustaendig(q))
+        raum = await asyncio.to_thread(linn.raum)
+        return stand, faehig, raum
+
+    # Ist das Geraet weg (aus, Netz), liefen die Einzel-Timeouts auf 12 s auf;
+    # die App gab vorher auf und hielt die Steuerung fuer abgeschaltet.
+    try:
+        stand, faehig, raum = await asyncio.wait_for(lesen(), timeout=STAND_FRIST)
+    except asyncio.TimeoutError:
+        log.info("Steuerstand: Geraet antwortet nicht innerhalb %s s", STAND_FRIST)
+        return JSONResponse({"an": True, "erreichbar": False, "mix": mix.an,
+                             "grund": "Der Player ist nicht erreichbar."})
+    return JSONResponse({"an": True, "erreichbar": True, "lautstaerke": _vol_stand(stand),
+                         "raum": raum, "mix": mix.an, **faehig})
 
 
 # ---------------------------------------------------------------- Merkliste
