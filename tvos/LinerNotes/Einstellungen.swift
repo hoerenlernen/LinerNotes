@@ -37,6 +37,10 @@ enum Einstellungen {
     /// „Am häufigsten gehört" als Sortierung anbieten (Standard: ja).
     static let haeufigSchluessel = "liner.haeufigZeigen"
 
+    /// Name für die Begrüßung auf Entdecken (leer = ohne Namen). Nur auf
+    /// diesem Gerät, geht nicht an den Server.
+    static let nameSchluessel = "liner.name"
+
     /// Nach „Abspielen“: "jetzt" (Standard, zu „Es läuft“ wechseln) oder "bleiben".
     static let nachAbspielenSchluessel = "liner.nachAbspielen"
 

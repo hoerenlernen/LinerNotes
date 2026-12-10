@@ -71,6 +71,7 @@ import ruhe as ruhe_mod
 import playlisten as playlisten_mod
 import gemerkt as gemerkt_mod
 import mix as mix_mod
+import jahrestag as jahrestag_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -1925,6 +1926,11 @@ async def api_entdecken():
             log.warning("Später hören nicht lesbar: %s", e)
             liste = []
         erg["spaeter"] = gemerkt_mod.spaeter_anzeige(con, liste)
+        try:
+            erg["jahrestag"] = jahrestag_mod.heute(con, uebersicht_mod._liste(con))
+        except Exception as e:
+            log.warning("Jahrestag nicht lesbar: %s", e)
+            erg["jahrestag"] = None
         return erg
     erg = await asyncio.to_thread(_katalog_lesen, lesen)
     return JSONResponse(erg or {})

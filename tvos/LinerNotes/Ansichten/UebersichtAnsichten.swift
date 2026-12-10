@@ -371,13 +371,17 @@ struct EntdeckenAnsicht: View {
     @EnvironmentObject var zustand: Zustand
     @State private var daten: EntdeckenAntwort?
     @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
+    @AppStorage(Einstellungen.nameSchluessel) private var name = ""
 
     /// Startseite (Entwurf „Main"). Reihen in fester Reihenfolge; ist eine
     /// leer, steht dort ein Hinweis statt einer Lücke.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 52) {
-                Text(gruss).font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(gruss).font(Schrift.titel(64, .bold)).foregroundStyle(Farben.titel)
+                    if let j = daten?.jahrestag { jahrestagZeile(j) }
+                }
                 if let d = daten {
                     werkReihe(String(localized: "Recently Played"), String(localized: "pick up where you left off"), d.weiterhoeren,
                               leer: String(localized: "Nothing played yet – once listening data is available, this shows where to continue."))
@@ -406,7 +410,30 @@ struct EntdeckenAnsicht: View {
 
     private var gruss: String {
         let h = Calendar.current.component(.hour, from: Date())
-        return h < 11 ? String(localized: "Good Morning") : (h < 18 ? String(localized: "Good Afternoon") : String(localized: "Good Evening"))
+        let n = name.trimmingCharacters(in: .whitespaces)
+        if n.isEmpty {
+            return h < 11 ? String(localized: "Good Morning") : (h < 18 ? String(localized: "Good Afternoon") : String(localized: "Good Evening"))
+        }
+        return h < 11 ? String(localized: "Good Morning, \(n)")
+            : (h < 18 ? String(localized: "Good Afternoon, \(n)") : String(localized: "Good Evening, \(n)"))
+    }
+
+    /// Ein Satz unter der Begrüßung, führt zum Album; die Quelle steht dabei.
+    private func jahrestagZeile(_ j: Jahrestag) -> some View {
+        let wer = j.artist ?? ""
+        let satz = j.jahre == 1
+            ? String(localized: "A year ago today, \(wer) released “\(j.album)”.")
+            : String(localized: "\(j.jahre) years ago today, \(wer) released “\(j.album)”.")
+        return HStack(alignment: .firstTextBaseline, spacing: 18) {
+            NavigationLink(value: Ziel.album(j.albumId)) {
+                Text(satz + " ›").lineLimit(1)
+            }
+            .buttonStyle(VerweisStil(groesse: 30, neutral: true))
+            .padding(.leading, -16)
+            Text(String(localized: "Source: \(j.quelle ?? "MusicBrainz")"))
+                .font(Schrift.text(20)).foregroundStyle(Farben.leise)
+        }
+        .focusSection()
     }
 
     private func kopf(_ titel: String, _ quelle: String?) -> some View {

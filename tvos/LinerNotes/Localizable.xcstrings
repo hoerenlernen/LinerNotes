@@ -51,6 +51,16 @@
         }
       }
     },
+    "%lld years ago today, %@ released “%@”.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute vor %1$lld Jahren erschien „%3$@“ von %2$@."
+          }
+        }
+      }
+    },
     "%@ %% matched": {
       "localizations": {
         "de": {
@@ -390,6 +400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 Titel"
+          }
+        }
+      }
+    },
+    "A year ago today, %@ released “%@”.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute vor einem Jahr erschien „%2$@“ von %1$@."
           }
         }
       }
@@ -1216,6 +1236,16 @@
         }
       }
     },
+    "For the greeting on Discover; leave empty for none": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für die Begrüßung auf Entdecken; leer lassen für ohne"
+          }
+        }
+      }
+    },
     "From Jarv": {
       "localizations": {
         "de": {
@@ -1296,6 +1326,16 @@
         }
       }
     },
+    "Good Afternoon, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guten Tag, %@"
+          }
+        }
+      }
+    },
     "Good Evening": {
       "localizations": {
         "de": {
@@ -1306,12 +1346,32 @@
         }
       }
     },
+    "Good Evening, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guten Abend, %@"
+          }
+        }
+      }
+    },
     "Good Morning": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Guten Morgen"
+          }
+        }
+      }
+    },
+    "Good Morning, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guten Morgen, %@"
           }
         }
       }
@@ -2884,6 +2944,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ohne Eingabe der Fernbedienung"
+          }
+        }
+      }
+    },
+    "Your Name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Name"
           }
         }
       }

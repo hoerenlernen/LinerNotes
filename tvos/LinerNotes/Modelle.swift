@@ -970,10 +970,27 @@ struct EntdeckenAntwort: Decodable {
     var jahrzehnte: [Kachel]
     var woche: Woche?
     var spaeter: MerkTeil?
+    var jahrestag: Jahrestag?
 
     enum CodingKeys: String, CodingKey {
-        case weiterhoeren, genres, jahrzehnte, woche, spaeter
+        case weiterhoeren, genres, jahrzehnte, woche, spaeter, jahrestag
         case neuHinzugefuegt = "neu_hinzugefuegt"
+    }
+}
+
+/// „Heute vor 50 Jahren erschien …“ – Erstveröffentlichung laut Quelle
+/// (MusicBrainz), nur Alben aus der eigenen Sammlung.
+struct Jahrestag: Decodable, Hashable {
+    var albumId: Int
+    var album: String
+    var artist: String?
+    var datum: String
+    var jahre: Int
+    var quelle: String?
+
+    enum CodingKeys: String, CodingKey {
+        case album, artist, datum, jahre, quelle
+        case albumId = "album_id"
     }
 }
 

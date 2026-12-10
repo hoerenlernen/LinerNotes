@@ -15,6 +15,7 @@ struct EinstellungenAnsicht: View {
     @State private var zahlen: BibliothekZahlen?
     @AppStorage(Einstellungen.darstellungSchluessel) private var darstellung = "system"
     @AppStorage(Einstellungen.haeufigSchluessel) private var haeufigZeigen = true
+    @AppStorage(Einstellungen.nameSchluessel) private var name = ""
     @AppStorage(Einstellungen.nachAbspielenSchluessel) private var nachAbspielen = "jetzt"
     @AppStorage(Einstellungen.ruheModusSchluessel) private var ruheModus = "notes"
     @AppStorage(Einstellungen.ruheNachSchluessel) private var ruheNach = 3
@@ -31,6 +32,7 @@ struct EinstellungenAnsicht: View {
                 Text("Settings").font(Schrift.titel(72, .bold)).foregroundStyle(Farben.titel)
 
                 gruppe(String(localized: "Appearance")) {
+                    nameFeld
                     zeile(String(localized: "Theme"), String(localized: "System follows the Apple TV setting, including “Automatic” by time of day"),
                           ["system": String(localized: "System"), "hell": String(localized: "Light"), "dunkel": String(localized: "Dark")][darstellung, default: String(localized: "System")] + " ›") {
                         darstellung = ["system": "hell", "hell": "dunkel", "dunkel": "system"][darstellung, default: "system"]
@@ -127,6 +129,22 @@ struct EinstellungenAnsicht: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(ZeilenStil())
+    }
+
+    /// Name für die Begrüßung (Tastatur der Fernbedienung oder Diktat).
+    private var nameFeld: some View {
+        HStack(alignment: .center, spacing: 30) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your Name").font(Schrift.text(28, .semibold)).foregroundStyle(Farben.titel)
+                Text("For the greeting on Discover; leave empty for none")
+                    .font(Schrift.text(21)).foregroundStyle(Farben.leise)
+            }
+            Spacer(minLength: 20)
+            TextField(String(localized: "Name"), text: $name)
+                .font(Schrift.text(26))
+                .frame(width: 420)
+        }
+        .padding(.horizontal, 24)
     }
 
     private var adressFeld: some View {

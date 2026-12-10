@@ -20,6 +20,9 @@ Externe Prosa bleibt getrennt und wird in der Anzeige als solche markiert.
 QUELLEN
 -------
   musicbrainz  Fakten: MBID, Katalognummer, Barcode, Land, Datum, Medium, Label
+  erstausgabe  Erstveroeffentlichung des Albums (MusicBrainz Release-Group,
+               first-release-date) - braucht einen sicheren musicbrainz-Treffer;
+               Grundlage fuer „Heute vor … Jahren erschien …“ (jahrestag.py)
   coverart     hochauflaesendes Cover ueber die MBID (die eigenen sind 600x600)
   wikipedia    Album-Zusammenfassung als Fliesstext
   lastfm       Album-Info, Tags, Kuenstler-Bio
@@ -154,6 +157,18 @@ def mb_release(artist, album):
     }
 
 
+def erstausgabe(release_group):
+    """Erstveroeffentlichung der Release-Group (alle Ausgaben des Albums).
+    Das Datum der eigenen Ausgabe ist oft das einer Neuauflage."""
+    d = hole("https://musicbrainz.org/ws/2/release-group/%s?fmt=json"
+             % urllib.parse.quote(release_group), schluessel="mb")
+    if not d or not d.get("first-release-date"):
+        return None
+    return {"release_group": release_group, "titel": d.get("title"),
+            "datum": d.get("first-release-date"), "typ": d.get("primary-type"),
+            "zusatz": d.get("secondary-types") or []}
+
+
 def coverart(mbid, album_id, con, mindest_breite=700):
     """Holt das groesste verfuegbare Cover vom Cover Art Archive.
 
@@ -248,14 +263,14 @@ def discogs(artist, album):
             "credits": credits[:60], "url": r.get("uri")}
 
 
-QUELLEN = {"musicbrainz", "coverart", "wikipedia", "lastfm", "discogs"}
+QUELLEN = {"musicbrainz", "erstausgabe", "coverart", "wikipedia", "lastfm", "discogs"}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=DB)
     ap.add_argument("--limit", type=int, default=0, help="nur N Alben (0 = alle)")
-    ap.add_argument("--quellen", default="musicbrainz,coverart,wikipedia,lastfm,discogs")
+    ap.add_argument("--quellen", default="musicbrainz,erstausgabe,coverart,wikipedia,lastfm,discogs")
     ap.add_argument("--neu", action="store_true", help="auch schon geholte erneut abfragen")
     a = ap.parse_args()
     aktiv = [q for q in a.quellen.split(",") if q in QUELLEN]
@@ -272,19 +287,27 @@ def main():
     for i, (aid, artist, album, ordner) in enumerate(alben, 1):
         vorhanden = {r[0] for r in con.execute(
             "SELECT quelle FROM enrich WHERE album_id=? AND status='ok'", (aid,))}
-        mbid = None
+        mbid, rg = None, None
+        row = con.execute("SELECT daten FROM enrich WHERE album_id=? AND quelle='musicbrainz' AND status='ok'",
+                          (aid,)).fetchone()
+        if row and row[0]:
+            mb = json.loads(row[0]) or {}
+            mbid = mb.get("mbid")
+            rg = None if mb.get("_unsicher") else mb.get("release_group")
         for q in aktiv:
             if q in vorhanden and not a.neu:
                 stat[q]["cache"] += 1
-                if q == "musicbrainz":
-                    row = con.execute("SELECT daten FROM enrich WHERE album_id=? AND quelle='musicbrainz'", (aid,)).fetchone()
-                    if row and row[0]:
-                        mbid = (json.loads(row[0]) or {}).get("mbid")
                 continue
+            if q == "erstausgabe" and not rg:
+                continue                  # ohne sicheren MusicBrainz-Treffer nichts zu holen
             try:
                 if q == "musicbrainz":
                     d = mb_release(artist, album)
-                    if d: mbid = d.get("mbid")
+                    if d:
+                        mbid = d.get("mbid")
+                        rg = None if d.get("_unsicher") else d.get("release_group")
+                elif q == "erstausgabe":
+                    d = erstausgabe(rg)
                 elif q == "coverart":
                     d = coverart(mbid, aid, con) if mbid else None
                 elif q == "wikipedia":
