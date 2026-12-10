@@ -190,8 +190,16 @@ class Linn:
                 mid = re.search(r"<Id>(\d+)</Id>", block)
                 muri = re.search(r"<Uri>(.*?)</Uri>", block, re.S)
                 if mid and muri:
+                    meta = _html.unescape(_html.unescape(
+                        (re.search(r"<Metadata>(.*?)</Metadata>", block, re.S) or [None, ""])[1] or ""))
+
+                    def feld(name):
+                        f = re.search(r"<%s[^>]*>(.*?)</%s>" % (name, name), meta, re.S)
+                        return _html.unescape(f.group(1)).strip() if f else None
                     aus.append({"id": int(mid.group(1)),
-                                "uri": _html.unescape(muri.group(1)).strip()})
+                                "uri": _html.unescape(muri.group(1)).strip(),
+                                "titel": feld("dc:title"), "artist": feld("upnp:artist") or feld("dc:creator"),
+                                "album": feld("upnp:album")})
         return aus
 
     def zu_id_springen(self, playlist_id):

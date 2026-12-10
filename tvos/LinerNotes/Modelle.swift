@@ -996,6 +996,28 @@ struct AlbumDesTages: Decodable, Hashable {
     }
 }
 
+/// Warteschlange des Linn (GET /api/warteschlange).
+struct WarteschlangeAntwort: Decodable {
+    var eintraege: [WarteEintrag]
+}
+
+struct WarteEintrag: Decodable, Identifiable, Hashable {
+    var id: Int
+    var titel: String
+    var artist: String?
+    var album: String?
+    var albumId: Int?
+    var dauerS: Double?
+    var pfad: String?
+    var laeuft: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, titel, artist, album, pfad, laeuft
+        case albumId = "album_id"
+        case dauerS = "dauer_s"
+    }
+}
+
 /// „Heute vor 50 Jahren erschien …“ – Erstveröffentlichung laut Quelle
 /// (MusicBrainz), nur Alben aus der eigenen Sammlung.
 struct Jahrestag: Decodable, Hashable {

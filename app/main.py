@@ -72,6 +72,7 @@ import playlisten as playlisten_mod
 import gemerkt as gemerkt_mod
 import mix as mix_mod
 import jahrestag as jahrestag_mod
+import warteschlange as ws_mod
 
 logging.basicConfig(level=os.environ.get("LINER_LOGLEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -980,7 +981,17 @@ async def api_zu_titel(request: Request):
         daten = await request.json()
         pfad = (daten or {}).get("pfad")
     except Exception:
-        pfad = None
+        daten, pfad = {}, None
+    # Aus der Warteschlangen-Ansicht: direkt die Id (eindeutig, auch wenn ein
+    # Titel zweimal in der Liste steht).
+    pid = (daten or {}).get("id") if isinstance(daten, dict) else None
+    if isinstance(pid, int) and not isinstance(pid, bool):
+        ok, grund = await asyncio.to_thread(linn.zu_id_springen, pid)
+        if ok:
+            await asyncio.to_thread(linn.steuern, "Play")
+            await _nachfassen()
+        return JSONResponse({"ok": ok, "grund": grund, "in_warteschlange": True},
+                            status_code=200 if ok else 409)
     if not pfad:
         return JSONResponse({"ok": False, "grund": "Kein Titel angegeben."},
                             status_code=400)
@@ -1008,6 +1019,32 @@ async def api_zu_titel(request: Request):
         await asyncio.to_thread(linn.steuern, "Play")
         await _nachfassen()
     return JSONResponse({"ok": ok, "grund": grund, "in_warteschlange": True})
+
+
+@app.get("/api/warteschlange")
+async def api_warteschlange():
+    """Die Warteschlange des Linn mit dem laufenden Eintrag (Titelliste der
+    App). Bei Roon als Quelle leer: dann kennt der Linn die Folge nicht."""
+    if not STEUERUNG_AN:
+        return _steuerung_aus()
+
+    def lesen():
+        q = linn.quelle()
+        if roon.zustaendig(q):
+            return {"eintraege": [], "ueber": "roon"}
+        eintraege = linn.warteschlange()
+        try:
+            jetzt = int((linn.aufruf("Playlist", 1, "Id", timeout=linn.STEUER_TIMEOUT) or {}).get("Value") or 0)
+        except Exception:
+            jetzt = 0
+        con = _sq3.connect("file:%s?mode=ro" % notes_mod.DB, uri=True, timeout=5)
+        try:
+            liste = ws_mod.anreichern(con, eintraege, jetzt, MUSIC_ROOT, MINIM_WURZEL)
+        finally:
+            con.close()
+        return {"eintraege": liste, "ueber": "linn"}
+
+    return JSONResponse(await asyncio.to_thread(lesen))
 
 
 @app.post("/api/steuerung/{befehl}")

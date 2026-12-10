@@ -322,6 +322,27 @@ final class Zustand: ObservableObject {
     func leiser()  { befehl("api/steuerung/lautstaerke/leiser",  koerper: ["schritt": 1]) }
     func stumm()   { befehl("api/steuerung/lautstaerke/stumm") }
 
+    /// Warteschlange des Linn; nil, wenn nicht lesbar.
+    func warteschlangeLaden() async -> [WarteEintrag]? {
+        guard steuerungAn else { return nil }
+        return try? await client.hole("api/warteschlange", WarteschlangeAntwort.self).eintraege
+    }
+
+    /// Springt zu einem Eintrag der Warteschlange (per Id, eindeutig).
+    func zuEintrag(_ e: WarteEintrag) {
+        guard steuerungAn else { steuerungFehlt(); return }
+        guard !gesperrt() else { return }
+        Task {
+            do {
+                _ = try await client.sende("api/steuerung/zu-titel", koerper: ["id": e.id])
+            } catch let f as ApiFehler {
+                zeige(f.errorDescription ?? String(localized: "Seeking not possible."))
+            } catch {
+                zeige(String(localized: "Seeking not possible."))
+            }
+        }
+    }
+
     func zuTitel(_ track: Track) {
         guard let pfad = track.pfad else { return }
         guard steuerungAn, !gesperrt() else { return }
